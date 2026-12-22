@@ -45,7 +45,7 @@ describe("the rows (steps 2 and 3)", () => {
       {
         key: "0|2026-12-13T15:02:11+08:00",
         when: "2026-12-13 15:02",
-        event: "Returned",
+        event: "Checked in",
         title: { link: "/titles/42", text: "The Little Prince" },
         barcode: { link: "/titles/42", text: "B000123" },
         patron: { link: "/patrons/51", text: "Mei Ling Tan (0123)" },
@@ -83,7 +83,7 @@ describe("the rows (steps 2 and 3)", () => {
 
   test.each([
     ["checkedOut", "Checked out"],
-    ["returned", "Returned"],
+    ["returned", "Checked in"],
     ["renewed", "Renewed"],
     ["titleAdded", "Title added"],
     ["copyAdded", "Copy added"],
@@ -114,7 +114,7 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
   test("the box Event offers the events, with Lost or found as one choice, and no All events", () => {
     expect(eventChoices.map((choice) => choice.name)).toEqual([
       "Checked out",
-      "Returned",
+      "Checked in",
       "Renewed",
       "Title added",
       "Copy added",

@@ -246,7 +246,7 @@ function FineCapCell({ type }: { type: PatronType }) {
       <div className="truncate">{shownFineCap(type.fineCap)}</div>
       {notice !== undefined && (
         // The yellow of brief 051 is the warning colour, as on the panel
-        // "Returned" (brief 044).
+        // "Checked in" (brief 044).
         <div className="truncate text-small text-warning">{notice}</div>
       )}
     </TableCell>

@@ -64,7 +64,7 @@ function controlledSend() {
   return { send, sent, damagedSent, answers };
 }
 
-describe("a press of Enter or Return", () => {
+describe("a press of Enter or Check in", () => {
   test.each(["", " ", "\t \n"])(
     "%j sends nothing and shows the empty box message",
     (text) => {
@@ -123,7 +123,7 @@ describe("the result panel", () => {
     expect(reloadsReturns(view)).toBe(true);
     expect(returnedPanel(bookReturn, "Asia/Kuala_Lumpur")).toEqual({
       tone: "on-time",
-      heading: "Returned",
+      heading: "Checked in",
       notes: [],
       rows: [
         {
@@ -212,8 +212,8 @@ describe("the result panel", () => {
     problem(404, "Book not found", "No book has the barcode 30001."),
     problem(
       409,
-      "Return refused",
-      "The book with barcode 30001 was not returned. Tell the maintainer.",
+      "Check-in refused",
+      "The book with barcode 30001 was not checked in. Tell the maintainer.",
     ),
     problem(
       400,
@@ -270,7 +270,7 @@ describe("names, card numbers, and dates", () => {
   });
 });
 
-describe("Recent returns", () => {
+describe("Recent check-ins", () => {
   test("each row carries the title's number for the cover, and shows the date and time, title, barcode, patron, and due date", () => {
     expect(returnRows([recent], "Asia/Kuala_Lumpur")).toEqual([
       {
@@ -411,7 +411,7 @@ describe("the Damaged box (brief 044, part 2, steps 2 and 6)", () => {
         sentence: mayHaveBeenReturnedDamagedSentence,
       });
       expect(mayHaveBeenReturnedDamagedSentence).toBe(
-        "The book may have been returned and marked damaged. Look for it in Recent returns. If it is not there, tick Damaged and scan it again.",
+        "The book may have been checked in and marked damaged. Look for it in Recent check-ins. If it is not there, tick Damaged and scan it again.",
       );
     },
   );
@@ -434,16 +434,16 @@ describe("the Damaged box (brief 044, part 2, steps 2 and 6)", () => {
   });
 });
 
-describe("the colour of the panel Returned (brief 044, part 2, steps 3 and 4)", () => {
+describe("the colour of the panel Checked in (brief 044, part 2, steps 3 and 4)", () => {
   test.each([
-    [0, false, "on-time", "Returned", []],
-    [0, true, "damaged", "Returned", ["The copy is marked damaged."]],
-    [1, false, "late", "Returned late", ["Late by 1 day."]],
+    [0, false, "on-time", "Checked in", []],
+    [0, true, "damaged", "Checked in", ["The copy is marked damaged."]],
+    [1, false, "late", "Checked in late", ["Late by 1 day."]],
     [
       3,
       true,
       "late",
-      "Returned late",
+      "Checked in late",
       ["Late by 3 days.", "The copy is marked damaged."],
     ],
   ])(
@@ -469,7 +469,7 @@ describe("the colour of the panel Returned (brief 044, part 2, steps 3 and 4)", 
   });
 });
 
-describe("late rows of Recent returns (brief 044, part 2, step 7)", () => {
+describe("late rows of Recent check-ins (brief 044, part 2, step 7)", () => {
   test("only a return with daysLate above 0 is late", () => {
     const rows = returnRows(
       [

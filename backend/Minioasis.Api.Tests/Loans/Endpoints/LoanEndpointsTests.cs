@@ -226,11 +226,11 @@ public sealed class LoanEndpointsTests
     public static TheoryData<CheckOutBookOutcome, string, string, string> Refusals => new()
     {
         { CheckOutBookOutcome.AlreadyOnLoan, "loans.already_on_loan", "Already on loan", "This book is already on loan to this patron." },
-        { CheckOutBookOutcome.PatronExpired, "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot borrow." },
-        { CheckOutBookOutcome.PatronBlocked, "loans.patron_blocked", "Patron cannot borrow", "This patron cannot borrow now, for example because of overdue books or a restriction." },
-        { CheckOutBookOutcome.PatronOwes, "loans.patron_owes", "Patron owes money", "This patron owes more than the library allows for borrowing." },
+        { CheckOutBookOutcome.PatronExpired, "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot check out books." },
+        { CheckOutBookOutcome.PatronBlocked, "loans.patron_blocked", "Patron cannot check out", "This patron cannot check out books now, for example because of overdue books or a restriction." },
+        { CheckOutBookOutcome.PatronOwes, "loans.patron_owes", "Patron owes money", "This patron owes more than the library allows for checking out books." },
         { CheckOutBookOutcome.TooMany, "loans.too_many", "Book limit reached", "This patron already has as many books as the patron type allows." },
-        { CheckOutBookOutcome.OnLoanToAnother, "loans.on_loan_to_another", "On loan to another patron", "This book is on loan to another patron. Record its return first." },
+        { CheckOutBookOutcome.OnLoanToAnother, "loans.on_loan_to_another", "On loan to another patron", "This book is on loan to another patron. Check it in first." },
         { CheckOutBookOutcome.Reserved, "loans.reserved", "Reserved", "This book is reserved for another patron." },
         { CheckOutBookOutcome.NotForLoan, "loans.not_for_loan", "Not for loan", "This book cannot be checked out, because it is marked as not for loan, withdrawn, or lost." },
     };

@@ -99,7 +99,7 @@ public sealed class TerminationEndpointsTests
 
         await ProblemAssert.HasShapeAsync(
             response, HttpStatusCode.Conflict, "patrons.loans_or_reservations", "Books on loan or reservations",
-            "Return the patron's books and cancel the reservations first.");
+            "Check in the patron's books and cancel the reservations first.");
         Assert.Empty(koha.Marks);
     }
 

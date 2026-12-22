@@ -66,7 +66,7 @@ export function Sidebar() {
           <li>
             <NavLink to="/returns" className={entryClassName}>
               <Undo2Icon aria-hidden="true" className="size-4" />
-              Return books
+              Check in
             </NavLink>
           </li>
           <li>
