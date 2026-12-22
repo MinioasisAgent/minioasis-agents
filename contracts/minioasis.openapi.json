@@ -2106,7 +2106,7 @@
       "post": {
         "operationId": "addPatronType",
         "summary": "Add a patron type",
-        "description": "Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. The rules also set the fine cap of brief 051, rule 1, as Koha's rule overduefinescap, or remove the category's own cap when the deposit is 0, and set the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is 0, and 0 otherwise (brief 051, rule 2). Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).",
+        "description": "Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. The rules also set the fine cap of brief 051, rule 1, as Koha's rule overduefinescap, or remove the category's own cap when the deposit or the book limit is 0, and set the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit or the book limit is 0, and 0 otherwise (brief 051, rule 2). Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -2136,7 +2136,7 @@
         },
         "responses": {
           "201": {
-            "description": "Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, the other values are the values of the request, fineCap and fineCapToSet are both the fine cap that the request set (brief 051, rule 1), or null when the deposit is 0, and fineStopsAtPrice and fineStopsAtPriceToSet are both the price limit that the request set: true when the deposit is 0, and false otherwise (brief 051, rule 2). No value is taken from Koha's answers.",
+            "description": "Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, the other values are the values of the request, fineCap and fineCapToSet are both the fine cap that the request set (brief 051, rule 1), or null when the deposit or the book limit is 0, and fineStopsAtPrice and fineStopsAtPriceToSet are both the price limit that the request set: true when the deposit or the book limit is 0, and false otherwise (brief 051, rule 2). No value is taken from Koha's answers.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2197,7 +2197,7 @@
                 "example": {
                   "status": 400,
                   "title": "Invalid book limit",
-                  "detail": "The book limit must be a whole number from 1 to 99.",
+                  "detail": "The book limit must be a whole number from 0 to 99.",
                   "code": "patron_types.invalid_book_limit",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
@@ -2259,7 +2259,7 @@
       "put": {
         "operationId": "setPatronTypeLimits",
         "summary": "Set the limits of a patron type",
-        "description": "Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). The same request to Koha also sets the fine cap of brief 051, rule 1, computed from the deposit that Koha holds for the category and the book limit of the request, as Koha's rule overduefinescap, or removes the category's own cap when the deposit is not above 0. It also sets the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is not above 0, and 0 otherwise (brief 051, rule 2). All seven, the cap, and the price limit are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.",
+        "description": "Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). The same request to Koha also sets the fine cap of brief 051, rule 1, computed from the deposit that Koha holds for the category and the book limit of the request, as Koha's rule overduefinescap, or removes the category's own cap when the deposit is not above 0 or the book limit is 0. It also sets the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is not above 0 or the book limit is 0, and 0 otherwise (brief 051, rule 2). All seven, the cap, and the price limit are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -10054,7 +10054,7 @@
           },
           "fineCapToSet": {
             "type": ["number", "null"],
-            "description": "The fine cap that a save of the type sets: the deposit divided by the book limit that Koha holds for the type, rounded up to whole cents (brief 051, rule 1). Null when the deposit is not above 0 or Koha holds no usable book limit. When it differs from fineCap, the cap that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2).",
+            "description": "The fine cap that a save of the type sets: the deposit divided by the book limit that Koha holds for the type, rounded up to whole cents (brief 051, rule 1). Null when the deposit is not above 0, the book limit that Koha holds is 0, or Koha holds no usable book limit. When it differs from fineCap, the cap that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2).",
             "minimum": 0
           },
           "fineStopsAtPrice": {
@@ -10063,7 +10063,7 @@
           },
           "fineStopsAtPriceToSet": {
             "type": "boolean",
-            "description": "The price limit that a save of the type sets: true when the deposit is not above 0, because such a type has no fine cap, and false otherwise (brief 051, rule 2). When fineCap equals fineCapToSet but this value differs from fineStopsAtPrice, the price limit that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2)."
+            "description": "The price limit that a save of the type sets: true when the deposit is not above 0 or the book limit that Koha holds is 0, because such a type has no fine cap, and false otherwise (brief 051, rule 2). When fineCap equals fineCapToSet but this value differs from fineStopsAtPrice, the price limit that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2)."
           },
           "reservationsAllowed": {
             "type": ["integer", "null"],
@@ -10241,7 +10241,7 @@
           },
           "bookLimit": {
             "type": "number",
-            "description": "A whole number from 1 to 99."
+            "description": "A whole number from 0 to 99. With 0, a patron of the type cannot check out any book."
           },
           "enrolmentFee": {
             "type": "number",
@@ -10300,7 +10300,7 @@
         "properties": {
           "bookLimit": {
             "type": "number",
-            "description": "A whole number from 1 to 99."
+            "description": "A whole number from 0 to 99. With 0, a patron of the type cannot check out any book."
           },
           "loanDays": {
             "type": "number",

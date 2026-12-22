@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-22
 
 # 004 — Manage member types
 
@@ -47,7 +47,7 @@ The requests, the response fields, and their types are written only in the contr
 | --- | --- | --- | --- | --- |
 | The body | The content type is `application/json`, and the body is a JSON object. | `invalid_request` | yes | yes |
 | Name | 1 to 50 characters | `member_types.invalid_name` | yes | no |
-| Book limit | a whole number from 1 to 99 | `member_types.invalid_book_limit` | yes | yes |
+| Book limit | a whole number from 0 to 99 | `member_types.invalid_book_limit` | yes | yes |
 | Enrolment fee | an amount from 0 to 9999.99 | `member_types.invalid_enrolment_fee` | yes | no |
 | Membership (months) | a whole number from 1 to 120 | `member_types.invalid_membership_months` | yes | no |
 | Loan days | a whole number from 1 to 365 | `member_types.invalid_loan_days` | yes | yes |
@@ -70,7 +70,7 @@ Each call to Koha has its own deadline of 10 seconds (brief 001). An add makes t
 | --- | --- | --- | --- |
 | The content type is not `application/json`, or the body is not a JSON object | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | Name | 400 | `member_types.invalid_name` | "Invalid name" / "The name must have from 1 to 50 characters." |
-| Book limit | 400 | `member_types.invalid_book_limit` | "Invalid book limit" / "The book limit must be a whole number from 1 to 99." |
+| Book limit | 400 | `member_types.invalid_book_limit` | "Invalid book limit" / "The book limit must be a whole number from 0 to 99." |
 | Enrolment fee | 400 | `member_types.invalid_enrolment_fee` | "Invalid enrolment fee" / "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places." |
 | Membership (months) | 400 | `member_types.invalid_membership_months` | "Invalid membership length" / "The membership length must be a whole number of months from 1 to 120." |
 | Loan days | 400 | `member_types.invalid_loan_days` | "Invalid loan days" / "The loan days must be a whole number from 1 to 365." |
@@ -146,6 +146,7 @@ The answers of brief 002 (401, the two 403 answers, and its 503) and the 404 and
 | A member type also sets the overdue fine per day. | The maintainer's choice. The agent recommended to leave the fine to a later brief on fines, because Koha then adds charges that Minioasis cannot yet show or collect. The consequence is in "Least sure of". | 2026-12-04 |
 | The book limit is one total for all kinds of items. Each member type has its own limit. | The names of the types, such as "3-book member". | 2026-12-04 |
 | The maintainer changes the name, the enrolment fee, and the membership length of an existing member type in Koha, and deletes a type there. | Koha's REST API cannot change or delete a patron category (`limitation.md`). These values change rarely, and a Koha plugin or storage in Minioasis would add software to maintain. | 2026-12-04 |
+| A book limit of 0 is allowed. A patron of such a type cannot check out any book; Koha refuses the checkout, and staff see "Book limit reached" (brief 007). | The maintainer's choice of 2026-12-22, for patrons who only read in the library. The limit was 1 to 99 before, without a recorded reason. Koha's source at `v26.11.00`, `C4/Circulation.pm`, `TooMany` and `CanBookBeIssued`: a `maxissueqty` of 0 refuses every checkout with the code `TOO_MANY`, which brief 007, rule 4, already translates. Brief 051, rule 1, gives such a type no fine cap. Staff should also set its reservations to 0, because a reserved book could not be checked out; Minioasis does not enforce this. | 2026-12-22 |
 | A member type is a patron category that is not of Koha's category type "Staff". | So that the service account's category is never offered to staff. | 2026-12-04 |
 | Minioasis derives the code of a new type from its name. Staff do not type it. | Staff never see the code again. | 2026-12-04 |
 | Every signed-in staff member may add and change member types. | Minioasis has no staff roles. | 2026-12-04 |
@@ -213,7 +214,7 @@ None.
 
 4. A valid request returns 201 with the new member type: the derived code, the name without the white space around it, and the seven other values of the request, also when Koha's answer to the create holds another name or fee. Koha receives `POST /patron_categories` with exactly the five fields of part 3, and then `PUT /circulation_rules` with the context and exactly the seven rules of part 3. The test names `lengthunit` `days`, `chargeperiod` `1`, and `category_type` `A`.
 5. Each invalid field returns 400 with the code of its row, and Koha is not called. The test names, for every field: missing and `null`. For the name: an empty string, three spaces, and 51 characters. For each whole number: `1.5`, one below the minimum, and one above the maximum; `3.0` and `3e0` are valid. For each amount: `-0.01`, `1.005`, and one cent above the maximum; `0`, `10`, `10.50`, `10.500`, and `1e2` are valid. A value of the wrong JSON type, such as the string `"3"`, an unknown property `foo` in a valid body, no body, `[]`, text that is not JSON, and the content type `text/plain` each return 400 `invalid_request`.
-6. When two fields are not valid, the answer names the one that is earlier in the table of part 3: a book limit of 0 together with loan days of 0 returns `member_types.invalid_book_limit`.
+6. When two fields are not valid, the answer names the one that is earlier in the table of part 3: a book limit of 100 together with loan days of 0 returns `member_types.invalid_book_limit`.
 7. White space around the name is removed before it is checked and sent: `"  3-book member  "` is sent to Koha as `3-book member`.
 8. A name that a member type already has returns 409 `member_types.name_taken`, and nothing is sent to Koha after the read. The test names: the same name, the same name in another letter case, and the same name with spaces around it. A category of the type "Staff" with the same name does not count. A category without a name in Koha and with the code `GOLD` makes the name `gold` taken.
 9. The code is derived as part 3 says. The test names: `3-book member` gives `3BOOKMEMBE`; `Gold` gives `GOLD`; `会员` gives `TYPE`; `Gold` when Koha holds `GOLD` gives `GOLD2`; `Gold` when Koha holds `gold` and `GOLD2` gives `GOLD3`; `3-book member` when Koha holds `3BOOKMEMBE` gives `3BOOKMEMB2`; a category of the type "Staff" with the code `GOLD` also counts as taken; `Gold` when Koha holds `GOLD` and `GOLD2` to `GOLD9` gives `GOLD10`, and `3-book member` when Koha holds `3BOOKMEMBE` and `3BOOKMEMB2` to `3BOOKMEMB9` gives `3BOOKMEM10`.
