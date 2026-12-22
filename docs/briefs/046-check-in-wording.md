@@ -3,7 +3,7 @@
 
 # 046 — "Check in" and "Check out" in every staff text
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The feature changes no data in Koha. It changes only texts that staff read.
 - **Changes data in Koha:** no
 - **Related:** It changes texts of briefs 003, 007, 008, 014, 016, 021, 022, 023, 030, 034, 037, 043, and 044. Brief 045 writes its own texts with these words.
