@@ -152,9 +152,9 @@ const numberChecks: Record<
 > = {
   bookLimit: {
     places: 0,
-    min: 1n,
+    min: 0n,
     max: 99n,
-    message: "The book limit must be a whole number from 1 to 99.",
+    message: "The book limit must be a whole number from 0 to 99.",
   },
   enrolmentFee: {
     places: 2,
