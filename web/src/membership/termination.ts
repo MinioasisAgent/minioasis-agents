@@ -32,7 +32,7 @@ export interface TerminationFacts {
 
 /** The line, and the disabled button, while the patron has books on loan or reservations (step 8). */
 export const loansOrReservationsLine =
-  "Return the patron's books and cancel the reservations first.";
+  "Check in the patron's books and cancel the reservations first.";
 
 export const chooseReasonLine = "Choose a reason.";
 export const terminatingLine = "Terminating…";

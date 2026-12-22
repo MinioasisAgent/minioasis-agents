@@ -75,7 +75,7 @@ test("Find a patron asks for a card number, and neither find box shows a help te
   expect(html).not.toContain("Opens the");
 });
 
-test("rule 1 of brief 047: the card Check in has the field, Return, and an unticked box Damaged after the button", () => {
+test("rule 1 of brief 047: the card Check in has the field, Check in, and an unticked box Damaged after the button", () => {
   const html = firstRender("/", HomePage);
 
   expect(html).toMatch(/<h2[^>]*>Check in<\/h2>/);
@@ -84,7 +84,7 @@ test("rule 1 of brief 047: the card Check in has the field, Return, and an untic
   expect(form).not.toBeNull();
   const formHtml = form?.[0] ?? "";
   const button = formHtml.search(
-    /<button[^>]*type="submit"[^>]*>Return<\/button>/,
+    /<button[^>]*type="submit"[^>]*>Check in<\/button>/,
   );
   const box = formHtml.search(/<input[^>]*type="checkbox"[^>]*>/);
   expect(button).toBeGreaterThan(-1);
@@ -100,7 +100,7 @@ test("the counts show a dash while they load, and the page shows no Loading mess
 
   for (const label of [
     "Checked out today",
-    "Returned today",
+    "Checked in today",
     "Ready for pickup",
   ]) {
     expect(html).toContain(label);
@@ -158,7 +158,7 @@ test("a list opened without a text, or with an older hand-over, starts empty", (
   }
 });
 
-test("after a server failure, the home page's panel sends staff to Recent returns on the page Return books (step 2)", async () => {
+test("after a server failure, the home page's panel sends staff to Recent check-ins on the page Check in (step 2)", async () => {
   const send = (): Promise<Outcome<BookReturn>> =>
     Promise.resolve({ ok: false, failure: noAnswer });
   const press = createReturnSender(send, "home");
@@ -170,11 +170,11 @@ test("after a server failure, the home page's panel sends staff to Recent return
     kind: "failed",
     failure: noAnswer,
     sentence:
-      "The book may have been returned. Look for it in Recent returns on the page Return books. If it is not there, scan it again.",
+      "The book may have been checked in. Look for it in Recent check-ins on the page Check in. If it is not there, scan it again.",
   });
 });
 
-test("a refusal on the home page shows the backend's title and detail only, as on Return books", async () => {
+test("a refusal on the home page shows the backend's title and detail only, as on the page Check in", async () => {
   const failure = {
     kind: "problem",
     status: 409,
@@ -221,6 +221,6 @@ test("rule 2 of brief 047: after a server failure with Damaged ticked, the home 
     kind: "failed",
     failure,
     sentence:
-      "The book may have been returned and marked damaged. Look for it in Recent returns on the page Return books. If it is not there, tick Damaged and scan it again.",
+      "The book may have been checked in and marked damaged. Look for it in Recent check-ins on the page Check in. If it is not there, tick Damaged and scan it again.",
   });
 });

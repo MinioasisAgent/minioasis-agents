@@ -119,7 +119,7 @@ describe("Pay and Waive", () => {
 
   test("when only fines of books not yet returned are owed, a line takes the place of Pay (brief 037, step 3)", () => {
     expect(paidAfterReturnLine(loaded({ owed: 2, payable: 0 }))).toBe(
-      "Fines of books not yet returned are paid after the return.",
+      "Fines of books not yet checked in are paid after they are checked in.",
     );
     expect(
       paidAfterReturnLine(loaded({ owed: 7, payable: 5 })),
@@ -160,7 +160,7 @@ describe("Pay and Waive", () => {
 describe("the dialogs (steps 3 and 5)", () => {
   test("Take payment names the amount and the patron", () => {
     expect(paymentQuestion(5, payerName("Mei Ling", "Tan"))).toBe(
-      "Record a payment of 5.00 from Mei Ling Tan? This pays every charge below that is owed, except the fines of books not yet returned.",
+      "Record a payment of 5.00 from Mei Ling Tan? This pays every charge below that is owed, except the fines of books not yet checked in.",
     );
   });
 
@@ -262,7 +262,7 @@ describe("the tables (steps 8 and 9)", () => {
   test("the fine of a book not yet returned has its own kind and no Waive (brief 037, steps 2 and 4)", () => {
     const [row] = chargeRows([{ ...charge, stillOnLoan: true }]);
 
-    expect(row?.charge).toBe("Overdue fine (book not returned)");
+    expect(row?.charge).toBe("Overdue fine (book not checked in)");
     expect(row?.stillOnLoan).toBe(true);
   });
 
@@ -369,7 +369,7 @@ describe("deferred charges (brief 030, part 2, step 7)", () => {
 describe("fines of books not yet returned (brief 037, part 2)", () => {
   test("Owes adds the part for books not yet returned only when there is one (step 1)", () => {
     expect(notReturnedPart(loaded({ owed: 7.2, payable: 5 }))).toBe(
-      ", of which for books not yet returned: 2.20",
+      ", of which for books not yet checked in: 2.20",
     );
     expect(notReturnedPart(loaded())).toBe("");
     expect(notReturnedPart(failed)).toBe("");

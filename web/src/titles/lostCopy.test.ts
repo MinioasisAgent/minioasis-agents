@@ -39,7 +39,7 @@ const onLoan: Failure = {
   kind: "problem",
   status: 409,
   title: "Copy on loan",
-  detail: "This copy is on loan. Return it first.",
+  detail: "This copy is on loan. Check it in first.",
   code: "titles.copy_on_loan",
 };
 
@@ -104,7 +104,7 @@ test("Mark lost sends POST .../lost, and Found sends DELETE .../lost (steps 2 an
 test("a refusal of a copy on loan is a failure with the backend's text", async () => {
   const body = {
     title: "Copy on loan",
-    detail: "This copy is on loan. Return it first.",
+    detail: "This copy is on loan. Check it in first.",
     code: "titles.copy_on_loan",
   };
   client.POST.mockResolvedValue({
@@ -142,7 +142,7 @@ test("a success shows nothing under the list, a refusal its text, and a server f
   const refused = lostChangeView(failed(onLoan));
   expect(refused).toEqual({ kind: "refused", failure: onLoan });
   const refusedHtml = draw(refused);
-  expect(refusedHtml).toContain("This copy is on loan. Return it first.");
+  expect(refusedHtml).toContain("This copy is on loan. Check it in first.");
   expect(refusedHtml).not.toContain("may not have been saved");
 
   for (const [failure, shown] of serverFailures) {

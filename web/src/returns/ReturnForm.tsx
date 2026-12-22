@@ -27,7 +27,7 @@ import {
  * on two pages. Both have the box "Damaged" (brief 044, part 2, steps 1 and
  * 2, and brief 047, part 2, step 2).
  *
- * - `returnBooks`: the page "Return books", with the label "Barcode" and the
+ * - `returnBooks`: the page "Check in", with the label "Barcode" and the
  *   focus when the page opens.
  * - `home`: the card "Check in" of the home page (brief 043, part 2, step 2,
  *   and brief 047, part 2, step 1), with the placeholder "Scan a barcode",
@@ -84,7 +84,7 @@ export function ReturnForm({
     <>
       <form
         noValidate
-        aria-label={onReturnBooks ? "Return a book" : "Check in"}
+        aria-label={onReturnBooks ? "Check in a book" : "Check in"}
         onSubmit={(event) => {
           void submit(event);
         }}
@@ -113,7 +113,7 @@ export function ReturnForm({
             aria-invalid={empty || undefined}
             aria-describedby={empty ? messageId : undefined}
           />
-          <Button type="submit">Return</Button>
+          <Button type="submit">Check in</Button>
           {/* Brief 044, part 2, step 1. A toggle gives the focus back to
               Barcode, so that the next scan goes there. The row wraps, so
               that the box moves to the next line in a narrow card. */}
@@ -137,7 +137,7 @@ export function ReturnForm({
         )}
         {returning && (
           <p role="status" className="text-muted-foreground">
-            Returning…
+            Checking in…
           </p>
         )}
       </form>
@@ -162,7 +162,7 @@ const toneLooks = {
   late: { variant: "destructive", Icon: CircleAlertIcon },
 } as const satisfies Record<ReturnedTone, unknown>;
 
-/** The panel "Returned" (brief 008, steps 5 and 6, and brief 044, part 2, steps 3 and 4). */
+/** The panel "Checked in" (brief 008, steps 5 and 6, and brief 044, part 2, steps 3 and 4). */
 export function ReturnedAlert({ bookReturn }: { bookReturn: BookReturn }) {
   const { tone, heading, notes, rows, reservation } = returnedPanel(bookReturn);
   const { variant, Icon } = toneLooks[tone];
