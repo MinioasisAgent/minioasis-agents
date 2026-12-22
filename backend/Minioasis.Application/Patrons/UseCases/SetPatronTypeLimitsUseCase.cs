@@ -53,7 +53,7 @@ public sealed class SetPatronTypeLimitsUseCase(
             patronType.Code,
             patronTypeLimits,
             PatronTypeRules.FineCap(patronType.DepositOrZero, patronTypeLimits.BookLimit),
-            PatronTypeRules.FineStopsAtPrice(patronType.DepositOrZero),
+            PatronTypeRules.FineStopsAtPrice(patronType.DepositOrZero, patronTypeLimits.BookLimit),
             cancellationToken);
         return ApplicationResult<SetPatronTypeLimitsResponse>.Success(new SetPatronTypeLimitsResponse(patronType.Code));
     }

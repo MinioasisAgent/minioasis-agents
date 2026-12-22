@@ -48,7 +48,7 @@ public sealed class ListPatronTypesUseCase(
                     limits.FineCap,
                     PatronTypeRules.FineCap(category.DepositOrZero, limits.BookLimit),
                     limits.FineStopsAtPrice,
-                    PatronTypeRules.FineStopsAtPrice(category.DepositOrZero),
+                    PatronTypeRules.FineStopsAtPrice(category.DepositOrZero, limits.BookLimit),
                     limits.ReservationsAllowed,
                     limits.PickupDays,
                     PatronMembership.StartingOn(today, category.MembershipMonths)?.ExpiryDate,

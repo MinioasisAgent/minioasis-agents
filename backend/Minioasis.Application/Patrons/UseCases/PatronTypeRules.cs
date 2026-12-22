@@ -12,16 +12,20 @@ internal static class PatronTypeRules
 {
     /// <summary>
     /// The fine cap of a type: the deposit divided by the book limit, rounded up to whole cents, or null when the
-    /// deposit is not above 0 or there is no usable book limit (brief 051, rule 1, and decision 6).
+    /// deposit is not above 0, when the book limit is 0, or when there is no usable book limit (brief 051, rule 1, and
+    /// decision 6).
     /// </summary>
     public static decimal? FineCap(int deposit, int? bookLimit) =>
         deposit > 0 && bookLimit is > 0 and var limit ? decimal.Ceiling(deposit * 100m / limit) / 100m : null;
 
     /// <summary>
     /// The price limit of a type: true, so that Koha stops each late fine at the copy's price, when the deposit is not
-    /// above 0 and the type therefore has no fine cap, and false otherwise (brief 051, rule 2, and decision 7).
+    /// above 0 or the book limit is 0, so that the type has no fine cap, and false otherwise (brief 051, rules 2 and 3,
+    /// and decisions 3 and 7). The add and the change pass the book limit of the request. The list passes the book
+    /// limit that Koha holds, which is null when Koha holds no usable one. Rule 3 names only a held book limit of 0, so
+    /// for a null book limit the deposit alone decides.
     /// </summary>
-    public static bool FineStopsAtPrice(int deposit) => deposit <= 0;
+    public static bool FineStopsAtPrice(int deposit, int? bookLimit) => deposit <= 0 || bookLimit == 0;
 
     public static ApplicationErrorDefinition ErrorOf(PatronTypeField field) => field switch
     {

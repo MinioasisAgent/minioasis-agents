@@ -158,9 +158,10 @@ public sealed record PatronTypeLimits
     }
 
     /// <summary>
-    /// The rule of the book limit alone, for <see cref="NewPatronType"/>, which checks the enrolment fee and the
-    /// membership length between the book limit and the other limits.
+    /// The rule of the book limit alone, a whole number from 0 to 99, for <see cref="NewPatronType"/>, which checks the
+    /// enrolment fee and the membership length between the book limit and the other limits. A book limit of 0 is valid:
+    /// Koha then refuses every checkout of the type (brief 004, decision of 2026-12-22).
     /// </summary>
     internal static bool TryReadBookLimit(decimal? bookLimit, out int value) =>
-        PatronTypeNumber.TryReadWholeNumber(bookLimit, 1, 99, out value);
+        PatronTypeNumber.TryReadWholeNumber(bookLimit, 0, 99, out value);
 }

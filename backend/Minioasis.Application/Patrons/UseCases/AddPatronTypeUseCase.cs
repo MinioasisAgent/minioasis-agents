@@ -65,7 +65,7 @@ public sealed class AddPatronTypeUseCase(
         }
 
         var fineCap = PatronTypeRules.FineCap(patronType.Deposit, patronType.Limits.BookLimit);
-        var fineStopsAtPrice = PatronTypeRules.FineStopsAtPrice(patronType.Deposit);
+        var fineStopsAtPrice = PatronTypeRules.FineStopsAtPrice(patronType.Deposit, patronType.Limits.BookLimit);
         await patronCategories.AddPatronCategoryAsync(code, patronType, cancellationToken);
         await limits.SetPatronTypeLimitsAsync(code, patronType.Limits, fineCap, fineStopsAtPrice, cancellationToken);
 

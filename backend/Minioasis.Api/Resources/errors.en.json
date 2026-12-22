@@ -121,7 +121,7 @@
   },
   "patron_types.invalid_book_limit": {
     "title": "Invalid book limit",
-    "detail": "The book limit must be a whole number from 1 to 99."
+    "detail": "The book limit must be a whole number from 0 to 99."
   },
   "patron_types.invalid_enrolment_fee": {
     "title": "Invalid enrolment fee",

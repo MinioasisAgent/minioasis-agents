@@ -30,8 +30,9 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// They need the patron attribute types <c>TERMINATED</c> (not repeatable), <c>DEFERRED</c> (repeatable), and
 /// <c>IC</c>, and the patron type <c>FREE</c>, which holds no checkout charge limit. The checks create the patron type
 /// <c>DEPCHECK</c> (<see cref="TestKohaDepositType"/>) when the test Koha lacks it. The check of brief 051 saves its
-/// rules, which it keeps. The checks create patrons whose surname starts with CHECK030 and charges with
-/// <c>POST /patrons/{id}/account/debits</c>; the clean-up pays what is left and deletes the patrons.
+/// rules with a book limit of 3, then of 0, and then of 3 again, which it keeps. The checks create patrons whose
+/// surname starts with CHECK030 and charges with <c>POST /patrons/{id}/account/debits</c>; the clean-up pays what is
+/// left and deletes the patrons.
 /// </remarks>
 [Trait("Category", "TestKoha")]
 [Collection(DepositTypeCollection.Name)]
@@ -64,13 +65,36 @@ public sealed class DepositTestKohaChecks
         Assert.Equal(Deposit, (await CategoryAsync(client, DepositType)).GetProperty("no_issues_charge").GetInt32());
     }
 
+    /// <summary>
+    /// Brief 051, rules 1 to 3, and brief 004's book limit of 0: a save with a book limit of 3 sets a fine cap of 16.67
+    /// and no price limit; a save with a book limit of 0 removes the type's own fine cap and stops its fines at the
+    /// price, and Koha then refuses a checkout to a patron of the type with <c>TOO_MANY</c>. The check saves
+    /// <c>DEPCHECK</c> with a book limit of 3 again at the end, also when a step failed, because other checks share it.
+    /// </summary>
     [Fact]
-    public async Task Brief_051_rules_1_to_3_a_save_with_a_book_limit_of_3_sets_and_lists_a_fine_cap_of_16_67_and_no_price_limit()
+    public async Task Brief_051_rules_1_to_3_a_book_limit_of_3_sets_a_fine_cap_of_16_67_and_a_book_limit_of_0_removes_it_and_refuses_every_checkout()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
         using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
         await TestKohaDepositType.EnsureAsync(host, client);
+        try
+        {
+            await AssertSaveWithABookLimitOf3Async(host, client);
+            await AssertSaveWithABookLimitOf0Async(host, client, patrons);
+        }
+        finally
+        {
+            var restored = await TestKohaDepositType.SaveLimitsAsync(host);
+            Assert.True(restored.IsSuccess, $"Restoring the rules of {DepositType} failed: {restored.Error?.Definition.Code}.");
+        }
+
+        Assert.Equal("3", RuleText(await StoredRuleAsync(client, DepositType), "maxissueqty"));
+    }
+
+    private static async Task AssertSaveWithABookLimitOf3Async(TestKohaHost host, HttpClient client)
+    {
         var before = host.Api.Exchanges.Count;
 
         var saved = await TestKohaDepositType.SaveLimitsAsync(host);
@@ -95,6 +119,59 @@ public sealed class DepositTestKohaChecks
         var type = Assert.Single(listed.Value, entry => entry.Id == DepositType);
         Assert.Equal((3, 16.67m, 16.67m, Deposit), (type.BookLimit, type.FineCap, type.FineCapToSet, type.Deposit));
         Assert.Equal((false, false), (type.FineStopsAtPrice, type.FineStopsAtPriceToSet));
+    }
+
+    /// <summary>
+    /// Brief 051, rules 1 to 3: with a book limit of 0, <c>DEPCHECK</c> has no fine cap although its deposit is 50, so
+    /// the save removes its own <c>overduefinescap</c> and turns on <c>cap_fine_to_replacement_price</c>. Brief 004,
+    /// decision of 2026-12-22: Koha's checkout availability then names <c>TOO_MANY</c> for a patron of the type, which
+    /// the checkout of brief 007 answers as <c>loans.too_many</c>.
+    /// </summary>
+    private static async Task AssertSaveWithABookLimitOf0Async(TestKohaHost host, HttpClient client, TestKohaPatrons patrons)
+    {
+        // The limits of TestKohaDepositType.Limits with a book limit of 0.
+        var withoutBooks = new SetPatronTypeLimitsRequest(DepositType, 0, 21, 2, 14, 0.5m, 5, 3);
+        var before = host.Api.Exchanges.Count;
+        var saved = await host.Resolve<SetPatronTypeLimitsUseCase>()
+            .ExecuteAsync(withoutBooks, Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+        Assert.True(saved.IsSuccess, saved.Error?.Definition.Code);
+        var write = Assert.Single(host.Api.Exchanges.Skip(before), exchange => exchange.Method == HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.OK, write.Status);
+        using (var body = JsonDocument.Parse(write.Body!))
+        {
+            Assert.Equal("0", body.RootElement.GetProperty("maxissueqty").GetRawText());
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("overduefinescap").ValueKind);
+            Assert.Equal("1", body.RootElement.GetProperty("cap_fine_to_replacement_price").GetRawText());
+        }
+
+        var stored = await StoredRuleAsync(client, DepositType);
+        Assert.Equal("0", RuleText(stored, "maxissueqty"));
+        Assert.Null(RuleText(stored, "overduefinescap"));
+        Assert.Equal("1", RuleText(stored, "cap_fine_to_replacement_price"));
+
+        var listed = await host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        Assert.True(listed.IsSuccess, listed.Error?.Definition.Code);
+        var type = Assert.Single(listed.Value, entry => entry.Id == DepositType);
+        Assert.Equal((0, (decimal?)null, (decimal?)null, Deposit), (type.BookLimit, type.FineCap, type.FineCapToSet, type.Deposit));
+        Assert.Equal((true, true), (type.FineStopsAtPrice, type.FineStopsAtPriceToSet));
+
+        var (patron, _) = await CreatePatronAsync(client, patrons, DepositType);
+        await using var record = await TestKohaRecord.CreateAsync(client, Cancellation);
+        await using var returns = new TestKohaReturns(client);
+        returns.CheckedOut(record.ItemId);
+        using (var response = await client.GetAsync($"checkouts/availability?patron_id={patron}&item_id={record.ItemId}", Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var availability = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+            Assert.Contains("TOO_MANY", availability.GetProperty("blockers").EnumerateObject().Select(blocker => blocker.Name));
+        }
+
+        var checkedOut = await host.Resolve<CheckOutBookUseCase>()
+            .ExecuteAsync(new CheckOutBookRequest(Text(patron), record.Barcode), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.Equal("loans.too_many", checkedOut.Error?.Definition.Code);
     }
 
     [Fact]

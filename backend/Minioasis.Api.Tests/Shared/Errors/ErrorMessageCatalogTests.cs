@@ -85,7 +85,7 @@ public sealed class ErrorMessageCatalogTests
     public static TheoryData<string, string, string> PatronTypeMessages => new()
     {
         { "patron_types.invalid_name", "Invalid name", "The name must have from 1 to 50 characters." },
-        { "patron_types.invalid_book_limit", "Invalid book limit", "The book limit must be a whole number from 1 to 99." },
+        { "patron_types.invalid_book_limit", "Invalid book limit", "The book limit must be a whole number from 0 to 99." },
         { "patron_types.invalid_enrolment_fee", "Invalid enrolment fee", "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places." },
         { "patron_types.invalid_membership_months", "Invalid membership length", "The membership length must be 1 month or 1 year." },
         { "patron_types.invalid_loan_days", "Invalid loan days", "The loan days must be a whole number from 1 to 365." },

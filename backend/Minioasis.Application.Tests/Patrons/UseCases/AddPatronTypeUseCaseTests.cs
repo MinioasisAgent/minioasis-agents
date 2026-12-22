@@ -34,8 +34,8 @@ public sealed class AddPatronTypeUseCaseTests
 
     /// <summary>
     /// Brief 051, rules 1 and 2: the deposit divided by the book limit of the request, rounded up to whole cents, is sent
-    /// with the other limits and answered as both caps, with the price limit off; a deposit of 0 sends and answers no
-    /// cap, with the price limit on.
+    /// with the other limits and answered as both caps, with the price limit off; a deposit of 0 or a book limit of 0
+    /// sends and answers no cap, with the price limit on.
     /// </summary>
     [Theory]
     [InlineData("50", "3", "16.67", false)]
@@ -45,6 +45,8 @@ public sealed class AddPatronTypeUseCaseTests
     [InlineData("1", "3", "0.34", false)]
     [InlineData("99999", "1", "99999", false)]
     [InlineData("0", "3", null, true)]
+    [InlineData("50", "0", null, true)]
+    [InlineData("0", "0", null, true)]
     public async Task Rule_051_1_and_2_sets_and_answers_the_fine_cap_and_the_price_limit_of_the_deposit_and_the_book_limit(
         string deposit,
         string bookLimit,
@@ -97,7 +99,7 @@ public sealed class AddPatronTypeUseCaseTests
     {
         var koha = new FakePatronTypeKoha();
 
-        var result = await ExecuteAsync(koha, Request(bookLimit: "0", loanDays: "0"));
+        var result = await ExecuteAsync(koha, Request(bookLimit: "100", loanDays: "0"));
 
         Assert.Equal("patron_types.invalid_book_limit", result.Error!.Definition.Code);
     }

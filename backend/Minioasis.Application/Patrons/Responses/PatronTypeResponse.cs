@@ -12,7 +12,8 @@ namespace Minioasis.Application.Patrons.Responses;
 /// </param>
 /// <param name="FineStopsAtPrice">The price limit that Koha holds for the type (brief 051, rule 3).</param>
 /// <param name="FineStopsAtPriceToSet">
-/// The price limit of brief 051, rule 2, from the deposit, which a save of the type sets.
+/// The price limit of brief 051, rules 2 and 3, from the deposit and the book limit that Koha holds, which a save of the
+/// type sets.
 /// </param>
 /// <param name="NewMembershipEnd">
 /// The expiration date of a patron added today with this type, or null when its membership length is neither 1 nor
