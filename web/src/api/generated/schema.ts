@@ -1572,10 +1572,12 @@ export interface components {
             /** @description The reader the book is set aside for. null when setAside is false, or when Koha's answer holds no reader. */
             reader: components["schemas"]["ReturnPerson"] | null;
         };
-        /** @description A loan to make (brief 007, part 3). */
+        /** @description A loan to make (brief 007, part 3; brief 045, part 3). */
         NewLoan: {
             /** @description The item's barcode as scanned or typed. White space around it is removed; the rest must have 1 to 32 characters. */
             barcode: string;
+            /** @description When true, a reservation of another patron does not refuse the loan: a book set aside for that patron is put back first in the queue, and the book is checked out (brief 045, part 3). Every other refusal still applies. A missing value means false. */
+            checkOutAnyway?: boolean;
         };
         /** @description A current loan of one book (brief 007, part 3). */
         Loan: {
