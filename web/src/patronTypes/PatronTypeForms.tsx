@@ -69,9 +69,9 @@ export function ChangePatronTypeForm({
       fields={changeFieldsOf(type)}
       initialValues={limitValuesOf(type)}
       submitLabel="Save"
-      // A type whose fine cap in Koha is not up to date can be saved
-      // although no field has changed, so that the save sets the cap: an
-      // exception to FE-007 (brief 051, part 2, step 2).
+      // A type whose fine cap or price limit in Koha is not up to date can
+      // be saved although no field has changed, so that the save sets them:
+      // an exception to FE-007 (brief 051, part 2, step 2).
       savesUnchanged={fineCapNotice(type) !== undefined}
       send={(values) => setPatronTypeLimits(type.id, limitsOf(values))}
       unknownOutcomeText="The change may have been saved in part. Wait one minute, then choose Save again."

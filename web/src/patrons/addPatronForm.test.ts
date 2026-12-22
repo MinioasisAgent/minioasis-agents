@@ -70,6 +70,8 @@ const type = (
   finePerDay: null,
   fineCap: null,
   fineCapToSet: null,
+  fineStopsAtPrice: true,
+  fineStopsAtPriceToSet: true,
   reservationsAllowed: null,
   pickupDays: null,
   ...membership,

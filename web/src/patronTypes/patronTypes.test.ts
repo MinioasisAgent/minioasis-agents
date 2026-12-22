@@ -31,6 +31,8 @@ const threeBook: PatronType = {
   finePerDay: 0.5,
   fineCap: 16.67,
   fineCapToSet: 16.67,
+  fineStopsAtPrice: false,
+  fineStopsAtPriceToSet: false,
   reservationsAllowed: 5,
   pickupDays: 3,
   newMembershipEnd: "2027-12-11",
@@ -49,6 +51,8 @@ const notSetType: PatronType = {
   finePerDay: null,
   fineCap: null,
   fineCapToSet: null,
+  fineStopsAtPrice: true,
+  fineStopsAtPriceToSet: true,
   reservationsAllowed: null,
   pickupDays: null,
   newMembershipEnd: null,
@@ -121,6 +125,54 @@ describe("the line of a fine cap that is not up to date (brief 051, step 2)", ()
       expect(fineCapNotice({ ...threeBook, fineCap, fineCapToSet })).toBe(line);
     },
   );
+
+  test.each([
+    [true, "Change and save to stop fines at the book's price"],
+    [false, "Change and save to stop fines at the cap"],
+  ])(
+    "the cap is up to date but the price limit to set %s differs from Koha's: %s",
+    (fineStopsAtPriceToSet, line) => {
+      expect(
+        fineCapNotice({
+          ...threeBook,
+          fineStopsAtPrice: !fineStopsAtPriceToSet,
+          fineStopsAtPriceToSet,
+        }),
+      ).toBe(line);
+    },
+  );
+
+  test.each([true, false])(
+    "the cap and the price limit %s are both up to date: no line",
+    (stops) => {
+      expect(
+        fineCapNotice({
+          ...threeBook,
+          fineStopsAtPrice: stops,
+          fineStopsAtPriceToSet: stops,
+        }),
+      ).toBe(undefined);
+    },
+  );
+
+  test("a cap that is not up to date shows only its own line, also when the price limit differs", () => {
+    expect(
+      fineCapNotice({
+        ...threeBook,
+        fineCap: null,
+        fineStopsAtPrice: true,
+        fineStopsAtPriceToSet: false,
+      }),
+    ).toBe("Change and save to set 16.67");
+    expect(
+      fineCapNotice({
+        ...notSetType,
+        fineCap: 20,
+        fineStopsAtPrice: false,
+        fineStopsAtPriceToSet: true,
+      }),
+    ).toBe("Change and save to remove");
+  });
 });
 
 const required = "This field is required.";

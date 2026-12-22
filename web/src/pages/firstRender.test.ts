@@ -136,6 +136,8 @@ const adult: PatronType = {
   finePerDay: 0.2,
   fineCap: null,
   fineCapToSet: null,
+  fineStopsAtPrice: true,
+  fineStopsAtPriceToSet: true,
   reservationsAllowed: 5,
   pickupDays: 3,
   newMembershipEnd: "2027-12-11",
@@ -186,9 +188,11 @@ const capped: PatronType = {
   bookLimit: 3,
   fineCap: 20,
   fineCapToSet: 20,
+  fineStopsAtPrice: false,
+  fineStopsAtPriceToSet: false,
 };
 
-test("the Fine cap per book column follows Fine per day, and marks in yellow a cap that is not up to date (brief 051, steps 1 and 2)", () => {
+test("the Fine cap per book column follows Fine per day, and marks in yellow a cap or a price limit that is not up to date (brief 051, steps 1 and 2)", () => {
   const html = renderToStaticMarkup(
     createElement(PatronTypesTable, {
       types: [
@@ -197,6 +201,15 @@ test("the Fine cap per book column follows Fine per day, and marks in yellow a c
         { ...capped, id: "LOWER", name: "Lower", fineCap: 25 },
         { ...adult, fineCap: 20 },
         adult,
+        { ...capped, id: "PRICE", name: "Price", fineStopsAtPrice: true },
+        { ...adult, id: "NOPRICE", name: "No price", fineStopsAtPrice: false },
+        {
+          ...capped,
+          id: "BOTH",
+          name: "Both",
+          fineCap: 25,
+          fineStopsAtPrice: true,
+        },
       ],
       onChange: () => undefined,
     }),
@@ -220,6 +233,9 @@ test("the Fine cap per book column follows Fine per day, and marks in yellow a c
     `<div class="truncate">25.00</div>${line("Change and save to set 20.00")}`,
     `<div class="truncate">20.00</div>${line("Change and save to remove")}`,
     '<div class="truncate">None</div>',
+    `<div class="truncate">20.00</div>${line("Change and save to stop fines at the cap")}`,
+    `<div class="truncate">None</div>${line("Change and save to stop fines at the book&#x27;s price")}`,
+    `<div class="truncate">25.00</div>${line("Change and save to set 20.00")}`,
   ]);
 });
 
@@ -463,10 +479,12 @@ test("the Change patron type form opens with Save disabled, because nothing has 
   expect(html).not.toMatch(/\sdata-changed=/);
 });
 
-test("the Change patron type form of a type whose fine cap is not up to date opens with Save enabled, although nothing has changed (brief 051, step 2)", () => {
+test("the Change patron type form of a type whose fine cap or price limit is not up to date opens with Save enabled, although nothing has changed (brief 051, step 2)", () => {
   for (const type of [
     { ...capped, fineCap: null },
     { ...adult, fineCap: 20 },
+    { ...capped, fineStopsAtPrice: true },
+    { ...adult, fineStopsAtPrice: false },
   ]) {
     const html = inDialog(
       createElement(ChangePatronTypeForm, { type, ...handlers(false) }),
@@ -478,7 +496,7 @@ test("the Change patron type form of a type whose fine cap is not up to date ope
   }
 });
 
-test("the Change patron type form of a type whose fine cap is up to date keeps Save disabled until a field changes", () => {
+test("the Change patron type form of a type whose fine cap and price limit are up to date keeps Save disabled until a field changes", () => {
   const html = inDialog(
     createElement(ChangePatronTypeForm, { type: capped, ...handlers(false) }),
   );
