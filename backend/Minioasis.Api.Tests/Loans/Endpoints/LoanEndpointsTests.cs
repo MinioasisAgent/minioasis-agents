@@ -369,7 +369,7 @@ public sealed class LoanEndpointsTests
         using var response = await CheckOutAsync(factory, "42", """{"barcode":"MO-0001","checkOutAnyway":true}""");
 
         await ProblemAssert.HasShapeAsync(
-            response, HttpStatusCode.Conflict, "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot borrow.");
+            response, HttpStatusCode.Conflict, "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot check out books.");
         Assert.Equal(["find MO-0001", "availability 42 232"], koha.AnywayCalls);
     }
 
