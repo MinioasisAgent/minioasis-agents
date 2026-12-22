@@ -232,21 +232,23 @@ public sealed class ListPatronLoansUseCaseTests
     }
 
     /// <summary>
-    /// The limit is the lower of the price and the fine cap of the patron's type, and an amount that is missing or not
-    /// above 0 is left out. The loan of item 232 has the number 5232; the patron's type is M3.
+    /// The limit is the fine cap of the patron's type when there is one, whatever the copy costs, and otherwise the copy's
+    /// price when it is above 0. The loan of item 232 has the number 5232; the patron's type is M3.
     /// </summary>
     [Theory]
     [InlineData("20", "16.67", "16.67", true)]
     [InlineData("20", "16.67", "16.66", false)]
     [InlineData("20", "16.67", "17", true)]
-    [InlineData("10", "16.67", "10", true)]
-    [InlineData("10", "16.67", "9.99", false)]
+    [InlineData("10", "16.67", "10", false)]
+    [InlineData("10", "16.67", "16.66", false)]
+    [InlineData("10", "16.67", "16.67", true)]
     [InlineData(null, "5", "5", true)]
     [InlineData(null, "5", "4.99", false)]
     [InlineData("0", "5", "5", true)]
     [InlineData("0", "5", "4.99", false)]
     [InlineData("5", null, "5", true)]
-    public async Task Rule_051_4_a_late_copy_counts_as_lost_when_its_unreturned_fine_reaches_the_lower_of_its_price_and_the_cap(
+    [InlineData("5", null, "4.99", false)]
+    public async Task Rule_051_4_a_late_copy_counts_as_lost_when_its_unreturned_fine_reaches_the_cap_or_without_a_cap_its_price(
         string? price,
         string? fineCap,
         string fine,

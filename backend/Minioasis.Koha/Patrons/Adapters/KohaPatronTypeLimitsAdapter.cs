@@ -16,7 +16,7 @@ using System.Text.Json;
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Reads the circulation rules of the patron types from Koha (<c>listCirculationRules</c>) and sets the ten rules
+/// Reads the circulation rules of the patron types from Koha (<c>listCirculationRules</c>) and sets the eleven rules
 /// of one patron type (<c>setCirculationRules</c>), and translates Koha's answers (brief 004, part 3;
 /// brief 023, part 3; brief 051, rules 2 and 3; ER-010).
 /// </summary>
@@ -38,6 +38,12 @@ internal sealed class KohaPatronTypeLimitsAdapter(
     /// <summary>Koha's rule of the fine cap of a patron type, "Overdue fines cap" (brief 051, decision 2).</summary>
     private const string FineCapRule = "overduefinescap";
 
+    /// <summary>
+    /// Koha's rule "Cap fine at replacement price" of a patron type, which stops each late fine at the copy's price
+    /// (brief 051, rule 2, and decision 3).
+    /// </summary>
+    private const string PriceLimitRule = "cap_fine_to_replacement_price";
+
     /// <summary>The longest fine string that is usable.</summary>
     private const int MaximumFineLength = 12;
 
@@ -58,7 +64,8 @@ internal sealed class KohaPatronTypeLimitsAdapter(
     /// reservations and the pickup days are whole numbers that depend on no other rule: Koha counts the pickup days in
     /// days whatever <c>lengthunit</c> holds (brief 023, part 3). The fine cap is read by the same test as the fine, is
     /// usable only above 0, and depends on no other rule, because Koha applies it whatever <c>lengthunit</c> and
-    /// <c>chargeperiod</c> hold (brief 051, rule 3).
+    /// <c>chargeperiod</c> hold (brief 051, rule 3). The price limit is on only when
+    /// <c>cap_fine_to_replacement_price</c> is the string <c>1</c> or a JSON number whose value is 1 (brief 051, rule 3).
     /// </remarks>
     public async Task<IReadOnlyList<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
     {
@@ -98,10 +105,7 @@ internal sealed class KohaPatronTypeLimitsAdapter(
             }
 
             var inDays = Text(entry, "lengthunit") == "days";
-            var chargedEachDay = entry.TryGetProperty("chargeperiod", out var period)
-                && (period.ValueKind == JsonValueKind.String
-                    ? period.GetString() == "1"
-                    : period.ValueKind == JsonValueKind.Number && period.TryGetDecimal(out var periodNumber) && periodNumber == 1);
+            var chargedEachDay = IsOne(entry, "chargeperiod");
             limits.TryAdd(code, new StoredPatronTypeLimits(
                 BookLimit: WholeNumber(entry, "maxissueqty"),
                 LoanDays: inDays ? WholeNumber(entry, "issuelength") : null,
@@ -110,7 +114,8 @@ internal sealed class KohaPatronTypeLimitsAdapter(
                 FinePerDay: inDays && chargedEachDay ? Amount(entry, "fine") : null,
                 ReservationsAllowed: WholeNumber(entry, "reservesallowed"),
                 PickupDays: WholeNumber(entry, "holds_pickup_period"),
-                FineCap: Amount(entry, FineCapRule) is > 0m and var fineCap ? fineCap : null));
+                FineCap: Amount(entry, FineCapRule) is > 0m and var fineCap ? fineCap : null,
+                FineStopsAtPrice: IsOne(entry, PriceLimitRule)));
         }
 
         return [.. limits.Select(pair => new PatronTypeRuleEntry(pair.Key, pair.Value))];
@@ -118,14 +123,16 @@ internal sealed class KohaPatronTypeLimitsAdapter(
 
     /// <summary>
     /// Sends <c>PUT /circulation_rules</c> exactly one time (EX-010), with the context of the patron type for all
-    /// libraries and all item types, and exactly the nine rules of brief 004, part 3, and brief 023, part 3, and
-    /// <c>overduefinescap</c> (brief 051, rule 2). A fine cap of null is sent as JSON <c>null</c>, with which Koha
-    /// deletes the type's own rule (<c>Koha/CirculationRules.pm</c>, <c>set_rule</c>).
+    /// libraries and all item types, and exactly the nine rules of brief 004, part 3, and brief 023, part 3,
+    /// <c>overduefinescap</c>, and <c>cap_fine_to_replacement_price</c> (brief 051, rule 2). A fine cap of null is sent
+    /// as JSON <c>null</c>, with which Koha deletes the type's own rule (<c>Koha/CirculationRules.pm</c>,
+    /// <c>set_rule</c>). The price limit is sent as the number 1 when it is on, and 0 when it is off.
     /// </summary>
     public async Task SetPatronTypeLimitsAsync(
         string patronTypeCode,
         PatronTypeLimits limits,
         decimal? fineCap,
+        bool fineStopsAtPrice,
         CancellationToken cancellationToken)
     {
         var client = new GeneratedKohaCirculationRuleClient(httpClientFactory.CreateClient(KohaClientNames.Api))
@@ -135,7 +142,7 @@ internal sealed class KohaPatronTypeLimitsAdapter(
 
         try
         {
-            // The context, and the ten rules as further properties, which is how Koha's contract types them (brief
+            // The context, and the eleven rules as further properties, which is how Koha's contract types them (brief
             // 004, part 7).
             var ruleSet = new Circulation_rules
             {
@@ -157,6 +164,7 @@ internal sealed class KohaPatronTypeLimitsAdapter(
                     ["reservesallowed"] = limits.ReservationsAllowed,
                     ["holds_pickup_period"] = limits.PickupDays,
                     [FineCapRule] = fineCap!,
+                    [PriceLimitRule] = fineStopsAtPrice ? 1 : 0,
                 },
             };
             var answer = await client.SetCirculationRulesAsync(ruleSet, cancellationToken);
@@ -176,6 +184,13 @@ internal sealed class KohaPatronTypeLimitsAdapter(
     }
 
     private static string SetOperation(string patronTypeCode) => $"setCirculationRules for patron type {patronTypeCode}";
+
+    /// <summary>Whether the rule <paramref name="rule"/> is the string <c>1</c> or a JSON number whose value is 1.</summary>
+    private static bool IsOne(JsonElement entry, string rule) =>
+        entry.TryGetProperty(rule, out var value)
+        && (value.ValueKind == JsonValueKind.String
+            ? value.GetString() == "1"
+            : value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var number) && number == 1);
 
     /// <summary>A string of 1 to 9 ASCII digits, or a JSON number without a fraction from 0 to 999999999.</summary>
     private static int? WholeNumber(JsonElement entry, string rule) =>

@@ -348,15 +348,19 @@ public sealed class GetTitleUseCaseTests
         Assert.Equal([7, 8], accounts.UnreturnedFinesPatrons.Select(patron => patron.Value).Order());
     }
 
-    /// <summary>The limit is the lower of the price and the fine cap of the borrower's type (M3).</summary>
+    /// <summary>
+    /// The limit is the fine cap of the borrower's type (M3, 16.67), whatever the copy costs: a copy priced below the cap
+    /// does not count as lost when its fine equals its price.
+    /// </summary>
     [Theory]
     [InlineData("20", "16.67", true)]
     [InlineData("20", "16.66", false)]
     [InlineData(null, "16.67", true)]
     [InlineData(null, "16.66", false)]
-    [InlineData("10", "10", true)]
-    [InlineData("10", "9.99", false)]
-    public async Task Rule_051_4_a_late_copy_counts_as_lost_when_its_fine_reaches_the_lower_of_its_price_and_the_cap(
+    [InlineData("10", "10", false)]
+    [InlineData("10", "16.66", false)]
+    [InlineData("10", "16.67", true)]
+    public async Task Rule_051_4_a_late_copy_counts_as_lost_when_its_fine_reaches_the_cap_whatever_its_price(
         string? price,
         string fine,
         bool lost)

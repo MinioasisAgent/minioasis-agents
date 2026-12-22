@@ -7,8 +7,8 @@ namespace Minioasis.Application.Fines.UseCases;
 /// <summary>
 /// Decides which of one patron's loans count as lost (brief 051, rule 4): a loan counts as lost when the amount of
 /// Koha's overdue fine of that loan whose book has not been returned is equal to or above the loan's limit. The limit
-/// is the lower of the copy's price and the fine cap that Koha holds for the patron's type; an amount that is missing
-/// or not above 0 is left out, and a loan whose two amounts are both left out does not count as lost. The amount
+/// is the fine cap that Koha holds for the patron's type when it is above 0, and otherwise the copy's price when it is
+/// above 0; a loan for which neither is above 0 does not count as lost. The amount
 /// charged counts, not the amount still owed, which a payment lowers. The loans and the titles operations share it, so
 /// that they agree. Nothing is written to Koha.
 /// </summary>
@@ -64,12 +64,13 @@ public sealed class LostLoanReader(IPatronAccountGateway accounts, IListPatronTy
             .ToHashSet();
     }
 
-    /// <summary>The lower of the two amounts that are above 0, or null when neither is.</summary>
-    private static decimal? LimitOf(decimal? price, decimal? fineCap) => (price, fineCap) switch
+    /// <summary>
+    /// The fine cap when it is above 0, otherwise the price when it is above 0, or null when neither is (brief 051, rule
+    /// 4, and decision 7: a type with a cap has no price limit).
+    /// </summary>
+    private static decimal? LimitOf(decimal? price, decimal? fineCap) => fineCap switch
     {
-        ( > 0m and var p, > 0m and var c) => Math.Min(p, c),
-        ( > 0m, _) => price,
-        (_, > 0m) => fineCap,
-        _ => null,
+        > 0m => fineCap,
+        _ => price is > 0m ? price : null,
     };
 }

@@ -51,7 +51,7 @@ public sealed class PatronTypeEndpointsTests
     // ---- The list ----
 
     [Fact]
-    public async Task Behavior_004_01_and_rule_051_3_returns_each_patron_type_with_its_limits_and_its_two_fine_caps()
+    public async Task Behavior_004_01_and_rule_051_3_returns_each_patron_type_with_its_limits_its_two_fine_caps_and_its_two_price_limits()
     {
         var koha = new FakePatronTypeGateways
         {
@@ -62,7 +62,7 @@ public sealed class PatronTypeEndpointsTests
                 new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
             ],
             Rules =
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineCap: 20m))],
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineCap: 20m, FineStopsAtPrice: true))],
         };
         await using var factory = HostWith(koha);
 
@@ -72,8 +72,8 @@ public sealed class PatronTypeEndpointsTests
         AssertJson(
             """
             [
-              {"id":"FREE","name":"Free patron","enrolmentFee":0,"membershipMonths":null,"newMembershipEnd":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"fineCap":null,"fineCapToSet":null,"reservationsAllowed":null,"pickupDays":null,"deposit":null},
-              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"fineCap":20,"fineCapToSet":16.67,"reservationsAllowed":5,"pickupDays":3,"deposit":50}
+              {"id":"FREE","name":"Free patron","enrolmentFee":0,"membershipMonths":null,"newMembershipEnd":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"fineCap":null,"fineCapToSet":null,"fineStopsAtPrice":false,"fineStopsAtPriceToSet":true,"reservationsAllowed":null,"pickupDays":null,"deposit":null},
+              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"fineCap":20,"fineCapToSet":16.67,"fineStopsAtPrice":true,"fineStopsAtPriceToSet":false,"reservationsAllowed":5,"pickupDays":3,"deposit":50}
             ]
             """,
             await response.Content.ReadAsStringAsync(Cancellation));
@@ -96,11 +96,12 @@ public sealed class PatronTypeEndpointsTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         AssertJson(
-            """{"id":"3BOOKPATRO","name":"3-book patron","enrolmentFee":10.5,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"fineCap":16.67,"fineCapToSet":16.67,"reservationsAllowed":5,"pickupDays":3,"deposit":50}""",
+            """{"id":"3BOOKPATRO","name":"3-book patron","enrolmentFee":10.5,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"fineCap":16.67,"fineCapToSet":16.67,"fineStopsAtPrice":false,"fineStopsAtPriceToSet":false,"reservationsAllowed":5,"pickupDays":3,"deposit":50}""",
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
         Assert.Equal(50, koha.CreatedType!.Deposit);
         Assert.Equal(16.67m, koha.SetFineCap);
+        Assert.False(koha.SetFineStopsAtPrice);
     }
 
     [Fact]
@@ -332,6 +333,7 @@ public sealed class PatronTypeEndpointsTests
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(15m, koha.SetFineCap);
+        Assert.False(koha.SetFineStopsAtPrice);
     }
 
     public static TheoryData<string, string?> InvalidLimitValues =>
