@@ -59,14 +59,17 @@ internal static class KohaLoanJson
     /// <c>checkout_date</c> and <c>due_date</c> in Koha's format, and its <c>renewals_count</c> (brief 021, rule 9).
     /// <c>null</c> when one of them is missing or cannot be used.
     /// </summary>
-    public static CurrentLoan? Loan(JsonElement checkout, KohaLoanItem item)
+    public static CurrentLoan? Loan(JsonElement checkout, KohaLoanItem item) => Loan(checkout, item.Copy);
+
+    /// <summary>The loan of a Koha checkout object and the copy it lends, as <see cref="Loan(JsonElement, KohaLoanItem)"/> reads it.</summary>
+    public static CurrentLoan? Loan(JsonElement checkout, LoanCopy copy)
     {
         return PositiveNumber(checkout, "checkout_id") is { } number
             && LoanId.TryCreate(number, out var loanId)
             && DateTime(checkout, "checkout_date") is { } checkedOutAt
             && DateTime(checkout, "due_date") is { } dueAt
             && RenewalsCount(checkout) is { } renewals
-                ? new CurrentLoan(loanId, item.ItemId, item.BibliographicRecordId, item.Barcode, item.Title, checkedOutAt, dueAt, renewals, item.Price)
+                ? new CurrentLoan(loanId, copy.ItemId, copy.BibliographicRecordId, copy.Barcode, copy.Title, checkedOutAt, dueAt, renewals, copy.Price)
                 : null;
     }
 

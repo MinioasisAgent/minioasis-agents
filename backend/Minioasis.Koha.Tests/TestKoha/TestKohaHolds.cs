@@ -31,12 +31,15 @@ internal sealed class TestKohaHolds(HttpClient client) : IAsyncDisposable
     }
 
     /// <summary>The reservation's <c>status</c> as Koha holds it: <c>W</c> once the book is set aside.</summary>
-    public async Task<string?> StatusAsync()
+    public async Task<string?> StatusAsync() => (await ReadAsync()).GetProperty("status").GetString();
+
+    /// <summary>The reservation as Koha's <c>listHolds</c> returns it.</summary>
+    public async Task<JsonElement> ReadAsync()
     {
         using var response = await client.GetAsync($"holds?hold_id={holdId}", CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var holds = await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
-        return Assert.Single(holds.EnumerateArray()).GetProperty("status").GetString();
+        return Assert.Single(holds.EnumerateArray());
     }
 
     public async ValueTask DisposeAsync()

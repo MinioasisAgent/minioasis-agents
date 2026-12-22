@@ -501,6 +501,153 @@
       }
     },
     "/holds/{hold_id}": {
+      "patch": {
+        "x-mojo-to": "Holds#edit",
+        "operationId": "editHold",
+        "tags": [
+          "holds"
+        ],
+        "summary": "Update hold",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/hold_id_pp"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "priority": {
+                    "description": "Position in waiting queue",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "pickup_library_id": {
+                    "description": "Internal library identifier for the pickup library",
+                    "type": "string"
+                  },
+                  "suspended_until": {
+                    "description": "Date until which the hold has been suspended",
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "hold_date": {
+                    "description": "Hold date",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "expiration_date": {
+                    "description": "Hold's expiration date",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "patron_expiration_date": {
+                    "description": "Hold's not wanted after date",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "item_id": {
+                    "description": "Internal item identifier",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "item_level": {
+                    "description": "Whether the hold is item-level or not",
+                    "nullable": true,
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "description": "A JSON object containing fields to modify",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated hold",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/hold"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hold not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Hold not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "reserveforothers": "1"
+          }
+        },
+        "description": "**Required permissions:**\n- `reserveforothers`: `1`"
+      },
       "delete": {
         "x-mojo-to": "Holds#delete",
         "operationId": "deleteHold",

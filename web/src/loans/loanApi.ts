@@ -1,8 +1,9 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
 import type { Loan, PatronLoans } from "./answers";
+import type { CheckOutRequest } from "./loans";
 
-/** The calls of briefs 007, 021, and 039, through the one API client (FE-005). */
+/** The calls of briefs 007, 021, 039, and 045, through the one API client (FE-005). */
 
 export function loadPatronLoans(
   id: string,
@@ -21,15 +22,17 @@ export function loadPatronLoans(
  * the browser abandons may still check out the book in Koha, and the page could not
  * tell staff. So the request always runs to its end, even when staff leave
  * the page; scanning the book again then shows the outcome (brief 007, part 5).
+ * "Check out anyway" adds `checkOutAnyway` (brief 045, part 3); a press of
+ * "Check out" sends the barcode alone, as before.
  */
 export function checkOutBook(
   id: string,
-  barcode: string,
+  { barcode, checkOutAnyway }: CheckOutRequest,
 ): Promise<Outcome<Loan>> {
   return settle(() =>
     api.POST("/api/v1/patrons/{id}/loans", {
       params: { path: { id } },
-      body: { barcode },
+      body: checkOutAnyway ? { barcode, checkOutAnyway } : { barcode },
     }),
   );
 }

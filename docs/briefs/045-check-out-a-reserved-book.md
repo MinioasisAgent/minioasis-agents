@@ -1,9 +1,9 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-20
+- **Last Updated:** 2026-12-22
 
 # 045 — Check out a reserved book anyway
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because its two Koha writes can stop half-way only in a state that a second press of the same button finishes, and no money is involved.
 - **Changes data in Koha:** yes
 - **Related:** It changes "Check out" (brief 007, rules 4 to 6, as brief 017 places it) and touches reservations (brief 023): a book set aside for a patron can be taken back into the queue.

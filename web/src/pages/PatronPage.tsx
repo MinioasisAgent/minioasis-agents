@@ -878,6 +878,7 @@ function PatronActions({
       panel: (
         <CheckOutBook
           patronId={patronId}
+          patronName={payer}
           fines={fines.fines}
           onLoansChanged={onLoansChanged}
         />

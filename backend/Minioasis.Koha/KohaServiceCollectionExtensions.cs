@@ -90,7 +90,9 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<KohaPatronTypeLimitsAdapter>();
         services.AddScoped<IListPatronTypeLimitsGateway>(provider => provider.GetRequiredService<KohaPatronTypeLimitsAdapter>());
         services.AddScoped<ISetPatronTypeLimitsGateway>(provider => provider.GetRequiredService<KohaPatronTypeLimitsAdapter>());
-        services.AddScoped<ICheckOutBookGateway, KohaCheckOutBookAdapter>();
+        services.AddScoped<KohaCheckOutBookAdapter>();
+        services.AddScoped<ICheckOutBookGateway>(provider => provider.GetRequiredService<KohaCheckOutBookAdapter>());
+        services.AddScoped<ICheckOutAnywayGateway>(provider => provider.GetRequiredService<KohaCheckOutBookAdapter>());
         services.AddScoped<IListPatronLoansGateway, KohaListPatronLoansAdapter>();
         services.AddScoped<IGetRenewalsAllowedGateway, KohaGetRenewalsAllowedAdapter>();
         services.AddScoped<IFindItemByBarcodeGateway, KohaFindItemByBarcodeAdapter>();

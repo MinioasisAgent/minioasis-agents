@@ -4,6 +4,8 @@ import { notLoaded } from "@/lib/load";
 import { dash } from "@/patrons/display";
 import type { Loan } from "./answers";
 import {
+  checkOutAnywayButtonText,
+  checkOutAnywayQuestion,
   isEmptyBarcode,
   keepsBarcode,
   checkOutView,
@@ -11,6 +13,7 @@ import {
   loanRows,
   loansHeading,
   reloadsLoans,
+  type CheckOutRequest,
   type LoansList,
 } from "./loans";
 
@@ -26,6 +29,13 @@ const loan: Loan = {
   lost: false,
   lostCharge: 50,
 };
+
+/** A press of "Check out" and a press of "Check out anyway" (brief 045). */
+const fromField: CheckOutRequest = {
+  barcode: "MO-0001",
+  checkOutAnyway: false,
+};
+const anyway: CheckOutRequest = { barcode: "MO-0001", checkOutAnyway: true };
 
 const problem = (status: number, code: string): Failure => ({
   kind: "problem",
@@ -47,7 +57,7 @@ describe("the barcode field", () => {
 
 describe("the answer to Check out", () => {
   test("a loan shows its line, clears the field, and reloads the table", () => {
-    const view = checkOutView({ ok: true, data: loan });
+    const view = checkOutView({ ok: true, data: loan }, fromField);
 
     expect(view).toEqual({
       kind: "checked-out",
@@ -74,7 +84,7 @@ describe("the answer to Check out", () => {
     "a %i %s is shown as it is, keeps the barcode, and does not reload the table",
     (status, code) => {
       const failure = problem(status, code);
-      const view = checkOutView({ ok: false, failure });
+      const view = checkOutView({ ok: false, failure }, fromField);
 
       expect(view).toEqual({ kind: "refused", failure });
       expect(keepsBarcode(view)).toBe(true);
@@ -91,7 +101,96 @@ describe("the answer to Check out", () => {
   ])(
     "after %s the book may have been checked out, so the table reloads and the barcode stays",
     (_, failure) => {
-      const view = checkOutView({ ok: false, failure });
+      const view = checkOutView({ ok: false, failure }, fromField);
+
+      expect(view).toEqual({ kind: "failed", failure });
+      expect(keepsBarcode(view)).toBe(true);
+      expect(reloadsLoans(view)).toBe(true);
+    },
+  );
+});
+
+describe("Check out anyway (brief 045, part 2)", () => {
+  const reserved = problem(409, "loans.reserved");
+
+  test("a reserved refusal of Check out offers the button, with the barcode that was refused (step 1)", () => {
+    const view = checkOutView(
+      { ok: false, failure: reserved },
+      { barcode: " MO-0007 ", checkOutAnyway: false },
+    );
+
+    expect(view).toEqual({
+      kind: "refused",
+      failure: reserved,
+      anywayBarcode: " MO-0007 ",
+    });
+    expect(keepsBarcode(view)).toBe(true);
+    expect(reloadsLoans(view)).toBe(false);
+  });
+
+  test.each([
+    [400, "loans.invalid_barcode"],
+    [404, "loans.item_not_found"],
+    [409, "loans.already_on_loan"],
+    [409, "loans.refused"],
+  ])("a %i %s of Check out offers no button", (status, code) => {
+    const failure = problem(status, code);
+    expect(checkOutView({ ok: false, failure }, fromField)).toEqual({
+      kind: "refused",
+      failure,
+    });
+  });
+
+  test("the question names the patron (step 2)", () => {
+    expect(checkOutAnywayQuestion("Mei Ling Tan")).toBe(
+      "This book is reserved for another patron. Check it out to Mei Ling Tan anyway? The other patron stays first in the queue. If the other patron was told that the book is ready, tell them that it is not.",
+    );
+  });
+
+  test("the button reads Checking out… while its request runs (step 3)", () => {
+    expect(checkOutAnywayButtonText(false)).toBe("Check out anyway");
+    expect(checkOutAnywayButtonText(true)).toBe("Checking out…");
+  });
+
+  test("a loan shows the line of brief 007, step 5, clears the field, and reloads the table (step 3)", () => {
+    const view = checkOutView({ ok: true, data: loan }, anyway);
+
+    expect(view).toEqual({
+      kind: "checked-out",
+      line: "Checked out: The Little Prince (MO-0001), due 2026-12-23.",
+    });
+    expect(keepsBarcode(view)).toBe(false);
+    expect(reloadsLoans(view)).toBe(true);
+  });
+
+  test.each([
+    [400, "loans.invalid_barcode"],
+    [404, "loans.item_not_found"],
+    [409, "loans.refused"],
+    [409, "loans.already_on_loan"],
+    [409, "loans.reserved"],
+  ])(
+    "a %i %s is shown as it is, without the button, and keeps the barcode (step 4)",
+    (status, code) => {
+      const failure = problem(status, code);
+      const view = checkOutView({ ok: false, failure }, anyway);
+
+      expect(view).toEqual({ kind: "refused", failure });
+      expect(keepsBarcode(view)).toBe(true);
+      expect(reloadsLoans(view)).toBe(false);
+    },
+  );
+
+  test.each<[string, Failure]>([
+    [
+      "a masked server failure",
+      { kind: "internal", status: 502, traceId: "t" },
+    ],
+    ["no answer", noAnswer],
+  ])(
+    "after %s the book may have been checked out, so the table reloads (step 5)",
+    (_, failure) => {
+      const view = checkOutView({ ok: false, failure }, anyway);
 
       expect(view).toEqual({ kind: "failed", failure });
       expect(keepsBarcode(view)).toBe(true);
