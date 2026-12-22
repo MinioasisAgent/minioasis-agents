@@ -7,7 +7,7 @@ import { ReturnedAlert } from "./ReturnForm";
 import type { BookReturn, RecentReturn } from "./answers";
 
 /**
- * Brief 044, part 2: what Return books draws for the Damaged box, the panel
+ * Brief 044, part 2: what Check in draws for the Damaged box, the panel
  * colours, and late rows; and brief 049, part 2, steps 2 and 3: the patron
  * links to the patron's page.
  */
@@ -39,10 +39,20 @@ const recent: RecentReturn = {
   daysLate: 0,
 };
 
-test("an unticked Damaged box sits to the right of Return (step 1)", () => {
+test("the page Check in says check in, not return (brief 046, part 2, items 1 and 5)", () => {
   const html = draw(createElement(ReturnBooksPage));
 
-  const button = html.indexOf(">Return</button>");
+  expect(html).toMatch(/<h1[^>]*>Check in<\/h1>/);
+  expect(html).toMatch(/<form[^>]*aria-label="Check in a book"/);
+  expect(html).toMatch(/<h2[^>]*>Recent check-ins<\/h2>/);
+  expect(html).toContain(">Checked in<");
+  expect(html).not.toMatch(/return/i);
+});
+
+test("an unticked Damaged box sits to the right of Check in (step 1)", () => {
+  const html = draw(createElement(ReturnBooksPage));
+
+  const button = html.indexOf(">Check in</button>");
   const box = html.search(/<input\b[^>]*type="checkbox"/);
   expect(button).toBeGreaterThan(-1);
   expect(box).toBeGreaterThan(button);
@@ -51,10 +61,10 @@ test("an unticked Damaged box sits to the right of Return (step 1)", () => {
 });
 
 test.each([
-  [0, false, "border-success", "Returned"],
-  [0, true, "border-warning", "Returned"],
-  [2, false, "border-destructive", "Returned late"],
-  [2, true, "border-destructive", "Returned late"],
+  [0, false, "border-success", "Checked in"],
+  [0, true, "border-warning", "Checked in"],
+  [2, false, "border-destructive", "Checked in late"],
+  [2, true, "border-destructive", "Checked in late"],
 ])(
   "daysLate %i and damaged %s draw the panel with %s and the heading %s (step 3)",
   (daysLate, damaged, border, heading) => {
@@ -109,7 +119,7 @@ test("the panel's Patron opens the patron's page, and a dash is not a link (brie
   expect(none).toMatch(/<dt[^>]*>Patron<\/dt><dd>—<\/dd>/);
 });
 
-test("each Patron of Recent returns opens the patron's page, and a dash is not a link (brief 049, step 2, and rule 5)", () => {
+test("each Patron of Recent check-ins opens the patron's page, and a dash is not a link (brief 049, step 2, and rule 5)", () => {
   const html = draw(
     createElement(ReturnsTable, {
       shown: {
@@ -171,7 +181,7 @@ test("Reserved for links the whole name and card number of the reader (brief 052
   );
 });
 
-test("each title and barcode of Recent returns opens the title's page, and is plain text without a title id (brief 052, rule 2)", () => {
+test("each title and barcode of Recent check-ins opens the title's page, and is plain text without a title id (brief 052, rule 2)", () => {
   const html = draw(
     createElement(ReturnsTable, {
       shown: {

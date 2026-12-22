@@ -184,7 +184,7 @@ export function HomePage() {
           onTryAgain={checkedOut.reload}
         />
         <CountCard
-          label="Returned today"
+          label="Checked in today"
           count={returned.state}
           onTryAgain={returned.reload}
         />

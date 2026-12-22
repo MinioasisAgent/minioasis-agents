@@ -22,7 +22,7 @@ export const noEventsMessage = "No events match.";
 /** The words of each event (step 3). */
 export const eventWords: Readonly<Record<HistoryKind, string>> = {
   checkedOut: "Checked out",
-  returned: "Returned",
+  returned: "Checked in",
   renewed: "Renewed",
   titleAdded: "Title added",
   copyAdded: "Copy added",

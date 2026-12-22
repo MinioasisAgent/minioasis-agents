@@ -23,11 +23,11 @@ import {
 /** Every row holds a cover thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
 const rowHeight = thumbnailRowHeight;
 
-/** The columns of "Recent returns", each as wide as its content (FE-009). */
+/** The columns of "Recent check-ins", each as wide as its content (FE-009). */
 const returnColumns: TableColumn[] = [
   { key: "number", header: "#", className: "text-right" },
   { key: "cover", header: "Cover" },
-  { key: "returned", header: "Returned" },
+  { key: "returned", header: "Checked in" },
   { key: "title", header: "Title" },
   { key: "barcode", header: "Barcode" },
   { key: "patron", header: "Patron" },
@@ -38,7 +38,7 @@ function loadReturnsPage(page: number, pageSize: number, signal: AbortSignal) {
   return loadRecentReturns({ page, pageSize }, signal);
 }
 
-/** The return page, `/returns` (brief 008, part 2, and brief 016, part 2, step 10). */
+/** The page "Check in", `/returns` (brief 008, part 2, and brief 016, part 2, step 10). */
 export function ReturnBooksPage() {
   const [pageSize, setPageSize] = useState<number>();
   const listArea = useRef<HTMLDivElement>(null);
@@ -54,7 +54,7 @@ export function ReturnBooksPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-page-title">Return books</h1>
+      <h1 className="text-page-title">Check in</h1>
       <ReturnForm
         place="returnBooks"
         onAnswer={(view) => {
@@ -77,7 +77,7 @@ export function ReturnBooksPage() {
   );
 }
 
-/** Recent returns: one page of the returns, newest first (brief 008, step 2, and brief 016, step 10). */
+/** Recent check-ins: one page of the returns, newest first (brief 008, step 2, and brief 016, step 10). */
 function RecentReturns({
   list,
   listArea,
@@ -116,7 +116,7 @@ function RecentReturns({
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex items-baseline gap-4">
         <h2 id={headingId} className="text-section-title">
-          Recent returns
+          Recent check-ins
         </h2>
         {shown !== undefined && (
           <p className="text-body font-medium tabular-nums">

@@ -121,7 +121,7 @@ describe("Today at the desk (step 4)", () => {
       {
         key: expect.any(String) as string,
         time: "14:05",
-        event: "Returned",
+        event: "Checked in",
         title: { link: "/titles/233", text: "The Little Prince" },
         patron: { link: "/patrons/42", text: "Mei Ling Tan (0043)" },
       },

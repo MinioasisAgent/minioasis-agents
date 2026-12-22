@@ -49,3 +49,10 @@ test.each(["/", "/patrons", "/titles/42", "/history"])(
     expect(header?.match(/v 0\.1\.0/g)).toHaveLength(1);
   },
 );
+
+test('the sidebar entry of /returns under "Circulation" is "Check in" (brief 046, part 2, item 1)', () => {
+  const html = shellAt("/");
+
+  expect(html).toMatch(/<a\b[^>]*href="\/returns"[^>]*>.*?Check in<\/a>/s);
+  expect(html).not.toContain("Return books");
+});

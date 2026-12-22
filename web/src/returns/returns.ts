@@ -12,24 +12,24 @@ import type { BookReturn, RecentReturn, Reservation } from "./answers";
  */
 
 export const mayHaveBeenReturnedSentence =
-  "The book may have been returned. Look for it in Recent returns. If it is not there, scan it again.";
+  "The book may have been checked in. Look for it in Recent check-ins. If it is not there, scan it again.";
 
 /**
  * The sentence after a server failure on the home page, whose card has no
  * list of recent returns (brief 043, part 2, step 2).
  */
 export const mayHaveBeenReturnedHomeSentence =
-  "The book may have been returned. Look for it in Recent returns on the page Return books. If it is not there, scan it again.";
+  "The book may have been checked in. Look for it in Recent check-ins on the page Check in. If it is not there, scan it again.";
 
 /** The sentence after a failure when Damaged was ticked (brief 044, part 2, step 6). */
 export const mayHaveBeenReturnedDamagedSentence =
-  "The book may have been returned and marked damaged. Look for it in Recent returns. If it is not there, tick Damaged and scan it again.";
+  "The book may have been checked in and marked damaged. Look for it in Recent check-ins. If it is not there, tick Damaged and scan it again.";
 
 /** The sentence after a failure on the home page when Damaged was ticked (brief 047, part 2, step 4). */
 export const mayHaveBeenReturnedDamagedHomeSentence =
-  "The book may have been returned and marked damaged. Look for it in Recent returns on the page Return books. If it is not there, tick Damaged and scan it again.";
+  "The book may have been checked in and marked damaged. Look for it in Recent check-ins on the page Check in. If it is not there, tick Damaged and scan it again.";
 
-/** The page that holds the return form: "Return books", or the home page's card "Check in". */
+/** The page that holds the return form: "Check in", or the home page's card "Check in". */
 export type ReturnPlace = "returnBooks" | "home";
 
 /** The sentence that follows a server failure, by the page and by whether Damaged was ticked when the return was sent. */
@@ -55,7 +55,7 @@ export function lateByLine(daysLate: number): string {
   return `Late by ${String(daysLate)} ${daysLate === 1 ? "day" : "days"}.`;
 }
 
-export const noReturnsMessage = "No returns yet.";
+export const noReturnsMessage = "No check-ins yet.";
 
 /**
  * A date and time as `YYYY-MM-DD HH:mm`, in the browser's time zone (part 3,
@@ -142,7 +142,7 @@ export function reservationLine(
   };
 }
 
-/** One labelled value of the panel "Returned". */
+/** One labelled value of the panel "Checked in". */
 export interface PanelRow {
   label: string;
   /** The value, which opens the page of its title or patron when the answer holds its id (brief 052, part 2, step 4). */
@@ -150,16 +150,16 @@ export interface PanelRow {
 }
 
 /**
- * The colour of the panel "Returned" (brief 044, part 2, step 3): green for
+ * The colour of the panel "Checked in" (brief 044, part 2, step 3): green for
  * a return on time of a copy that is not damaged, yellow for a return on time
  * of a damaged copy, and red for a late return.
  */
 export type ReturnedTone = "on-time" | "damaged" | "late";
 
-/** The panel "Returned" (brief 008, steps 5 and 6, and brief 044, part 2, steps 3 and 4). */
+/** The panel "Checked in" (brief 008, steps 5 and 6, and brief 044, part 2, steps 3 and 4). */
 export interface ReturnedPanel {
   tone: ReturnedTone;
-  heading: "Returned" | "Returned late";
+  heading: "Checked in" | "Checked in late";
   /** The extra lines under the heading, in order. */
   notes: string[];
   rows: PanelRow[];
@@ -197,7 +197,7 @@ export function returnedPanel(
   }
   return {
     tone,
-    heading: late ? "Returned late" : "Returned",
+    heading: late ? "Checked in late" : "Checked in",
     notes,
     rows: [
       {
@@ -219,11 +219,11 @@ export function returnedPanel(
 }
 
 /**
- * The result panel above Recent returns:
+ * The result panel above Recent check-ins:
  * - `none`: nothing, before the first return and while a request runs.
  * - `returned`: the book was returned (steps 5 and 6).
  * - `refused`: a Problem Details answer that says nothing was returned, such
- *   as "Not on loan", "Book not found", and "Return refused" (step 7).
+ *   as "Not on loan", "Book not found", and "Check-in refused" (step 7).
  * - `failed`: a server failure or no usable answer, after which the book may
  *   have been returned (step 8); `sentence` follows the failure (brief 044,
  *   part 2, step 6).
@@ -257,13 +257,13 @@ export function returnView(
     : { kind: "refused", failure };
 }
 
-/** Whether Recent returns loads again after a press: after a return, and when the book may have been returned (steps 5 and 8). */
+/** Whether Recent check-ins loads again after a press: after a return, and when the book may have been returned (steps 5 and 8). */
 export function reloadsReturns(view: ReturnView): boolean {
   return view.kind === "returned" || view.kind === "failed";
 }
 
 /**
- * What one press of Enter or "Return" does (steps 3 and 4):
+ * What one press of Enter or "Check in" does (steps 3 and 4):
  * - `ignored`: a request still runs, so nothing is sent.
  * - `empty`: the box is empty or holds only spaces, so nothing is sent, and
  *   Damaged keeps its state (brief 044, part 2, step 2).
@@ -311,7 +311,7 @@ export function damagedAfterPress(press: Press, damaged: boolean): boolean {
   return press.kind === "sent" ? false : damaged;
 }
 
-/** One row of Recent returns, with every value as staff see it (step 2). */
+/** One row of Recent check-ins, with every value as staff see it (step 2). */
 export interface ReturnRow {
   key: string;
   /** The title's Koha number, for the cover cell (brief 012). */
