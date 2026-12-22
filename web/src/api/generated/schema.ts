@@ -251,7 +251,7 @@ export interface paths {
         put?: never;
         /**
          * Add a patron type
-         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. The rules also set the fine cap of brief 051, rule 1, as Koha's rule overduefinescap, or remove the category's own cap when the deposit is 0, and set the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is 0, and 0 otherwise (brief 051, rule 2). Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).
+         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. The rules also set the fine cap of brief 051, rule 1, as Koha's rule overduefinescap, or remove the category's own cap when the deposit or the book limit is 0, and set the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit or the book limit is 0, and 0 otherwise (brief 051, rule 2). Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).
          */
         post: operations["addPatronType"];
         delete?: never;
@@ -270,7 +270,7 @@ export interface paths {
         get?: never;
         /**
          * Set the limits of a patron type
-         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). The same request to Koha also sets the fine cap of brief 051, rule 1, computed from the deposit that Koha holds for the category and the book limit of the request, as Koha's rule overduefinescap, or removes the category's own cap when the deposit is not above 0. It also sets the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is not above 0, and 0 otherwise (brief 051, rule 2). All seven, the cap, and the price limit are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
+         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). The same request to Koha also sets the fine cap of brief 051, rule 1, computed from the deposit that Koha holds for the category and the book limit of the request, as Koha's rule overduefinescap, or removes the category's own cap when the deposit is not above 0 or the book limit is 0. It also sets the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is not above 0 or the book limit is 0, and 0 otherwise (brief 051, rule 2). All seven, the cap, and the price limit are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
          */
         put: operations["setPatronTypeLimits"];
         post?: never;
@@ -1245,11 +1245,11 @@ export interface components {
             finePerDay: number | null;
             /** @description The fine cap that Koha holds for the type: Koha's rule overduefinescap of the same entry, when it is a usable amount above 0, whatever the rules lengthunit and chargeperiod hold; otherwise null. Koha's nightly job raises the fine of each late book of a patron of this type at most to this amount (brief 051, rule 3). */
             fineCap: number | null;
-            /** @description The fine cap that a save of the type sets: the deposit divided by the book limit that Koha holds for the type, rounded up to whole cents (brief 051, rule 1). Null when the deposit is not above 0 or Koha holds no usable book limit. When it differs from fineCap, the cap that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2). */
+            /** @description The fine cap that a save of the type sets: the deposit divided by the book limit that Koha holds for the type, rounded up to whole cents (brief 051, rule 1). Null when the deposit is not above 0, the book limit that Koha holds is 0, or Koha holds no usable book limit. When it differs from fineCap, the cap that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2). */
             fineCapToSet: number | null;
             /** @description The price limit that Koha holds for the type: true when the rule cap_fine_to_replacement_price of the same entry is the string "1" or the number 1, and false otherwise (brief 051, rule 3). When it is true, Koha's nightly job raises the fine of each late book of a patron of this type at most to the book's price. */
             fineStopsAtPrice: boolean;
-            /** @description The price limit that a save of the type sets: true when the deposit is not above 0, because such a type has no fine cap, and false otherwise (brief 051, rule 2). When fineCap equals fineCapToSet but this value differs from fineStopsAtPrice, the price limit that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2). */
+            /** @description The price limit that a save of the type sets: true when the deposit is not above 0 or the book limit that Koha holds is 0, because such a type has no fine cap, and false otherwise (brief 051, rule 2). When fineCap equals fineCapToSet but this value differs from fineStopsAtPrice, the price limit that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2). */
             fineStopsAtPriceToSet: boolean;
             /** @description How many reservations a patron of this type may hold: Koha's rule reservesallowed (brief 023). */
             reservationsAllowed: number | null;
@@ -1326,7 +1326,7 @@ export interface components {
         NewPatronType: {
             /** @description 1 to 50 characters. White space around the value is removed before it is checked. */
             name: string;
-            /** @description A whole number from 1 to 99. */
+            /** @description A whole number from 0 to 99. With 0, a patron of the type cannot check out any book. */
             bookLimit: number;
             /** @description An amount from 0 to 9999.99. */
             enrolmentFee: number;
@@ -1352,7 +1352,7 @@ export interface components {
         };
         /** @description The seven limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name makes the request invalid (400 invalid_request). */
         PatronTypeLimits: {
-            /** @description A whole number from 1 to 99. */
+            /** @description A whole number from 0 to 99. With 0, a patron of the type cannot check out any book. */
             bookLimit: number;
             /** @description A whole number from 1 to 365. */
             loanDays: number;
@@ -3828,7 +3828,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, the other values are the values of the request, fineCap and fineCapToSet are both the fine cap that the request set (brief 051, rule 1), or null when the deposit is 0, and fineStopsAtPrice and fineStopsAtPriceToSet are both the price limit that the request set: true when the deposit is 0, and false otherwise (brief 051, rule 2). No value is taken from Koha's answers. */
+            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, the other values are the values of the request, fineCap and fineCapToSet are both the fine cap that the request set (brief 051, rule 1), or null when the deposit or the book limit is 0, and fineStopsAtPrice and fineStopsAtPriceToSet are both the price limit that the request set: true when the deposit or the book limit is 0, and false otherwise (brief 051, rule 2). No value is taken from Koha's answers. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3862,7 +3862,7 @@ export interface operations {
                      * @example {
                      *       "status": 400,
                      *       "title": "Invalid book limit",
-                     *       "detail": "The book limit must be a whole number from 1 to 99.",
+                     *       "detail": "The book limit must be a whole number from 0 to 99.",
                      *       "code": "patron_types.invalid_book_limit",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
