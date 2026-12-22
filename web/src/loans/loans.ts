@@ -26,13 +26,24 @@ export function isEmptyBarcode(barcode: string): boolean {
 }
 
 /**
+ * One request of "Check out": the barcode as it was sent, and whether it was
+ * sent by "Check out anyway" (brief 045, part 2).
+ */
+export interface CheckOutRequest {
+  barcode: string;
+  checkOutAnyway: boolean;
+}
+
+/**
  * What "Check out" shows below its field:
- * - `none`: nothing, before the first press and while a request runs.
+ * - `none`: nothing, before the first press and while a request of the field runs.
  * - `empty`: the field was empty; nothing was sent (step 3).
  * - `checked-out`: the line about the new loan (step 5).
  * - `refused`: a Problem Details answer that says nothing was checked out, such as
  *   the 400, 404, and 409 answers of part 3, shown with its title and detail
- *   (step 6).
+ *   (step 6). `anywayBarcode` is set when the panel shows "Check out anyway":
+ *   it is the barcode that was refused, which that button sends (brief 045,
+ *   part 2, steps 1 and 4).
  * - `failed`: a server failure or no usable answer, after which the book may
  *   have been checked out; shown with `mayHaveBeenCheckedOutSentence` (step 7).
  */
@@ -40,17 +51,41 @@ export type CheckOutView =
   | { kind: "none" }
   | { kind: "empty" }
   | { kind: "checked-out"; line: string }
-  | { kind: "refused"; failure: Failure }
+  | { kind: "refused"; failure: Failure; anywayBarcode?: string }
   | { kind: "failed"; failure: Failure };
 
-export function checkOutView(outcome: Outcome<Loan>): CheckOutView {
+/** The code of the refusal that "Check out anyway" can override (brief 045, part 2, step 1). */
+const reservedCode = "loans.reserved";
+
+export function checkOutView(
+  outcome: Outcome<Loan>,
+  request: CheckOutRequest,
+): CheckOutView {
   if (outcome.ok) {
     return { kind: "checked-out", line: checkedOutLine(outcome.data) };
   }
   const { failure } = outcome;
-  return isServerFailureOrNoAnswer(failure)
-    ? { kind: "failed", failure }
+  if (isServerFailureOrNoAnswer(failure)) {
+    return { kind: "failed", failure };
+  }
+  // A refusal of "Check out anyway" itself offers the button no more (brief 045, part 2, step 4).
+  const offersAnyway =
+    failure.kind === "problem" &&
+    failure.code === reservedCode &&
+    !request.checkOutAnyway;
+  return offersAnyway
+    ? { kind: "refused", failure, anywayBarcode: request.barcode }
     : { kind: "refused", failure };
+}
+
+/** The question that "Check out anyway" asks (brief 045, part 2, step 2). */
+export function checkOutAnywayQuestion(patronName: string): string {
+  return `This book is reserved for another patron. Check it out to ${patronName} anyway? The other patron stays first in the queue. If the other patron was told that the book is ready, tell them that it is not.`;
+}
+
+/** The text of "Check out anyway", which reads "Checking out…" while its request runs (brief 045, part 2, step 3). */
+export function checkOutAnywayButtonText(running: boolean): string {
+  return running ? "Checking out…" : "Check out anyway";
 }
 
 /** "Checked out: {title} ({barcode}), due {due date}." A value that Koha does not hold is a dash. */
