@@ -13,7 +13,7 @@ const patron: PatronUpdate = {
   firstName: "Mei Ling",
   lastName: "Tan",
   gender: "female",
-  ic: "900101-01-1234",
+  idNumber: "900101-01-1234",
   mobile: "0123456789",
 };
 
@@ -49,9 +49,9 @@ test("sends the form to PUT /api/v1/patrons/{id}, and a 204 is a success (brief 
 test("an invalid field names that field, which takes the focus (step 6)", async () => {
   put.mockResolvedValue(
     problem(400, {
-      title: "Invalid IC",
-      detail: "The IC must have from 1 to 32 letters and digits.",
-      code: "patrons.invalid_ic",
+      title: "Invalid ID",
+      detail: "The ID must have from 1 to 32 letters and digits.",
+      code: "patrons.invalid_id_number",
     }),
   );
 
@@ -61,17 +61,17 @@ test("an invalid field names that field, which takes the focus (step 6)", async 
   if (outcome.ok) return;
   expect(focusAfterFailedAdd(outcome.failure)).toEqual({
     kind: "field",
-    field: "ic",
+    field: "idNumber",
   });
   expect(isServerFailureOrNoAnswer(outcome.failure)).toBe(false);
 });
 
-test("an IC already used shows in the panel, which takes the focus (step 6)", async () => {
+test("an ID already used shows in the panel, which takes the focus (step 6)", async () => {
   put.mockResolvedValue(
     problem(409, {
-      title: "IC already registered",
-      detail: "Another patron already has this IC.",
-      code: "patrons.ic_already_registered",
+      title: "ID already registered",
+      detail: "Another patron already has this ID.",
+      code: "patrons.id_number_already_registered",
     }),
   );
 
@@ -82,9 +82,9 @@ test("an IC already used shows in the panel, which takes the focus (step 6)", as
     failure: {
       kind: "problem",
       status: 409,
-      title: "IC already registered",
-      detail: "Another patron already has this IC.",
-      code: "patrons.ic_already_registered",
+      title: "ID already registered",
+      detail: "Another patron already has this ID.",
+      code: "patrons.id_number_already_registered",
     },
   });
   if (outcome.ok) return;

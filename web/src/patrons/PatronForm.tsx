@@ -355,7 +355,7 @@ export function PatronFields({
       {parts.text("chineseName", patronLabels.chineseName, false)}
       {patronType}
       {parts.gender()}
-      {parts.text("ic", patronLabels.ic, true)}
+      {parts.text("idNumber", patronLabels.idNumber, true)}
       {parts.text("mobile", patronLabels.mobile, true)}
       {parts.text("email", patronLabels.email, false)}
 

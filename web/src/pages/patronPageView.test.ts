@@ -32,7 +32,7 @@ const record: PatronRecord = {
   expiryDate: "2027-06-30",
   patronTypeId: "ADULT",
   gender: "female",
-  ic: "900101011234",
+  idNumber: "900101011234",
   mobile: "0123456789",
   email: null,
   addressLine1: "1 Jalan Satu",
@@ -199,7 +199,7 @@ test("the details hold the fields of brief 009 in the order of step 2, with no c
     "Last name",
     "Chinese name",
     "Gender",
-    "IC",
+    "ID",
     "Mobile",
     "Email",
     "Address 1",
@@ -244,15 +244,15 @@ test("a changed field is tinted, and only it (step 3)", () => {
 
 test("the backend's message for a field shows directly below it, and marks it invalid (step 7)", () => {
   const html = details({
-    problems: { ic: "Another patron already has this IC." },
-    invalidField: "ic",
+    problems: { idNumber: "Another patron already has this ID." },
+    invalidField: "idNumber",
   });
 
   expect(html).toMatch(
     /aria-invalid="true"[^>]*value="900101011234"|value="900101011234"[^>]*aria-invalid="true"/,
   );
   expect(html).toMatch(
-    /value="900101011234"[^>]*\/?>\s*<p id="[^"]+" class="text-small text-destructive">Another patron already has this IC.<\/p>/,
+    /value="900101011234"[^>]*\/?>\s*<p id="[^"]+" class="text-small text-destructive">Another patron already has this ID.<\/p>/,
   );
 });
 

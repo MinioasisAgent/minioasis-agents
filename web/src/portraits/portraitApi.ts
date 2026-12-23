@@ -10,7 +10,7 @@ import {
 
 /**
  * Loads, stores, and removes the portrait of a patron (brief 018). `patronId`
- * is the patron's Koha patron number, never the IC. Every call goes through
+ * is the patron's Koha patron number, never the patron's ID. Every call goes through
  * the API client, because the backend refuses every request without
  * `X-Requested-With` (brief 002), which an `<img>` element cannot send
  * (brief 012, decision 5).
