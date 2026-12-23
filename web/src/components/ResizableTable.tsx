@@ -50,7 +50,8 @@ const storage = () => window.localStorage;
  *   it has, it scrolls sideways.
  * - The rows keep their height: a cell's text that no longer fits is cut
  *   with "…", and pointing at a cut text shows it whole. A cell with two
- *   lines gives each line the class `truncate`.
+ *   lines gives each line the class `truncate`. A cell that wraps its text
+ *   gives it a class such as `line-clamp-6`, which cuts it after that line.
  * - The browser keeps the dragged widths under the key `storageKey`, one per
  *   table.
  *
@@ -354,7 +355,7 @@ function ColumnHandle({
 /**
  * Gives a cut text a tooltip with the whole text, as staff point at it
  * (step 9). It looks at the element under the pointer and its parents up to
- * the cell, and only at elements whose own box is narrower than their text.
+ * the cell, and only at elements whose own box cuts their text.
  * An inline element has no box of its own, so its block or cell answers.
  */
 function showCutText(event: MouseEvent<HTMLTableElement>) {
@@ -363,7 +364,7 @@ function showCutText(event: MouseEvent<HTMLTableElement>) {
     const ownTitle =
       element.hasAttribute("title") && !("cutText" in element.dataset);
     if (!ownTitle && element.clientWidth > 0) {
-      if (element.scrollWidth > element.clientWidth) {
+      if (isCut(element)) {
         element.title = element.textContent.trim();
         element.dataset.cutText = "";
       } else if ("cutText" in element.dataset) {
@@ -376,4 +377,16 @@ function showCutText(event: MouseEvent<HTMLTableElement>) {
     }
     element = element.parentElement;
   }
+}
+
+/**
+ * Whether the element's own box is narrower than its text or, where a class
+ * such as `line-clamp-6` limits the lines of a wrapped text, lower than it.
+ */
+function isCut(element: HTMLElement): boolean {
+  return (
+    element.scrollWidth > element.clientWidth ||
+    (getComputedStyle(element).webkitLineClamp !== "none" &&
+      element.scrollHeight > element.clientHeight)
+  );
 }
