@@ -288,8 +288,12 @@ internal sealed class KohaHistoryAdapter(
     /// <summary>
     /// The log rows of one choice of the filter (rule 3). A change of an item is a change of its lost status when its
     /// <c>diff</c> holds the column <c>"itemlost"</c>; Koha leaves an unchanged column out of <c>diff</c> (test Koha,
-    /// 26.11, 2026-12-13). It is a withdrawal or a putting back when its <c>diff</c> holds <c>"withdrawn"</c> and not
-    /// also <c>"itemlost"</c>, because a row that changes both is "Marked lost" or "Marked found" (brief 055, rule 4).
+    /// 26.11, 2026-12-13). It is a withdrawal or a putting back when its <c>diff</c> holds the column
+    /// <c>"withdrawn":{</c> and not also <c>"itemlost"</c>, because a row that changes both is "Marked lost" or "Marked
+    /// found" (brief 055, rule 4). The brace is needed because Koha compares without regard to letter case: a changed
+    /// shelf mark "Withdrawn" gives <c>"N":"Withdrawn"</c>, which <c>"withdrawn"</c> alone would match although the row is
+    /// no event. Koha writes <c>diff</c> as compact JSON, so a changed column is always its name, a colon, and a brace
+    /// (test Koha, 26.11, 2026-12-23).
     /// </summary>
     private static JsonObject Rows(HistoryEventFilter filter) => filter switch
     {
@@ -312,7 +316,7 @@ internal sealed class KohaHistoryAdapter(
             ["info"] = new JsonObject { ["-like"] = "item%" },
             ["diff"] = new JsonArray(
                 "-and",
-                new JsonObject { ["-like"] = "%\"withdrawn\"%" },
+                new JsonObject { ["-like"] = "%\"withdrawn\":{%" },
                 new JsonObject { ["-not_like"] = "%\"itemlost\"%" }),
         },
         HistoryEventFilter.CopyRemoved => Row("CATALOGUING", "DELETE", "item"),

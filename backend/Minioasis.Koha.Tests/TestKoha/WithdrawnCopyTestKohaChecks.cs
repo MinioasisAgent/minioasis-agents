@@ -60,6 +60,12 @@ public sealed class WithdrawnCopyTestKohaChecks
         AssertSuccess(await PutBackAsync(host, record));
         Assert.Equal(writes, Writes(host));
 
+        // Rule 4: a shelf mark "Withdrawn" is no event. Koha's log row of this change is the newest row below.
+        await ChangeItemAsync(client, record, new
+        {
+            callnumber = "Withdrawn"
+        });
+
         // Rule 4: both events, newest first, with the title and the barcode, for the one choice and for every event.
         var chosen = await HistoryAsync(host, record, "withdrawnOrPutBack");
         Assert.Equal([HistoryEventKind.PutBack, HistoryEventKind.Withdrawn], chosen.Events.Select(entry => entry.Kind));
@@ -69,6 +75,15 @@ public sealed class WithdrawnCopyTestKohaChecks
         Assert.Equal(
             [HistoryEventKind.PutBack, HistoryEventKind.Withdrawn, HistoryEventKind.CopyAdded],
             every.Events.Select(entry => entry.Kind));
+
+        // The same without the barcode, as the page "History" opens: the whole log can be read, and this copy's events are
+        // on its first page, because this check runs alone.
+        Assert.Equal(
+            [HistoryEventKind.PutBack, HistoryEventKind.Withdrawn, HistoryEventKind.CopyAdded],
+            (await HistoryAsync(host, null)).Events.Where(entry => entry.Barcode == record.Barcode).Select(entry => entry.Kind));
+        Assert.Equal(
+            [HistoryEventKind.PutBack, HistoryEventKind.Withdrawn],
+            (await HistoryAsync(host, null, "withdrawnOrPutBack")).Events.Where(entry => entry.Barcode == record.Barcode).Select(entry => entry.Kind));
 
         // Rule 4: a change in Koha of both values at once is "Marked lost", and the choice of withdrawals leaves it out.
         await ChangeItemAsync(client, record, new
@@ -191,11 +206,11 @@ public sealed class WithdrawnCopyTestKohaChecks
         return Assert.Single(result.Value.Copies).Status;
     }
 
-    /// <summary>The history of the copy, by its barcode, for the chosen events.</summary>
-    private static async Task<HistoryPageResponse> HistoryAsync(TestKohaHost host, TestKohaRecord record, params string[] events)
+    /// <summary>The newest 20 events of the chosen kinds: of the copy, by its barcode, or of every record for <c>null</c>.</summary>
+    private static async Task<HistoryPageResponse> HistoryAsync(TestKohaHost host, TestKohaRecord? record, params string[] events)
     {
         var result = await host.Resolve<SearchHistoryUseCase>()
-            .ExecuteAsync(new SearchHistoryRequest(events, "newestFirst", null, null, null, 1, 20, null, record.Barcode), Cancellation)
+            .ExecuteAsync(new SearchHistoryRequest(events, "newestFirst", null, null, null, 1, 20, null, record?.Barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the history, got {result.Error?.Definition.Code}.");
         return result.Value;

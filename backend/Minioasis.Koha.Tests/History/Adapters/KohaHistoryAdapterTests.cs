@@ -42,7 +42,7 @@ public sealed class KohaHistoryAdapterTests
                       { "module": "CATALOGUING", "action": "ADD", "info": "item" },
                       { "module": "CATALOGUING", "action": "MODIFY", "info": { "-like": "item%" }, "diff": { "-like": "%\"itemlost\"%" } },
                       { "module": "CATALOGUING", "action": "MODIFY", "info": { "-like": "item%" },
-                        "diff": [ "-and", { "-like": "%\"withdrawn\"%" }, { "-not_like": "%\"itemlost\"%" } ] },
+                        "diff": [ "-and", { "-like": "%\"withdrawn\":{%" }, { "-not_like": "%\"itemlost\"%" } ] },
                       { "module": "CATALOGUING", "action": "DELETE", "info": "item" },
                       { "module": "CATALOGUING", "action": "DELETE", "info": { "-like": "biblio%" } } ] } ] }
                     """),
@@ -318,6 +318,25 @@ public sealed class KohaHistoryAdapterTests
     }
 
     [Theory]
+    [InlineData("""{"D":{"withdrawn":{"O":0,"N":1},"withdrawn_on":{"O":null,"N":"2026-12-23 12:00:00"}}}""", true)]
+    [InlineData("""{"D":{"withdrawn_on":{"O":"2026-12-23 12:00:00","N":null},"withdrawn":{"O":1,"N":0}}}""", true)]
+    [InlineData("""{"D":{"itemcallnumber":{"O":"055 CHK","N":"Withdrawn"},"cn_sort":{"O":"055_CHK","N":"WITHDRAWN"}}}""", false)]
+    [InlineData("""{"D":{"itemcallnumber":{"O":"withdrawn","N":"055 CHK"}}}""", false)]
+    [InlineData("""{"D":{"itemlost":{"O":0,"N":1},"withdrawn":{"O":0,"N":1}}}""", false)]
+    public async Task Rule_055_4_asks_for_changes_of_the_column_withdrawn_and_not_for_a_shelf_mark_withdrawn(string diff, bool matches)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
+
+        await ReadLogAsync(host, new HistoryQuery([HistoryEventFilter.WithdrawnOrPutBack], HistoryOrder.NewestFirst, null, null));
+
+        var query = JsonNode.Parse(Parameter(Assert.Single(host.Api.Requests), "q")!)!;
+        var condition = query["-and"]![0]!["-or"]![0]!["diff"]!;
+        Assert.Equal(
+            matches,
+            IsLike(diff, condition[1]!["-like"]!.GetValue<string>()) && !IsLike(diff, condition[2]!["-not_like"]!.GetValue<string>()));
+    }
+
+    [Theory]
     [InlineData("""{"D":{"itemlost":{"O":0,"N":1},"withdrawn":{"O":1,"N":0}}}""", HistoryEventKind.MarkedLost)]
     [InlineData("""{"D":{"withdrawn":{"O":0,"N":1},"itemlost":{"O":1,"N":0}}}""", HistoryEventKind.MarkedFound)]
     public async Task Rule_055_4_a_row_that_also_changes_the_lost_status_stays_marked_lost_or_found(string diff, HistoryEventKind expected)
@@ -554,6 +573,13 @@ public sealed class KohaHistoryAdapterTests
 
     private static string? Parameter(RecordedRequest request, string name) =>
         System.Web.HttpUtility.ParseQueryString(request.Uri.Query)[name];
+
+    /// <summary>SQL's <c>LIKE</c> with <c>%</c> alone, without regard to letter case, as Koha compares <c>diff</c>.</summary>
+    private static bool IsLike(string text, string pattern) =>
+        System.Text.RegularExpressions.Regex.IsMatch(
+            text,
+            $"^{string.Join(".*", pattern.Split('%').Select(System.Text.RegularExpressions.Regex.Escape))}$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
 
     private static ListPage Page(int number, int size) =>
         ListPage.TryCreate(number, size, out var page) ? page : throw new ArgumentOutOfRangeException(nameof(number));
