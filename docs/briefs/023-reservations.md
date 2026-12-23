@@ -115,7 +115,7 @@ The test Koha check (`TS-013`) creates and deletes its own patron, title, and it
 6. **Staff contact the patron from "Ready for pickup"** (tundx, 2026-12-11). Reason: Koha's email notices would need outgoing mail.
 7. **An expired patron cannot reserve** (rule 2). Reason: it matches check-out and renewal.
 8. **The list shows no red row for a passed last day.** Reason: Koha cancels those reservations every night, so such a row appears only when the nightly job did not run, and the text of step 8 covers that.
-9. **Pickup days of 0 are allowed** (tundx, 2026-12-23). Reason: a type whose patrons cannot borrow or reserve should not need a number that means nothing. Koha's source at `v26.11.00`, `Koha/Hold.pm`, `set_waiting`, adds the rule's number of days to the day the book becomes ready for pickup, and 0 has no special meaning there; Koha uses `ReservesMaxPickUpDelay` only when the rule is missing or empty. The range was 1 to 99 before, without a recorded reason.
+9. **Pickup days of 0 are allowed** (the coordinator's recommendation of 2026-12-23, with tundx's request for 0 loan days and renewal days). Reason: tundx keeps a type with a book limit of 0 only to record a person's details, and such a type should not need a number that means nothing. Koha's source at `v26.11.00`, `Koha/Hold.pm`, `set_waiting`, adds the rule's number of days to the day the book becomes ready for pickup, and 0 has no special meaning there; Koha uses `ReservesMaxPickUpDelay` only when the rule is missing or empty. The range was 1 to 99 before, without a recorded reason.
 
 **Not included:** a reservation of one particular copy, suspending or reordering reservations, a fee for reserving, and notices to patrons. No new package.
 
