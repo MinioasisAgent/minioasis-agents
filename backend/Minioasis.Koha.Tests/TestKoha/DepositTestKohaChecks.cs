@@ -165,7 +165,12 @@ public sealed class DepositTestKohaChecks
         {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var availability = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
-            Assert.Contains("TOO_MANY", availability.GetProperty("blockers").EnumerateObject().Select(blocker => blocker.Name));
+            // Koha lists TOO_MANY under confirms when its setting AllowTooManyOverride is on, and under blockers when it is off.
+            // Minioasis refuses the checkout in both cases, because KohaCheckOutBookAdapter reads both lists.
+            var reasons = new[] { "blockers", "confirms" }
+                .SelectMany(list => availability.GetProperty(list).EnumerateObject())
+                .Select(reason => reason.Name);
+            Assert.Contains("TOO_MANY", reasons);
         }
 
         var checkedOut = await host.Resolve<CheckOutBookUseCase>()
