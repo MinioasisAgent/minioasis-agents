@@ -1,0 +1,85 @@
+- **Access:** Level 1
+- **Last Updated:** 2026-12-23
+
+# 055 — Withdraw a copy
+
+- **Status:** draft
+- **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each action is one Koha call that either records the change or records nothing, and staff can repeat it.
+- **Changes data in Koha:** yes
+- **Related:** It adds two buttons to the copies table of the title's page (briefs 014, 031, and 044) and two events to the history (briefs 034 and 035).
+
+## 1. Goal
+
+Staff withdraw a copy that the library no longer lends, such as a worn or outdated book. The copy keeps its record and its history but can no longer be checked out or reserved. Staff can put it back into use.
+
+## 2. What staff do and see
+
+1. **Withdraw.** On the title's page, each copy whose status includes neither "Checked out" nor "Withdrawn" has the button "Withdraw", directly before "Remove". It asks "Withdraw copy {barcode}? It can no longer be checked out or reserved." with "Withdraw" and "Cancel". While the request runs, the line "Withdrawing the copy…" shows under the table. The table then reloads, and the copy's status includes "Withdrawn".
+2. **Put back.** Each copy whose status includes "Withdrawn" has the button "Put back" in the same place. It asks nothing. While the request runs, the line "Putting the copy back…" shows under the table. The table then reloads, and the copy's status no longer includes "Withdrawn".
+3. **A refusal.** A copy that is on loan, or that is reserved for a patron, is not withdrawn. The refusal of part 3 shows under the table, and the table reloads.
+4. **A failure.** After a server failure or no usable response, the failure is followed by "The change may not have been saved. The table now shows the copy's current status.", as for "Mark lost", and the table reloads. Staff may press the button again.
+5. **History.** The page "History" shows the events "Withdrawn" and "Put back", with the copy's title and barcode. The filter "Event" gains one choice for both, "Withdrawn or put back", directly after "Lost or found".
+
+These parts of Minioasis already treat a withdrawn copy correctly and do not change: the status "Withdrawn" (brief 027), the advanced search by copy status (brief 025), the refusal at check-out (brief 007), and the reservation rule that ignores a withdrawn copy (brief 023, rule 3). "Edit", "Mark lost", "Found", "Repaired", and "Remove" work on a withdrawn copy as on any other.
+
+## 3. The API and the rules
+
+| Method | Route | Success | Operation |
+| --- | --- | --- | --- |
+| POST | `/api/v1/titles/{id}/copies/{copyId}/withdrawn` | 204 | `withdrawCopy` (new) |
+| DELETE | `/api/v1/titles/{id}/copies/{copyId}/withdrawn` | 204 | `putBackCopy` (new) |
+| POST | `/api/v1/history/search` | 200 | `searchHistory` (changed) |
+
+Neither new route has a request body. In `searchHistory`, the request's `events` accepts the new value `withdrawnOrPutBack`, and an event's `kind` has the new values `withdrawn` and `putBack`. The build commits these shapes to `contracts/minioasis.openapi.json` first, as brief 015, decision 6, describes.
+
+| Situation | Status | Code | Title / detail |
+| --- | --- | --- | --- |
+| Rule 1, the copy is on loan. | 409 | `titles.copy_on_loan` | As today: "Copy on loan" / "This copy is on loan. Check it in first." |
+| Rule 1, the copy is reserved. | 409 | `titles.copy_set_aside` (new) | "Copy reserved" / "This copy is reserved for a patron. Withdraw it after the reservation is collected or cancelled." |
+| `{id}` or `{copyId}` is invalid, or the title has no copy `{copyId}`. | 400 or 404 | As `markCopyLost` (brief 031) | As `markCopyLost` |
+| Koha fails, times out, or cannot be reached. | As brief 001 | masked | |
+
+**Koha calls,** each with the time limit of brief 001:
+
+- `withdrawCopy` and `putBackCopy`: `GET /biblios/{id}/items` with `x-koha-embed: _status` (read), which finds the copy among the title's copies and gives its status. Then `PUT /biblios/{id}/items/{copyId}` with only `withdrawn` (write): 1 to withdraw the copy, 0 to put it back.
+- `searchHistory`: the calls of brief 034, with one more kind of log row (rule 4).
+
+No patron data is added to any answer, and none is logged.
+
+**Rules the backend enforces** (each has a test):
+
+1. `withdrawCopy` writes nothing and refuses with 409 `titles.copy_on_loan` when the copy's status includes `checked_out`, and with 409 `titles.copy_set_aside` when it includes `on_hold`. When it includes both, the answer is `titles.copy_on_loan`. A copy whose status already includes `withdrawn` gets 204 before these two checks, and nothing is written.
+2. `putBackCopy` puts a copy back whatever its other statuses are, also when it is on loan. A copy whose status does not include `withdrawn` gets 204, and nothing is written.
+3. Each write is sent once and never retried (`EX-010`). Koha's 404 on the write gives 404 `titles.copy_not_found`.
+4. A row of Koha's log with the module `CATALOGUING`, the action `MODIFY`, an `info` that begins with "item", and a `diff` that contains `"withdrawn"` is an event. The new value `N` of `withdrawn` decides which: above 0 is `withdrawn`, and 0 is `putBack`. A row that also changes `itemlost` stays the event of brief 034, "Marked lost" or "Marked found"; Minioasis never writes both in one call.
+
+**Test Koha checks (`TS-013`),** each deleting what it creates:
+
+- Rules 1 and 2: a copy is withdrawn, shows `withdrawn` in `getTitle`, is withdrawn again with 204 and no write, and is put back and shows `available`. A copy on loan is refused with `titles.copy_on_loan`, and a copy set aside for a patron is refused with `titles.copy_set_aside`; the item's `withdrawn` stays 0 in both cases.
+- Rule 4: `searchHistory` returns "Put back" and "Withdrawn" for the first copy, newest first, with its title and barcode, and the choice `withdrawnOrPutBack` returns them.
+
+## 4. Decisions
+
+tundx asked on 2026-12-23 for a withdraw function for a copy. The decisions below are the author's; tundx accepts them with this brief.
+
+Evidence marked "test Koha" is from Koha 26.11 on 2026-12-23. Source references are to Koha `v26.11.00`.
+
+| Decision | Instead of | Reason and consequence |
+| --- | --- | --- |
+| 1. Withdrawn is Koha's `withdrawn` 1 on the item. | Removing the copy, or a mark of Minioasis's own. | Koha already refuses to lend a withdrawn copy, and the copy keeps its record. Test Koha: `PUT /biblios/{id}/items/{item_id}` with only `withdrawn` 1 set `withdrawn_date`, made the status `["withdrawn"]`, and kept the shelf mark, the price, and the lost status. `withdrawn` 0 cleared the date and made the status `["available"]`. Koha's availability check for a check-out then named the blocker `WTHDRAWN`. |
+| 2. A copy on loan cannot be withdrawn. | Withdrawing it at once. | Koha refuses to check in a withdrawn copy while its setting `BlockReturnOfWithdrawnItems` is on, as it is on the test Koha (`C4/Circulation.pm`, `AddReturn`), so the loan could not end. Koha itself does not stop the withdrawal unless `PreventWithdrawingItemsStatus` says so, and on the test Koha it is empty, so the backend checks. |
+| 3. A copy that is reserved for a patron cannot be withdrawn. | Withdrawing it anyway. | Test Koha: withdrawing a copy that was set aside gave the status `["withdrawn","on_hold"]`, and the reservation stayed ready for pickup. The patron would be told to collect a book that staff cannot check out. |
+| 4. "Put back" also works on a copy on loan. | Refusing it, as "Found" does. | A copy can be both on loan and withdrawn only through a change in Koha or the data migration. Such a copy cannot be checked in (decision 2), and "Put back" is how staff repair it. |
+| 5. "Withdraw" asks first, and "Put back" does not. | Asking for both, or for neither. | It follows "Mark lost" and "Found" (brief 031, decision 3). |
+| 6. The history shows both events. | Leaving them out. | The history already shows lost, found, and removed copies, so a withdrawal without an event would be a gap. Test Koha: each change wrote one log row whose `diff` held `"withdrawn":{"O":0,"N":1}` or the reverse. Withdrawals made in Koha before this feature appear too, if its log holds them. |
+
+**Not included:** the reason for a withdrawal, such as worn or outdated; withdrawing several copies at once; a separate list of withdrawn copies, because the advanced search already finds the titles that have one; showing the date of a withdrawal in the copies table, because the history shows it. The brief needs no new package and no new setting.
+
+## 5. Failure and retry
+
+- **Withdraw or Put back receives no usable response.** Koha may or may not hold the change. The table reloads and shows the copy's current status, so staff see whether to press again. Pressing again is harmless, because rules 1 and 2 write nothing when the copy already has the requested status.
+- **The copy is lent between the backend's read and its write.** This needs two staff windows within about one second. The copy is then on loan and withdrawn, and staff press "Put back" (rule 2).
+
+## Acceptance
+
+<!-- Added at transfer: tundx's report, or the recorded skip. -->
