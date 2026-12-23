@@ -89,6 +89,8 @@ describe("the rows (steps 2 and 3)", () => {
     ["copyAdded", "Copy added"],
     ["markedLost", "Marked lost"],
     ["markedFound", "Marked found"],
+    ["withdrawn", "Withdrawn"],
+    ["putBack", "Put back"],
     ["copyRemoved", "Copy removed"],
     ["titleRemoved", "Title removed"],
   ] as const)("the event %s is shown as %s", (kind, words) => {
@@ -111,7 +113,7 @@ describe("the rows (steps 2 and 3)", () => {
 });
 
 describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => {
-  test("the box Event offers the events, with Lost or found as one choice, and no All events", () => {
+  test("the box Event offers the events, with Lost or found and Withdrawn or put back (brief 055, step 5) as one choice each, and no All events", () => {
     expect(eventChoices.map((choice) => choice.name)).toEqual([
       "Checked out",
       "Checked in",
@@ -119,6 +121,7 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
       "Title added",
       "Copy added",
       "Lost or found",
+      "Withdrawn or put back",
       "Copy removed",
       "Title removed",
     ]);

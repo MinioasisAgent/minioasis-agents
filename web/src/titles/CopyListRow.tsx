@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
+import { ChevronDownIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
 import { AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
@@ -18,13 +26,13 @@ import {
 import type { ListValue } from "@/catalogueLists/answers";
 import { dash } from "@/patrons/display";
 import type { Copy } from "./answers";
+import { copyActionLabels, copyActions, type CopyAction } from "./copyActions";
 import {
   copyChangeMayNotHaveBeenSavedText,
   copyEditProblems,
   copyEditView,
   type CopyEditView,
 } from "./editTitle";
-import { hasRepairedButton, lostButtonOf } from "./lostCopy";
 import { updateCopy } from "./titleApi";
 import { copyCell, priceCell, priceFieldValue, sourceCell } from "./titlePage";
 import { copyStatusText, lastCheckoutText } from "./usage";
@@ -76,15 +84,12 @@ export function copyEditEnter(field: CopyField): "move-to-shelf-mark" | "save" {
 }
 
 /**
- * One row of the list "Copies" (brief 013, part 2, step 10), with "Edit" and
- * "Remove" (brief 014, part 2, steps 4 and 5), "Mark lost" or "Found"
- * (brief 031, part 2, steps 2 and 3), and "Repaired" (brief 044, part 2,
- * step 8). "Edit" turns the row into
- * Barcode and Shelf mark fields, the Source box (brief 026, part 2,
- * step 8), and the Price field (brief 031, part 2, step 1) with "Save" and
- * "Cancel", which follow FE-007
- * as an edit form (brief 015, part 2, step 6). A failure is shown
- * under the row, which keeps what staff typed. Each row keeps its own edit,
+ * One row of the list "Copies" (brief 013, part 2, step 10), with the menu
+ * "Action" (brief 055, part 2, step 1). Its "Edit" turns the row into Barcode
+ * and Shelf mark fields, the Source box (brief 026, part 2, step 8), and the
+ * Price field (brief 031, part 2, step 1) with "Save" and "Cancel", which
+ * follow FE-007 as an edit form (brief 015, part 2, step 6). A failure is
+ * shown under the row, which keeps what staff typed. Each row keeps its own edit,
  * so a reload of the list leaves the edits of other rows as they are.
  */
 export function CopyListRow({
@@ -92,10 +97,7 @@ export function CopyListRow({
   titleId,
   copy,
   onSaved,
-  onRemove,
-  onMarkLost,
-  onFound,
-  onRepaired,
+  onAction,
 }: {
   /** The row's number in the list, shown under "#" (brief 019, part 2, step 11). */
   number: number;
@@ -103,14 +105,8 @@ export function CopyListRow({
   copy: Copy;
   /** Called after a save, so that the list reloads. */
   onSaved: () => void;
-  /** Called when staff choose "Remove", so that the section asks first. */
-  onRemove: () => void;
-  /** Called when staff choose "Mark lost", so that the section asks first. */
-  onMarkLost: () => void;
-  /** Called when staff choose "Found", which asks nothing (brief 031, decision 3). */
-  onFound: () => void;
-  /** Called when staff choose "Repaired", which asks nothing (brief 044, decision 7). */
-  onRepaired: () => void;
+  /** Called when staff choose any action but "Edit", which the row does itself. */
+  onAction: (action: Exclude<CopyAction, "edit">) => void;
 }) {
   const [editing, setEditing] = useState(false);
   // The copy's values when the edit started, and what staff typed since.
@@ -216,7 +212,6 @@ export function CopyListRow({
   }
 
   if (!editing) {
-    const lostButton = lostButtonOf(copy.status);
     return (
       <TableRow>
         <TableCell>{number}</TableCell>
@@ -228,54 +223,16 @@ export function CopyListRow({
         </TableCell>
         <CopyUsageCells copy={copy} />
         <TableCell className="text-right">
-          <div className="inline-flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={`Edit copy ${copyCell(copy.barcode)}`}
-              onClick={startEdit}
-            >
-              Edit
-            </Button>
-            {lostButton === "mark-lost" && (
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Mark lost: copy ${copyCell(copy.barcode)}`}
-                onClick={onMarkLost}
-              >
-                Mark lost
-              </Button>
-            )}
-            {lostButton === "found" && (
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Found: copy ${copyCell(copy.barcode)}`}
-                onClick={onFound}
-              >
-                Found
-              </Button>
-            )}
-            {hasRepairedButton(copy.status) && (
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Repaired: copy ${copyCell(copy.barcode)}`}
-                onClick={onRepaired}
-              >
-                Repaired
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={`Remove copy ${copyCell(copy.barcode)}`}
-              onClick={onRemove}
-            >
-              Remove
-            </Button>
-          </div>
+          <CopyActionMenu
+            copy={copy}
+            onAction={(action) => {
+              if (action === "edit") {
+                startEdit();
+              } else {
+                onAction(action);
+              }
+            }}
+          />
         </TableCell>
       </TableRow>
     );
@@ -412,6 +369,50 @@ export function CopyListRow({
         </TableRow>
       )}
     </>
+  );
+}
+
+/** The button "Action" of a copy's row, which opens the menu of the actions that apply to the copy. */
+function CopyActionMenu({
+  copy,
+  onAction,
+}: {
+  copy: Copy;
+  onAction: (action: CopyAction) => void;
+}) {
+  // "Edit" takes the menu away together with its row and gives the focus to
+  // Barcode, so the menu must not return the focus then. A function as
+  // `finalFocus` would not do: Base UI then also returns the focus when staff
+  // open the menu of another row, which closes that menu.
+  const [choseEdit, setChoseEdit] = useState(false);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="outline" size="sm" />}
+        aria-label={`Action: copy ${copyCell(copy.barcode)}`}
+      >
+        Action
+        <ChevronDownIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent finalFocus={choseEdit ? false : undefined}>
+        {copyActions(copy.status).map((action) => (
+          <DropdownMenuItem
+            key={action}
+            onClick={() => {
+              if (action === "edit") {
+                // At once, because the menu goes with the next render.
+                flushSync(() => {
+                  setChoseEdit(true);
+                });
+              }
+              onAction(action);
+            }}
+          >
+            {copyActionLabels[action]}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

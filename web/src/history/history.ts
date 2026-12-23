@@ -28,6 +28,8 @@ export const eventWords: Readonly<Record<HistoryKind, string>> = {
   copyAdded: "Copy added",
   markedLost: "Marked lost",
   markedFound: "Marked found",
+  withdrawn: "Withdrawn",
+  putBack: "Put back",
   copyRemoved: "Copy removed",
   titleRemoved: "Title removed",
 };
@@ -40,7 +42,8 @@ export const noEventMatchText = "No event matches this search.";
 
 /**
  * The choices of the box "Event" (brief 034, step 4, and brief 035, step 7):
- * the events of step 3, with "Marked lost" and "Marked found" as one choice.
+ * the events of step 3, with "Marked lost" and "Marked found" as one choice,
+ * and "Withdrawn" and "Put back" as another (brief 055, part 2, step 5).
  */
 export const eventChoices: readonly { id: HistoryChoice; name: string }[] = [
   { id: "checkedOut", name: eventWords.checkedOut },
@@ -49,6 +52,7 @@ export const eventChoices: readonly { id: HistoryChoice; name: string }[] = [
   { id: "titleAdded", name: eventWords.titleAdded },
   { id: "copyAdded", name: eventWords.copyAdded },
   { id: "lostOrFound", name: "Lost or found" },
+  { id: "withdrawnOrPutBack", name: "Withdrawn or put back" },
   { id: "copyRemoved", name: eventWords.copyRemoved },
   { id: "titleRemoved", name: eventWords.titleRemoved },
 ];
