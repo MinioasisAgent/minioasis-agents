@@ -178,3 +178,27 @@ export function markCopyFound(
     }),
   );
 }
+
+/** Withdraws the copy `copyId` (brief 055, part 2, step 2). Withdrawing a withdrawn copy again changes nothing. */
+export function withdrawCopy(
+  titleId: string,
+  copyId: string,
+): Promise<Outcome<undefined>> {
+  return settle(() =>
+    api.POST("/api/v1/titles/{id}/copies/{copyId}/withdrawn", {
+      params: { path: { id: titleId, copyId } },
+    }),
+  );
+}
+
+/** Puts the withdrawn copy `copyId` back into use (brief 055, part 2, step 2). A copy that is not withdrawn changes nothing. */
+export function putBackCopy(
+  titleId: string,
+  copyId: string,
+): Promise<Outcome<undefined>> {
+  return settle(() =>
+    api.DELETE("/api/v1/titles/{id}/copies/{copyId}/withdrawn", {
+      params: { path: { id: titleId, copyId } },
+    }),
+  );
+}

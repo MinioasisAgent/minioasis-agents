@@ -214,7 +214,7 @@ test("the title's page has Edit and Remove title, and shows Changes saved only a
   expect(saved).toContain("Changes saved");
 });
 
-test("each copy row has Edit and Remove (steps 4 and 5)", () => {
+test("each copy row has one button, Action, that names the copy (brief 055, step 1)", () => {
   const html = renderToStaticMarkup(
     createElement(TitleCopies, {
       titleId: "42",
@@ -253,14 +253,13 @@ test("each copy row has Edit and Remove (steps 4 and 5)", () => {
   for (const barcode of ["B000123", "B000124"]) {
     expect(html).toMatch(
       new RegExp(
-        `<button\\b[^>]*aria-label="Edit copy ${barcode}"[^>]*>Edit</button>`,
+        `<button\\b[^>]*aria-label="Action: copy ${barcode}"[^>]*>Action<`,
       ),
     );
-    expect(html).toMatch(
-      new RegExp(
-        `<button\\b[^>]*aria-label="Remove copy ${barcode}"[^>]*>Remove</button>`,
-      ),
-    );
+  }
+  const rows = html.split(/<tr\b/).slice(-2);
+  for (const row of rows) {
+    expect(row.match(/<button\b/g)).toHaveLength(1);
   }
   // Only the empty form "Add a copy" has its button disabled (FE-007).
   expectOnlySaveDisabled(html, "Add copy", fillInFieldsReason);

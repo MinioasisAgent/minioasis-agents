@@ -6,7 +6,6 @@ import type { Outcome } from "@/api/settle";
 import type { Copy } from "./answers";
 import { LostChangePanel, TitleCopies } from "./TitleCopies";
 import {
-  lostButtonOf,
   lostChangeView,
   markLostQuestion,
   type LostChangeView,
@@ -60,17 +59,6 @@ const copy = (id: string, barcode: string, status: string[]): Copy => ({
   lastCheckout: null,
   dateAdded: null,
   lastModified: null,
-});
-
-test("a copy neither checked out nor lost has Mark lost; a lost copy not checked out has Found; a copy on loan has neither (steps 2 and 3)", () => {
-  expect(lostButtonOf(["available"])).toBe("mark-lost");
-  expect(lostButtonOf(["damaged", "on_hold"])).toBe("mark-lost");
-  expect(lostButtonOf([])).toBe("mark-lost");
-  expect(lostButtonOf(["lost"])).toBe("found");
-  expect(lostButtonOf(["lost", "damaged"])).toBe("found");
-  expect(lostButtonOf(["checked_out"])).toBeUndefined();
-  // A late copy that counts as lost (step 5).
-  expect(lostButtonOf(["checked_out", "lost"])).toBeUndefined();
 });
 
 test("a late copy that counts as lost shows Checked out, Lost (step 5)", () => {
@@ -165,15 +153,11 @@ test("a price shows with two decimals, or a dash when the copy has none; its edi
   expect(priceFieldValue(null)).toBe("");
 });
 
-test("the copies table has Price after Source, and each row its lost button (steps 1 to 3)", () => {
+test("the copies table has Price after Source (step 1)", () => {
   const html = renderToStaticMarkup(
     createElement(TitleCopies, {
       titleId: "42",
-      copies: [
-        { ...copy("17", "B1", ["available"]), price: 45.9 },
-        copy("18", "B2", ["lost"]),
-        copy("19", "B3", ["checked_out", "lost"]),
-      ],
+      copies: [{ ...copy("17", "B1", ["available"]), price: 45.9 }],
       busy: false,
       reloadFailure: undefined,
       onCopiesChanged: () => undefined,
@@ -188,13 +172,4 @@ test("the copies table has Price after Source, and each row its lost button (ste
   expect(html).toContain("45.90");
   // The form "Add a copy" has its Price field.
   expect(html).toMatch(/<label\b[^>]*>Price<\/label>/);
-
-  const rows = html.split(/<tr\b/).slice(-3);
-  expect(rows[0]).toContain(">Mark lost</button>");
-  expect(rows[0]).not.toContain(">Found</button>");
-  expect(rows[1]).toContain(">Found</button>");
-  expect(rows[1]).not.toContain(">Mark lost</button>");
-  expect(rows[2]).toContain("Checked out, Lost");
-  expect(rows[2]).not.toContain(">Mark lost</button>");
-  expect(rows[2]).not.toContain(">Found</button>");
 });

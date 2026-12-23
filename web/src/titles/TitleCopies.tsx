@@ -22,6 +22,7 @@ import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody } from "@/components/ui/table";
 import type { ListValue } from "@/catalogueLists/answers";
 import type { Copy } from "./answers";
+import { withdrawQuestion, type CopyAction } from "./copyActions";
 import { CopyListRow } from "./CopyListRow";
 import {
   copyMayHaveBeenRemovedText,
@@ -43,6 +44,8 @@ import {
   markCopyFound,
   markCopyLost,
   markCopyRepaired,
+  putBackCopy,
+  withdrawCopy,
 } from "./titleApi";
 import {
   addCopyView,
@@ -60,20 +63,24 @@ import {
 
 export const noCopiesText = "No copies yet.";
 
-/** The changes of a copy's status that the buttons of its row send. */
-type StatusChange = "mark-lost" | "found" | "repaired";
+/** The changes of a copy's status that the menu of its row sends. */
+type StatusChange = Exclude<CopyAction, "edit" | "remove">;
 
-const statusChangeCalls = {
+export const statusChangeCalls = {
   "mark-lost": markCopyLost,
   found: markCopyFound,
   repaired: markCopyRepaired,
+  withdraw: withdrawCopy,
+  "put-back": putBackCopy,
 } satisfies Record<StatusChange, unknown>;
 
 /** The line under the list while a change waits for its answer. */
-const statusChangeLines: Record<StatusChange, string> = {
+export const statusChangeLines: Record<StatusChange, string> = {
   "mark-lost": "Marking the copy as lost…",
   found: "Marking the copy as found…",
   repaired: "Marking the copy as repaired…",
+  withdraw: "Withdrawing the copy…",
+  "put-back": "Putting the copy back…",
 };
 
 /**
@@ -106,10 +113,9 @@ const copyColumns: TableColumn[] = [
 /**
  * The section "Copies" of the title's page: the form "Add a copy" and, below
  * it, the list of copies (brief 013, part 2, step 10, and brief 019, part 2,
- * step 11). Each row has "Edit"
- * and "Remove" (brief 014, part 2, steps 4 and 5), "Mark lost" or "Found"
- * (brief 031, part 2, steps 2 to 4), and "Repaired" (brief 044, part 2,
- * step 8). `copies` is `undefined` until the title
+ * step 11). Each row has the
+ * menu "Action" with the actions of its copy (brief 055, part 2, step 1).
+ * `copies` is `undefined` until the title
  * has loaded.
  */
 export function TitleCopies({
@@ -134,19 +140,21 @@ export function TitleCopies({
   const removingNow = useRef(false);
   // The copy that staff chose to mark lost, while the question shows.
   const [toMarkLost, setToMarkLost] = useState<Copy | undefined>();
+  // The copy that staff chose to withdraw, while the question shows.
+  const [toWithdraw, setToWithdraw] = useState<Copy | undefined>();
   const [lostChange, setLostChange] = useState<LostChangeView>({
     kind: "none",
   });
-  // What is being sent, while "Mark lost", "Found", or "Repaired" waits for
-  // its answer.
+  // The change of a copy's status that waits for its answer.
   const [changingLost, setChangingLost] = useState<StatusChange | undefined>();
   // Set at once, so that one press is one request (FE-007).
   const changingLostNow = useRef(false);
 
   /**
    * Marks the copy lost, found (brief 031, part 2, steps 2 to 4), or
-   * repaired (brief 044, part 2, step 8). After every answer the list
-   * reloads, so that it shows the copy as Koha holds it.
+   * repaired (brief 044, part 2, step 8), withdraws it, or puts it back
+   * (brief 055, part 2, steps 2 to 4). After every answer the list reloads,
+   * so that it shows the copy as Koha holds it.
    */
   async function changeLost(copy: Copy, change: StatusChange) {
     if (changingLostNow.current) {
@@ -179,6 +187,30 @@ export function TitleCopies({
     }
   }
 
+  function chooseAction(copy: Copy, action: Exclude<CopyAction, "edit">) {
+    switch (action) {
+      case "remove":
+        if (!removingNow.current) {
+          setToRemove(copy);
+        }
+        return;
+      case "mark-lost":
+        if (!changingLostNow.current) {
+          setToMarkLost(copy);
+        }
+        return;
+      case "withdraw":
+        if (!changingLostNow.current) {
+          setToWithdraw(copy);
+        }
+        return;
+      case "found":
+      case "repaired":
+      case "put-back":
+        void changeLost(copy, action);
+    }
+  }
+
   let list;
   if (reloadFailure !== undefined) {
     list = <LoadFailure failure={reloadFailure} onTryAgain={onCopiesChanged} />;
@@ -200,18 +232,9 @@ export function TitleCopies({
               titleId={titleId}
               copy={copy}
               onSaved={onCopiesChanged}
-              onRemove={() => {
-                if (!removingNow.current) {
-                  setToRemove(copy);
-                }
+              onAction={(action) => {
+                chooseAction(copy, action);
               }}
-              onMarkLost={() => {
-                if (!changingLostNow.current) {
-                  setToMarkLost(copy);
-                }
-              }}
-              onFound={() => void changeLost(copy, "found")}
-              onRepaired={() => void changeLost(copy, "repaired")}
             />
           ))}
         </TableBody>
@@ -241,72 +264,86 @@ export function TitleCopies({
         </p>
       )}
       <LostChangePanel view={lostChange} />
-      <Dialog
-        open={toRemove !== undefined}
-        onOpenChange={(open) => {
-          if (!open) {
-            setToRemove(undefined);
-          }
+      <CopyQuestion
+        copy={toRemove}
+        question={removeCopyQuestion}
+        confirm="Remove"
+        destructive
+        onClose={() => {
+          setToRemove(undefined);
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {removeCopyQuestion(copyCell(toRemove?.barcode ?? null))}
-            </DialogTitle>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
-              Cancel
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                const copy = toRemove;
-                setToRemove(undefined);
-                if (copy !== undefined) {
-                  void remove(copy);
-                }
-              }}
-            >
-              Remove
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={toMarkLost !== undefined}
-        onOpenChange={(open) => {
-          if (!open) {
-            setToMarkLost(undefined);
-          }
+        onConfirm={(copy) => void remove(copy)}
+      />
+      <CopyQuestion
+        copy={toMarkLost}
+        question={markLostQuestion}
+        confirm="Mark lost"
+        onClose={() => {
+          setToMarkLost(undefined);
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {markLostQuestion(copyCell(toMarkLost?.barcode ?? null))}
-            </DialogTitle>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
-              Cancel
-            </DialogClose>
-            <Button
-              onClick={() => {
-                const copy = toMarkLost;
-                setToMarkLost(undefined);
-                if (copy !== undefined) {
-                  void changeLost(copy, "mark-lost");
-                }
-              }}
-            >
-              Mark lost
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onConfirm={(copy) => void changeLost(copy, "mark-lost")}
+      />
+      <CopyQuestion
+        copy={toWithdraw}
+        question={withdrawQuestion}
+        confirm="Withdraw"
+        onClose={() => {
+          setToWithdraw(undefined);
+        }}
+        onConfirm={(copy) => void changeLost(copy, "withdraw")}
+      />
     </section>
+  );
+}
+
+/** The question before an action on `copy`, which shows while there is a copy. */
+function CopyQuestion({
+  copy,
+  question,
+  confirm,
+  destructive = false,
+  onClose,
+  onConfirm,
+}: {
+  copy: Copy | undefined;
+  question: (barcode: string) => string;
+  /** The text of the button that confirms. */
+  confirm: string;
+  destructive?: boolean;
+  onClose: () => void;
+  onConfirm: (copy: Copy) => void;
+}) {
+  return (
+    <Dialog
+      open={copy !== undefined}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{question(copyCell(copy?.barcode ?? null))}</DialogTitle>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>
+            Cancel
+          </DialogClose>
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            onClick={() => {
+              onClose();
+              if (copy !== undefined) {
+                onConfirm(copy);
+              }
+            }}
+          >
+            {confirm}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -333,7 +370,7 @@ export function CopyRemovalPanel({ view }: { view: CopyRemovalView }) {
   }
 }
 
-/** What the last "Mark lost", "Found" (brief 031, part 2, step 4), or "Repaired" (brief 044, part 2, step 8) left under the list. */
+/** What the last change of a copy's status left under the list (brief 031, part 2, step 4; brief 044, part 2, step 8; brief 055, part 2, steps 3 and 4). */
 export function LostChangePanel({ view }: { view: LostChangeView }) {
   switch (view.kind) {
     case "none":
