@@ -26,7 +26,7 @@ public sealed class PatronTypeLimitsTests
     public void Names_the_first_invalid_limit_of_a_request_to_set_them()
     {
         Assert.False(PatronTypeLimits.TryCreate(
-            new SetPatronTypeLimitsRequest("GOLD", 100, 0, 2, 14, 0.5m, 5, 3),
+            new SetPatronTypeLimitsRequest("GOLD", 100, 366, 2, 14, 0.5m, 5, 3),
             out _,
             out var invalidField));
         Assert.Equal(PatronTypeField.BookLimit, invalidField);
@@ -49,14 +49,14 @@ public sealed class PatronTypeLimitsTests
     [Fact]
     public void Accepts_the_lowest_and_the_highest_value_of_each_limit()
     {
-        Assert.True(TryCreate(["0", "1", "0", "1", "0", "0", "1"], out var lowest, out _));
+        Assert.True(TryCreate(["0", "0", "0", "0", "0", "0", "0"], out var lowest, out _));
         Assert.True(TryCreate(["99", "365", "99", "365", "999.99", "99", "99"], out var highest, out _));
 
-        Assert.Equal((0, 1, 0, 1, 0m), (lowest.BookLimit, lowest.LoanDays, lowest.Renewals, lowest.RenewalDays, lowest.FinePerDay));
+        Assert.Equal((0, 0, 0, 0, 0m), (lowest.BookLimit, lowest.LoanDays, lowest.Renewals, lowest.RenewalDays, lowest.FinePerDay));
         Assert.Equal(
             (99, 365, 99, 365, 999.99m),
             (highest.BookLimit, highest.LoanDays, highest.Renewals, highest.RenewalDays, highest.FinePerDay));
-        Assert.Equal((0, 1, 99, 99), (lowest.ReservationsAllowed, lowest.PickupDays, highest.ReservationsAllowed, highest.PickupDays));
+        Assert.Equal((0, 0, 99, 99), (lowest.ReservationsAllowed, lowest.PickupDays, highest.ReservationsAllowed, highest.PickupDays));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class PatronTypeLimitsTests
         { 0, "100", PatronTypeField.BookLimit },
         { 1, null, PatronTypeField.LoanDays },
         { 1, "1.5", PatronTypeField.LoanDays },
-        { 1, "0", PatronTypeField.LoanDays },
+        { 1, "-1", PatronTypeField.LoanDays },
         { 1, "366", PatronTypeField.LoanDays },
         { 2, null, PatronTypeField.Renewals },
         { 2, "1.5", PatronTypeField.Renewals },
@@ -83,7 +83,7 @@ public sealed class PatronTypeLimitsTests
         { 2, "100", PatronTypeField.Renewals },
         { 3, null, PatronTypeField.RenewalDays },
         { 3, "1.5", PatronTypeField.RenewalDays },
-        { 3, "0", PatronTypeField.RenewalDays },
+        { 3, "-1", PatronTypeField.RenewalDays },
         { 3, "366", PatronTypeField.RenewalDays },
         { 4, null, PatronTypeField.FinePerDay },
         { 4, "-0.01", PatronTypeField.FinePerDay },
@@ -95,7 +95,7 @@ public sealed class PatronTypeLimitsTests
         { 5, "100", PatronTypeField.ReservationsAllowed },
         { 6, null, PatronTypeField.PickupDays },
         { 6, "1.5", PatronTypeField.PickupDays },
-        { 6, "0", PatronTypeField.PickupDays },
+        { 6, "-1", PatronTypeField.PickupDays },
         { 6, "100", PatronTypeField.PickupDays },
     };
 
@@ -110,12 +110,12 @@ public sealed class PatronTypeLimitsTests
     }
 
     [Theory]
-    [InlineData(new[] { "100", "0", "2", "14", "0.5", "5", "3" }, PatronTypeField.BookLimit)]
-    [InlineData(new[] { "3", "0", "-1", "14", "0.5", "5", "3" }, PatronTypeField.LoanDays)]
-    [InlineData(new[] { "3", "21", "-1", "0", "0.5", "5", "3" }, PatronTypeField.Renewals)]
-    [InlineData(new[] { "3", "21", "2", "0", "-1", "5", "3" }, PatronTypeField.RenewalDays)]
+    [InlineData(new[] { "100", "366", "2", "14", "0.5", "5", "3" }, PatronTypeField.BookLimit)]
+    [InlineData(new[] { "3", "366", "-1", "14", "0.5", "5", "3" }, PatronTypeField.LoanDays)]
+    [InlineData(new[] { "3", "21", "-1", "366", "0.5", "5", "3" }, PatronTypeField.Renewals)]
+    [InlineData(new[] { "3", "21", "2", "366", "-1", "5", "3" }, PatronTypeField.RenewalDays)]
     [InlineData(new[] { "3", "21", "2", "14", "-1", "-1", "3" }, PatronTypeField.FinePerDay)]
-    [InlineData(new[] { "3", "21", "2", "14", "0.5", "100", "0" }, PatronTypeField.ReservationsAllowed)]
+    [InlineData(new[] { "3", "21", "2", "14", "0.5", "100", "-1" }, PatronTypeField.ReservationsAllowed)]
     [InlineData(new string?[] { null, null, null, null, null, null, null }, PatronTypeField.BookLimit)]
     public void Names_the_limit_that_is_earliest_in_the_table_when_several_are_invalid(string?[] values, PatronTypeField expected)
     {

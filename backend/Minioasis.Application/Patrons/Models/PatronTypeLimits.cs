@@ -87,7 +87,7 @@ public sealed record PatronTypeLimits
 
     /// <summary>
     /// Checks the five limits in the order of the table of brief 004, part 3, then the reservations (0 to 99) and the
-    /// pickup days (1 to 99) of brief 023, part 2, step 10, and names the first that is not valid.
+    /// pickup days (0 to 99) of brief 023, part 2, step 10, and names the first that is not valid.
     /// Each argument is the number that the client sent, or null when the client sent none (see
     /// <see cref="Requests.SetPatronTypeLimitsRequest"/>).
     /// </summary>
@@ -109,7 +109,7 @@ public sealed record PatronTypeLimits
             return false;
         }
 
-        if (!PatronTypeNumber.TryReadWholeNumber(loanDays, 1, 365, out var validLoanDays))
+        if (!PatronTypeNumber.TryReadWholeNumber(loanDays, 0, 365, out var validLoanDays))
         {
             invalidField = PatronTypeField.LoanDays;
             return false;
@@ -121,7 +121,7 @@ public sealed record PatronTypeLimits
             return false;
         }
 
-        if (!PatronTypeNumber.TryReadWholeNumber(renewalDays, 1, 365, out var validRenewalDays))
+        if (!PatronTypeNumber.TryReadWholeNumber(renewalDays, 0, 365, out var validRenewalDays))
         {
             invalidField = PatronTypeField.RenewalDays;
             return false;
@@ -139,7 +139,7 @@ public sealed record PatronTypeLimits
             return false;
         }
 
-        if (!PatronTypeNumber.TryReadWholeNumber(pickupDays, 1, 99, out var validPickupDays))
+        if (!PatronTypeNumber.TryReadWholeNumber(pickupDays, 0, 99, out var validPickupDays))
         {
             invalidField = PatronTypeField.PickupDays;
             return false;

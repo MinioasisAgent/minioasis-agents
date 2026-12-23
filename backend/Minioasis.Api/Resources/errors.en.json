@@ -133,7 +133,7 @@
   },
   "patron_types.invalid_loan_days": {
     "title": "Invalid loan days",
-    "detail": "The loan days must be a whole number from 1 to 365."
+    "detail": "The loan days must be a whole number from 0 to 365."
   },
   "patron_types.invalid_renewals": {
     "title": "Invalid renewals",
@@ -141,7 +141,7 @@
   },
   "patron_types.invalid_renewal_days": {
     "title": "Invalid renewal days",
-    "detail": "The renewal days must be a whole number from 1 to 365."
+    "detail": "The renewal days must be a whole number from 0 to 365."
   },
   "patron_types.invalid_fine_per_day": {
     "title": "Invalid fine per day",
@@ -153,7 +153,7 @@
   },
   "patron_types.invalid_pickup_days": {
     "title": "Invalid pickup days",
-    "detail": "The pickup days must be a whole number from 1 to 99."
+    "detail": "The pickup days must be a whole number from 0 to 99."
   },
   "patron_types.invalid_deposit": {
     "title": "Invalid deposit",

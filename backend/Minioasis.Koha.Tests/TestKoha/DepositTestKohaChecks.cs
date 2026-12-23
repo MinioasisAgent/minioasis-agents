@@ -30,7 +30,8 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// They need the patron attribute types <c>TERMINATED</c> (not repeatable), <c>DEFERRED</c> (repeatable), and
 /// <c>IC</c>, and the patron type <c>FREE</c>, which holds no checkout charge limit. The checks create the patron type
 /// <c>DEPCHECK</c> (<see cref="TestKohaDepositType"/>) when the test Koha lacks it. The check of brief 051 saves its
-/// rules with a book limit of 3, then of 0, and then of 3 again, which it keeps. The checks create patrons whose
+/// rules with a book limit of 3, then with a book limit, loan days, renewal days, and pickup days of 0, and then with
+/// the limits of a book limit of 3 again, which it keeps. The checks create patrons whose
 /// surname starts with CHECK030 and charges with <c>POST /patrons/{id}/account/debits</c>; the clean-up pays what is
 /// left and deletes the patrons.
 /// </remarks>
@@ -125,12 +126,13 @@ public sealed class DepositTestKohaChecks
     /// Brief 051, rules 1 to 3: with a book limit of 0, <c>DEPCHECK</c> has no fine cap although its deposit is 50, so
     /// the save removes its own <c>overduefinescap</c> and turns on <c>cap_fine_to_replacement_price</c>. Brief 004,
     /// decision of 2026-12-22: Koha's checkout availability then names <c>TOO_MANY</c> for a patron of the type, which
-    /// the checkout of brief 007 answers as <c>loans.too_many</c>.
+    /// the checkout of brief 007 answers as <c>loans.too_many</c>. Brief 004, decision of 2026-12-23, and brief 023,
+    /// decision 9: loan days, renewal days, and pickup days of 0 are stored as 0 and listed as 0, not as "Not set".
     /// </summary>
     private static async Task AssertSaveWithABookLimitOf0Async(TestKohaHost host, HttpClient client, TestKohaPatrons patrons)
     {
-        // The limits of TestKohaDepositType.Limits with a book limit of 0.
-        var withoutBooks = new SetPatronTypeLimitsRequest(DepositType, 0, 21, 2, 14, 0.5m, 5, 3);
+        // The limits of TestKohaDepositType.Limits with a book limit, loan days, renewal days, and pickup days of 0.
+        var withoutBooks = new SetPatronTypeLimitsRequest(DepositType, 0, 0, 2, 0, 0.5m, 5, 0);
         var before = host.Api.Exchanges.Count;
         var saved = await host.Resolve<SetPatronTypeLimitsUseCase>()
             .ExecuteAsync(withoutBooks, Cancellation)
@@ -150,12 +152,14 @@ public sealed class DepositTestKohaChecks
         Assert.Equal("0", RuleText(stored, "maxissueqty"));
         Assert.Null(RuleText(stored, "overduefinescap"));
         Assert.Equal("1", RuleText(stored, "cap_fine_to_replacement_price"));
+        Assert.Equal(("0", "0", "0"), (RuleText(stored, "issuelength"), RuleText(stored, "renewalperiod"), RuleText(stored, "holds_pickup_period")));
 
         var listed = await host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(listed.IsSuccess, listed.Error?.Definition.Code);
         var type = Assert.Single(listed.Value, entry => entry.Id == DepositType);
         Assert.Equal((0, (decimal?)null, (decimal?)null, Deposit), (type.BookLimit, type.FineCap, type.FineCapToSet, type.Deposit));
         Assert.Equal((true, true), (type.FineStopsAtPrice, type.FineStopsAtPriceToSet));
+        Assert.Equal((0, 0, 0), (type.LoanDays, type.RenewalDays, type.PickupDays));
 
         var (patron, _) = await CreatePatronAsync(client, patrons, DepositType);
         await using var record = await TestKohaRecord.CreateAsync(client, Cancellation);

@@ -2333,7 +2333,7 @@
                 "example": {
                   "status": 400,
                   "title": "Invalid loan days",
-                  "detail": "The loan days must be a whole number from 1 to 365.",
+                  "detail": "The loan days must be a whole number from 0 to 365.",
                   "code": "patron_types.invalid_loan_days",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
@@ -10254,7 +10254,7 @@
           },
           "loanDays": {
             "type": "number",
-            "description": "A whole number from 1 to 365."
+            "description": "A whole number from 0 to 365."
           },
           "renewals": {
             "type": "number",
@@ -10262,7 +10262,7 @@
           },
           "renewalDays": {
             "type": "number",
-            "description": "A whole number from 1 to 365."
+            "description": "A whole number from 0 to 365."
           },
           "finePerDay": {
             "type": "number",
@@ -10274,7 +10274,7 @@
           },
           "pickupDays": {
             "type": "number",
-            "description": "A whole number from 1 to 99."
+            "description": "A whole number from 0 to 99."
           },
           "deposit": {
             "type": "integer",
@@ -10304,7 +10304,7 @@
           },
           "loanDays": {
             "type": "number",
-            "description": "A whole number from 1 to 365."
+            "description": "A whole number from 0 to 365."
           },
           "renewals": {
             "type": "number",
@@ -10312,7 +10312,7 @@
           },
           "renewalDays": {
             "type": "number",
-            "description": "A whole number from 1 to 365."
+            "description": "A whole number from 0 to 365."
           },
           "finePerDay": {
             "type": "number",
@@ -10324,7 +10324,7 @@
           },
           "pickupDays": {
             "type": "number",
-            "description": "A whole number from 1 to 99."
+            "description": "A whole number from 0 to 99."
           }
         }
       },

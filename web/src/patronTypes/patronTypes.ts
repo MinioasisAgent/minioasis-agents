@@ -171,9 +171,9 @@ const numberChecks: Record<
   },
   loanDays: {
     places: 0,
-    min: 1n,
+    min: 0n,
     max: 365n,
-    message: "The loan days must be a whole number from 1 to 365.",
+    message: "The loan days must be a whole number from 0 to 365.",
   },
   renewals: {
     places: 0,
@@ -183,9 +183,9 @@ const numberChecks: Record<
   },
   renewalDays: {
     places: 0,
-    min: 1n,
+    min: 0n,
     max: 365n,
-    message: "The renewal days must be a whole number from 1 to 365.",
+    message: "The renewal days must be a whole number from 0 to 365.",
   },
   finePerDay: {
     places: 2,
@@ -202,9 +202,9 @@ const numberChecks: Record<
   },
   pickupDays: {
     places: 0,
-    min: 1n,
+    min: 0n,
     max: 99n,
-    message: "The pickup days must be a whole number from 1 to 99.",
+    message: "The pickup days must be a whole number from 0 to 99.",
   },
 };
 
