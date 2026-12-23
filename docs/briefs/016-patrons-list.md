@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-23
 
 # 016 — Patrons list, and paged recent returns
 
@@ -27,7 +27,7 @@ Staff see every patron in one paged list, newest first, find a patron by typing,
    | Mobile | The mobile number |
    | Patron type | The patron type's name |
    | Membership | "{date enrolled} to {expiry date}" |
-   | Note | The note on one line, cut with "…" when it is too long; the whole note appears when the pointer rests on it |
+   | Note | The note with its line breaks, and with long lines wrapped, on up to 6 lines, which fit beside the portrait. A longer note is cut with "…" after the sixth line, and the whole note appears when the pointer rests on it (changed on 2026-12-23; before, the note was on one line) |
    | Status | A dot and "Active" in green, or "Expired" in red |
 
    Every cell of an expired patron's row has a light red background. A value that Koha does not hold is shown as a dash.
