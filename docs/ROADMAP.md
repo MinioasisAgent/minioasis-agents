@@ -64,7 +64,7 @@ The order below is a proposal. The maintainer decides it.
 | 052 | Links on every title, barcode, and patron, and a version label | `docs/briefs/052-links-and-version-label.md` | The maintainer's request of 2026-12-21. Every title, barcode, and patron that a page lists opens its page with one click, the Patrons list shows each card number, and the header shows "v 0.1.0". Built on 2026-12-21. |
 | 053 | Find a book's history by its title or barcode | `docs/briefs/053-history-title-and-barcode.md` | The maintainer's request of 2026-12-21. History gains the fields "Title" and "Barcode", which show only the events of the matching copies. With a card number, staff see whether a patron has borrowed a book before. Built on 2026-12-21. |
 | 054 | "ID" in place of "IC" for every patron | `docs/briefs/054-patron-id.md` | The maintainer's request of 2026-12-23, because not every patron is Malaysian. Staff see "ID" wherever they saw "IC", and Minioasis keeps the ID in the Koha patron attribute `IDNUMBER`. The format of the ID does not change. Built on 2026-12-23. |
-| 055 | Withdraw a copy | `docs/briefs/055-withdraw-a-copy.md` | The maintainer's request of 2026-12-23. Staff withdraw a copy that the library no longer lends, and put it back into use. The copy keeps its record and its history. |
+| 055 | Withdraw a copy | `docs/briefs/055-withdraw-a-copy.md` | The maintainer's request of 2026-12-23. Staff withdraw a copy that the library no longer lends, and put it back into use. The copy keeps its record and its history. All actions of a copy move into one "Action" dropdown. |
 
 ## Ideas not yet scheduled
 

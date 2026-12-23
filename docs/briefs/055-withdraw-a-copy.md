@@ -6,18 +6,30 @@
 - **Status:** draft
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each action is one Koha call that either records the change or records nothing, and staff can repeat it.
 - **Changes data in Koha:** yes
-- **Related:** It adds two buttons to the copies table of the title's page (briefs 014, 031, and 044) two events to the history (briefs 034, 035, and 053), and one refusal to check-in (brief 008).
+- **Related:** It puts the actions of a copy on the title's page (briefs 014, 031, and 044) into one dropdown and adds two actions to it. It also adds two events to the history (briefs 034, 035, and 053), and one refusal to check-in (brief 008).
 
 ## 1. Goal
 
-Staff withdraw a copy that the library no longer lends, such as a worn or outdated book. The copy keeps its record and its history but can no longer be checked out or reserved. Staff can put it back into use.
+Staff withdraw a copy that the library no longer lends, such as a worn or outdated book. The copy keeps its record and its history but can no longer be checked out or reserved. Staff can put it back into use. All actions of a copy are in one dropdown, so that the copies table stays narrow.
 
 ## 2. What staff do and see
 
-1. **Withdraw.** On the title's page, each copy whose status includes neither "Checked out" nor "Withdrawn" has the button "Withdraw", directly before "Remove". It asks "Withdraw copy {barcode}? It can no longer be checked out or reserved." with "Withdraw" and "Cancel". While the request runs, the line "Withdrawing the copy…" shows under the table. The table then reloads, and the copy's status includes "Withdrawn".
-2. **Put back.** Each copy whose status includes "Withdrawn" has the button "Put back" in the same place. It asks nothing. While the request runs, the line "Putting the copy back…" shows under the table. The table then reloads, and the copy's status no longer includes "Withdrawn".
+1. **The "Action" dropdown.** In the copies table of the title's page, the last column of each row holds one button, "Action", in place of the separate buttons. It opens a menu with the actions that apply to the copy, in this order:
+
+   | Action | Shown for a copy whose status |
+   | --- | --- |
+   | "Edit" | is any |
+   | "Mark lost" | includes neither "Checked out" nor "Lost" |
+   | "Found" | includes "Lost" and not "Checked out" |
+   | "Repaired" | includes "Damaged" |
+   | "Withdraw" | includes neither "Checked out" nor "Withdrawn" |
+   | "Put back" | includes "Withdrawn" |
+   | "Remove" | is any |
+
+   An action that does not apply is left out of the menu. The menu works with the mouse and the keyboard, and Escape or a click outside closes it. "Edit", "Mark lost", "Found", "Repaired", and "Remove" do what they do today, with the same questions and messages. While staff edit a row, it shows "Save" and "Cancel" as today, and no "Action".
+2. **Withdraw and Put back.** "Withdraw" asks "Withdraw copy {barcode}? It can no longer be checked out or reserved." with "Withdraw" and "Cancel". "Put back" asks nothing. While the request runs, the line "Withdrawing the copy…" or "Putting the copy back…" shows under the table. The table then reloads, and the copy's status includes "Withdrawn" or no longer includes it.
 3. **A refusal.** A copy that is on loan, or that is reserved for a patron, is not withdrawn. The refusal of part 3 shows under the table, and the table reloads.
-4. **A failure.** After a server failure or no usable response, the failure is followed by "The change may not have been saved. The table now shows the copy's current status.", as for "Mark lost", and the table reloads. Staff may press the button again.
+4. **A failure.** After a server failure or no usable response, the failure is followed by "The change may not have been saved. The table now shows the copy's current status.", as for "Mark lost", and the table reloads. Staff may choose the action again.
 5. **History.** The page "History" shows the events "Withdrawn" and "Put back", with the copy's title and barcode. The filter "Event" gains one choice for both, "Withdrawn or put back", directly after "Lost or found". The filters "Title" and "Barcode" find these events too.
 6. **Check-in.** When staff scan a withdrawn copy on "Check in", the page tells them that the copy is withdrawn and how to put it back (part 3), in place of "Tell the maintainer."
 
@@ -38,7 +50,7 @@ Neither new route has a request body. In `searchHistory`, the request's `events`
 | --- | --- | --- | --- |
 | Rule 1, the copy is on loan. | 409 | `titles.copy_on_loan` | As today: "Copy on loan" / "This copy is on loan. Check it in first." |
 | Rule 1, the copy is reserved. | 409 | `titles.copy_set_aside` (new) | "Copy reserved" / "This copy is reserved for a patron. Withdraw it after the reservation is collected or cancelled." |
-| Rule 5, a check-in of a withdrawn copy. | 409 | `returns.withdrawn` (new) | "Copy withdrawn" / "The copy with barcode {barcode} is withdrawn. Press Put back on the title's page first, then check it in if it is on loan." |
+| Rule 5, a check-in of a withdrawn copy. | 409 | `returns.withdrawn` (new) | "Copy withdrawn" / "The copy with barcode {barcode} is withdrawn. On the title's page, choose Put back under Action first, then check it in if it is on loan." |
 | `{id}` or `{copyId}` is invalid, or the title has no copy `{copyId}`. | 400 or 404 | As `markCopyLost` (brief 031) | As `markCopyLost` |
 | Koha fails, times out, or cannot be reached. | As brief 001 | masked | |
 
@@ -66,7 +78,7 @@ No patron data is added to any answer, and none is logged.
 
 ## 4. Decisions
 
-tundx asked on 2026-12-23 for a withdraw function for a copy. The decisions below are the author's; tundx accepts them with this brief.
+tundx asked on 2026-12-23 for a withdraw function for a copy. Decision 9 is tundx's. The other decisions are the author's, and tundx accepts them with this brief.
 
 Evidence marked "test Koha" is from Koha 26.11 on 2026-12-23. Source references are to Koha `v26.11.00`.
 
@@ -80,13 +92,14 @@ Evidence marked "test Koha" is from Koha 26.11 on 2026-12-23. Source references 
 | 6. The history shows both events. | Leaving them out. | The history already shows lost, found, and removed copies, so a withdrawal without an event would be a gap. Test Koha: each change wrote one log row whose `diff` held `"withdrawn":{"O":0,"N":1}` or the reverse. Withdrawals made in Koha before this feature appear too, if its log holds them. |
 | 7. The check-in of a withdrawn copy has its own refusal. | Keeping "Tell the maintainer." (`returns.refused`). | Test Koha: `POST /checkins` of a withdrawn copy that is not on loan gives 403 `checkin_blocked` with `blocked_withdrawn`. Nothing is broken, and staff can solve it themselves. With `BlockReturnOfWithdrawnItems` off, Koha does not block the check-in, and staff see the usual answer, such as "Not on loan". |
 | 8. A reservation that is still in the queue does not stop a withdrawal. | Refusing it, or warning staff. | Such a reservation names the title and not a copy, so another copy can still fill it. If staff withdraw the last copy, the reservation waits until staff cancel it. This is rare, because a title can be reserved only while every copy is out. |
+| 9. All actions of a copy are in one "Action" dropdown. | One more button in each row. | tundx's choice of 2026-12-23. A row could otherwise hold five buttons. Each action takes one more click. The menu uses the package `@base-ui/react`, which the frontend already has. This replaces the row buttons of briefs 014, 031, and 044; their other behavior stays. |
 
-**Not included:** the reason for a withdrawal, such as worn or outdated; withdrawing several copies at once; a separate list of withdrawn copies, because the advanced search already finds the titles that have one; showing the date of a withdrawal in the copies table, because the history shows it. The brief needs no new package and no new setting.
+**Not included:** an "Action" dropdown in other tables; the reason for a withdrawal, such as worn or outdated; withdrawing several copies at once; a separate list of withdrawn copies, because the advanced search already finds the titles that have one; showing the date of a withdrawal in the copies table, because the history shows it. The brief needs no new package and no new setting.
 
 ## 5. Failure and retry
 
-- **Withdraw or Put back receives no usable response.** Koha may or may not hold the change. The table reloads and shows the copy's current status, so staff see whether to press again. Pressing again is harmless, because rules 1 and 2 write nothing when the copy already has the requested status.
-- **The copy is lent between the backend's read and its write.** This needs two staff windows within about one second. The copy is then on loan and withdrawn, and staff press "Put back" (rule 2).
+- **Withdraw or Put back receives no usable response.** Koha may or may not hold the change. The table reloads and shows the copy's current status, so staff see whether to repeat it. Repeating it is harmless, because rules 1 and 2 write nothing when the copy already has the requested status.
+- **The copy is lent between the backend's read and its write.** This needs two staff windows within about one second. The copy is then on loan and withdrawn, and staff choose "Put back" (rule 2).
 
 ## Acceptance
 
