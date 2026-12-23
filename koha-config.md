@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-22
+- **Last Updated:** 2026-12-23
 
 # Koha configuration
 
@@ -24,7 +24,7 @@ Search for each name at `/cgi-bin/koha/admin/preferences.pl`.
 
 - `RESTOAuth2ClientCredentials` → Enable. Minioasis signs in to Koha's API with this grant.
 - `autoMemberNum` → Do. Minioasis sends no card number, so Koha must give one.
-- `ExtendedPatronAttributes` → Enable (default). Patron attributes hold the IC and Minioasis's marks.
+- `ExtendedPatronAttributes` → Enable (default). Patron attributes hold the patron's ID and Minioasis's marks.
 - `RequirePaymentType` → Don't require (default). Minioasis records payments without a payment type.
 - `FeeOnChangePatronCategory` → Don't charge. Minioasis charges an upgrade itself.
 
@@ -74,12 +74,12 @@ Optional: a fine grace period, a hard due date, and "No renewal before" in the d
 - The service account → create one patron that only Minioasis uses. Give it a patron category of the type "Staff", a card number that is not only digits, and the permission "superlibrarian" at `/cgi-bin/koha/members/member-flags.pl?member=<its number>`. Every call from Minioasis runs as this patron.
 - Its API key → create one at `/cgi-bin/koha/members/apikeys.pl?patron_id=<its number>`. Put the client ID and secret in `MINIOASIS_KOHA_CLIENT_ID` and `MINIOASIS_KOHA_CLIENT_SECRET`. They are secrets, so never write them in the repository.
 - Patron attribute types, at `/cgi-bin/koha/admin/patron-attr-types.pl` → create these four codes:
-  - `IC`: "Unique identifier" ticked, "Repeatable" not ticked. Koha then refuses a second patron with the same IC.
+  - `IDNUMBER`: "Unique identifier" ticked, "Repeatable" not ticked. It holds the patron's ID, such as an identity card or passport number. Koha then refuses a second patron with the same ID. Every version of Minioasis before brief 054 keeps the ID in the type `IC` instead, with the same settings, so keep `IC` in a Koha until brief 054 runs against it.
   - `NEXT_TYPE`: not repeatable, not unique, not mandatory. It holds the patron type booked at a renewal.
   - `TERMINATED`: not repeatable, not unique, not mandatory. It marks a terminated patron.
   - `DEFERRED`: repeatable, not unique, not mandatory. It holds the deferred charges.
-- Every other patron attribute type → not mandatory. Minioasis sends only the IC when it adds a patron.
-- The present patrons, when you import them → each card number a plain number without leading zeros, and each IC in the attribute `IC`, in upper case, without spaces or hyphens. Koha continues card numbers from the highest one, and Minioasis finds a returning patron only by an IC in this form.
+- Every other patron attribute type → not mandatory. Minioasis sends only the ID when it adds a patron.
+- The present patrons, when you import them → each card number a plain number without leading zeros, and each ID in the attribute `IDNUMBER`, in upper case, without spaces or hyphens. Koha continues card numbers from the highest one, and Minioasis finds a returning patron only by an ID in this form.
 
 ## 5. Library, debit type, item types, and MARC mapping
 
