@@ -1335,17 +1335,17 @@ export interface components {
              * @enum {integer}
              */
             membershipMonths: 1 | 12;
-            /** @description A whole number from 1 to 365. */
+            /** @description A whole number from 0 to 365. */
             loanDays: number;
             /** @description A whole number from 0 to 99. */
             renewals: number;
-            /** @description A whole number from 1 to 365. */
+            /** @description A whole number from 0 to 365. */
             renewalDays: number;
             /** @description An amount from 0 to 999.99. */
             finePerDay: number;
             /** @description A whole number from 0 to 99. */
             reservationsAllowed: number;
-            /** @description A whole number from 1 to 99. */
+            /** @description A whole number from 0 to 99. */
             pickupDays: number;
             /** @description The deposit, a whole amount. Sent to Koha as no_issues_charge, which Koha stores as an integer (brief 030, rule 1). */
             deposit: number;
@@ -1354,17 +1354,17 @@ export interface components {
         PatronTypeLimits: {
             /** @description A whole number from 0 to 99. With 0, a patron of the type cannot check out any book. */
             bookLimit: number;
-            /** @description A whole number from 1 to 365. */
+            /** @description A whole number from 0 to 365. */
             loanDays: number;
             /** @description A whole number from 0 to 99. */
             renewals: number;
-            /** @description A whole number from 1 to 365. */
+            /** @description A whole number from 0 to 365. */
             renewalDays: number;
             /** @description An amount from 0 to 999.99. */
             finePerDay: number;
             /** @description A whole number from 0 to 99. */
             reservationsAllowed: number;
-            /** @description A whole number from 1 to 99. */
+            /** @description A whole number from 0 to 99. */
             pickupDays: number;
         };
         /** @description A patron search for one page (briefs 006 and 016, part 3; brief 025 adds advanced). */
@@ -3955,7 +3955,7 @@ export interface operations {
                      * @example {
                      *       "status": 400,
                      *       "title": "Invalid loan days",
-                     *       "detail": "The loan days must be a whole number from 1 to 365.",
+                     *       "detail": "The loan days must be a whole number from 0 to 365.",
                      *       "code": "patron_types.invalid_loan_days",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }

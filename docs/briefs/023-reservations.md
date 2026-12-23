@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-23
 
 # 023 — Reservations
 
@@ -33,7 +33,7 @@ Staff reserve a title for a patron when every copy is out, see and cancel the pa
 
 **The patron types page** (brief 004, steps 1, 3, and 7) gains two values after "Fine per day" (tundx, 2026-12-11).
 
-10. "Reservations" is the number of reservations that a patron of the type may hold, a whole number from 0 to 99. "Pickup days" is the number of days that a book ready for pickup waits for the patron, a whole number from 1 to 99. The table shows both, with "Not set" as brief 004 defines it. Both are required in "Add patron type" and "Change". For a type that shows "Not set", Koha applies its default: 5 reservations and 3 pickup days (`koha-config.md`, section 10).
+10. "Reservations" is the number of reservations that a patron of the type may hold, a whole number from 0 to 99. "Pickup days" is the number of days that a book ready for pickup waits for the patron, a whole number from 0 to 99. With 0, the last day for pickup is the day on which the book becomes ready for pickup. The table shows both, with "Not set" as brief 004 defines it. Both are required in "Add patron type" and "Change". For a type that shows "Not set", Koha applies its default: 5 reservations and 3 pickup days (`koha-config.md`, section 10).
 
 ## 3. The API and the rules
 
@@ -55,7 +55,7 @@ Step 10 changes `listPatronTypes`, `addPatronType`, and `setPatronTypeLimits`. `
 | The body is not a JSON object with a string `titleId`. | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | `page` or `pageSize` is missing or out of range. | 400 | `reservations.invalid_page` | As `returns.invalid_page` (brief 016). |
 | Reservations is not a whole number from 0 to 99. | 400 | `patron_types.invalid_reservations` | "Invalid reservations" / "The reservations must be a whole number from 0 to 99." |
-| Pickup days is not a whole number from 1 to 99. | 400 | `patron_types.invalid_pickup_days` | "Invalid pickup days" / "The pickup days must be a whole number from 1 to 99." |
+| Pickup days is not a whole number from 0 to 99. | 400 | `patron_types.invalid_pickup_days` | "Invalid pickup days" / "The pickup days must be a whole number from 0 to 99." |
 | Koha has no patron with that number. | 404 | `patrons.not_found` | As in brief 003. |
 | Koha has no title with that number. | 404 | `reservations.title_not_found` | "Title not found" / "This title is no longer in the catalogue." |
 | The patron has no current reservation with that number. | 404 | `reservations.not_found` | "Reservation not found" / "This reservation no longer exists." |
@@ -115,6 +115,7 @@ The test Koha check (`TS-013`) creates and deletes its own patron, title, and it
 6. **Staff contact the patron from "Ready for pickup"** (tundx, 2026-12-11). Reason: Koha's email notices would need outgoing mail.
 7. **An expired patron cannot reserve** (rule 2). Reason: it matches check-out and renewal.
 8. **The list shows no red row for a passed last day.** Reason: Koha cancels those reservations every night, so such a row appears only when the nightly job did not run, and the text of step 8 covers that.
+9. **Pickup days of 0 are allowed** (tundx, 2026-12-23). Reason: a type whose patrons cannot borrow or reserve should not need a number that means nothing. Koha's source at `v26.11.00`, `Koha/Hold.pm`, `set_waiting`, adds the rule's number of days to the day the book becomes ready for pickup, and 0 has no special meaning there; Koha uses `ReservesMaxPickUpDelay` only when the rule is missing or empty. The range was 1 to 99 before, without a recorded reason.
 
 **Not included:** a reservation of one particular copy, suspending or reordering reservations, a fee for reserving, and notices to patrons. No new package.
 
