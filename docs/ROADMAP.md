@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-21
+- **Last Updated:** 2026-12-23
 
 # Roadmap
 
@@ -63,6 +63,7 @@ The order below is a proposal. The maintainer decides it.
 | 051 | Each book's fine stops at the deposit per book | `docs/briefs/051-fine-cap-per-book.md` | The maintainer's request of 2026-12-21. The late fine of each book stops at the patron type's deposit divided by its book limit, and a late book shows "Lost" once its fine stops growing. Built on 2026-12-21. |
 | 052 | Links on every title, barcode, and patron, and a version label | `docs/briefs/052-links-and-version-label.md` | The maintainer's request of 2026-12-21. Every title, barcode, and patron that a page lists opens its page with one click, the Patrons list shows each card number, and the header shows "v 0.1.0". Built on 2026-12-21. |
 | 053 | Find a book's history by its title or barcode | `docs/briefs/053-history-title-and-barcode.md` | The maintainer's request of 2026-12-21. History gains the fields "Title" and "Barcode", which show only the events of the matching copies. With a card number, staff see whether a patron has borrowed a book before. Built on 2026-12-21. |
+| 054 | "ID" in place of "IC" for every patron | `docs/briefs/054-patron-id.md` | The maintainer's request of 2026-12-23, because not every patron is Malaysian. Staff see "ID" wherever they saw "IC", and Minioasis keeps the ID in the Koha patron attribute `IDNUMBER`. The format of the ID does not change. |
 
 ## Ideas not yet scheduled
 
@@ -97,7 +98,7 @@ The maintainer orders these. None is approved.
 - **A search of very many short words** (known limitation of brief 010, rule 1). Each word of a title search becomes one condition in the address of Koha's list of titles. The test Koha refuses an address of 43 or more one-letter words, and Minioasis then shows "Internal error" with "Try again", which fails again. No title is changed. A clear refusal instead would need a new error code, which changes the brief's API.
 - **A word made only of hyphens** (known limitation of brief 010, rule 1). Hyphens are ignored for the ISBN, so a word such as the "-" in "Kopi - Book" matches every title that has an ISBN, and adds no restriction for those titles. A title without an ISBN still needs a hyphen in its title or author.
 - **Search by class mark, subject, and binding** (deferred from brief 025, decision 5). Koha keeps these three fields only in the MARC record, which its REST API cannot filter. Searching them needs a connection to Koha's catalogue search engine.
-- **An IC typed with hyphens in the advanced search** (noted in the build of brief 025). The simple search finds an IC typed with spaces or hyphens (brief 006, rule 2.2), but the IC box of the advanced search matches the text as typed, as brief 025 says, so "900101-14-5678" finds nothing. The maintainer decides whether the IC box should ignore hyphens too.
+- **An ID typed with hyphens in the advanced search** (noted in the build of brief 025). The simple search finds an ID typed with spaces or hyphens (brief 006, rule 2.2), but the ID field of the advanced search matches the text as typed, as brief 025 says, so "900101-14-5678" finds nothing. The maintainer decides whether the ID field should ignore hyphens too.
 - **"Edit" on a copy while the copies reload** (noted in the check of brief 025; the code is brief 014's). After "Save" on a copy, the row shows the old values until the copies reload, which took about 4 seconds on the test Koha. "Edit" pressed in that time starts from the old values, and a further save writes them back. Disabling "Edit" while the copies reload would prevent it.
 - **Cancel a booked patron type** (noted in the check of brief 029). A type booked at a renewal cannot be cancelled. Until its day, an upgrade is refused and a further renewal must use the booked type.
 - **One date format on the membership screens** (noted in the check of brief 029). The patron's page shows dates as 2027-02-01, while the detail text of `membership.type_booked` says "booked from 01/02/2027", as the brief's examples do. The maintainer chooses one format.
