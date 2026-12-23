@@ -181,13 +181,13 @@ const messages = {
   enrolmentFee:
     "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
   deposit: "The deposit must be a whole amount from 0 to 99999.",
-  loanDays: "The loan days must be a whole number from 1 to 365.",
+  loanDays: "The loan days must be a whole number from 0 to 365.",
   renewals: "The renewals must be a whole number from 0 to 99.",
-  renewalDays: "The renewal days must be a whole number from 1 to 365.",
+  renewalDays: "The renewal days must be a whole number from 0 to 365.",
   finePerDay:
     "The fine per day must be an amount from 0 to 999.99, with at most two decimal places.",
   reservationsAllowed: "The reservations must be a whole number from 0 to 99.",
-  pickupDays: "The pickup days must be a whole number from 1 to 99.",
+  pickupDays: "The pickup days must be a whole number from 0 to 99.",
 };
 
 const filledAdd = {
@@ -220,7 +220,7 @@ describe("patronTypeProblems", () => {
         bookLimit: "100",
         loanDays: "21",
         finePerDay: "1.005",
-        pickupDays: "0",
+        pickupDays: "-1",
       }),
     ).toEqual({
       name: required,
@@ -237,7 +237,7 @@ describe("patronTypeProblems", () => {
     expect(
       patronTypeProblems(limitFields, {
         ...limitValuesOf(threeBook),
-        loanDays: "0",
+        loanDays: "-1",
         renewals: "",
         reservationsAllowed: "",
       }),
@@ -274,14 +274,14 @@ describe("patronTypeProblems", () => {
   // Each range of brief 004, part 3, at its two ends and just beyond them.
   test.each<[keyof typeof messages, string, string, string, string]>([
     ["bookLimit", "0", "99", "-1", "100"],
-    ["loanDays", "1", "365", "0", "366"],
+    ["loanDays", "0", "365", "-1", "366"],
     ["renewals", "0", "99", "-1", "100"],
-    ["renewalDays", "1", "365", "0", "366"],
+    ["renewalDays", "0", "365", "-1", "366"],
     ["enrolmentFee", "0", "9999.99", "-0.01", "10000"],
     ["deposit", "0", "99999", "-1", "100000"],
     ["finePerDay", "0", "999.99", "-0.01", "1000"],
     ["reservationsAllowed", "0", "99", "-1", "100"],
-    ["pickupDays", "1", "99", "0", "100"],
+    ["pickupDays", "0", "99", "-1", "100"],
   ])(
     "%s accepts %s and %s, and refuses %s and %s",
     (field, lowest, highest, belowRange, aboveRange) => {
@@ -602,6 +602,66 @@ describe("a book limit of 0 (brief 004, decision of 2026-12-22)", () => {
   });
 });
 
+describe("0 loan days, renewal days, and pickup days (briefs 004 and 023, decision of 2026-12-23)", () => {
+  const zeroDays: PatronType = {
+    ...threeBook,
+    loanDays: 0,
+    renewalDays: 0,
+    pickupDays: 0,
+  };
+
+  test("the Add form accepts 0 and sends it as 0", () => {
+    const values = {
+      ...filledAdd,
+      loanDays: "0",
+      renewalDays: "0",
+      pickupDays: "0",
+    };
+    expect(patronTypeProblems(addFields, values)).toEqual({});
+    expect(newPatronTypeOf(values)).toMatchObject({
+      loanDays: 0,
+      renewalDays: 0,
+      pickupDays: 0,
+    });
+  });
+
+  test("the Change form opens with 0, not empty, accepts it, and sends it as 0", () => {
+    const values = limitValuesOf(zeroDays);
+    expect(values).toMatchObject({
+      loanDays: "0",
+      renewalDays: "0",
+      pickupDays: "0",
+    });
+    expect(patronTypeProblems(changeFieldsOf(zeroDays), values)).toEqual({});
+    expect(limitsOf(values)).toMatchObject({
+      loanDays: 0,
+      renewalDays: 0,
+      pickupDays: 0,
+    });
+  });
+
+  test("the Change form refuses -1 with the messages of the backend", () => {
+    expect(
+      patronTypeProblems(limitFields, {
+        ...limitValuesOf(threeBook),
+        loanDays: "-1",
+        renewalDays: "-1",
+        pickupDays: "-1",
+      }),
+    ).toEqual({
+      loanDays: "The loan days must be a whole number from 0 to 365.",
+      renewalDays: "The renewal days must be a whole number from 0 to 365.",
+      pickupDays: "The pickup days must be a whole number from 0 to 99.",
+    });
+  });
+
+  test("the table shows 0, not Not set", () => {
+    expect(shownCount(zeroDays.loanDays)).toBe("0");
+    expect(shownCount(zeroDays.renewalDays)).toBe("0");
+    expect(shownCount(zeroDays.pickupDays)).toBe("0");
+  });
+});
+
 test("the Add form sends a value out of range as it is: the backend judges it", () => {
   const body = newPatronTypeOf({
     ...emptyAddValues(),
@@ -610,7 +670,7 @@ test("the Add form sends a value out of range as it is: the backend judges it", 
     enrolmentFee: "-0.01",
     loanDays: "400",
     renewals: "-1",
-    renewalDays: "0",
+    renewalDays: "-1",
     finePerDay: "1.005",
   });
   expect(body).toMatchObject({
@@ -618,7 +678,7 @@ test("the Add form sends a value out of range as it is: the backend judges it", 
     enrolmentFee: -0.01,
     loanDays: 400,
     renewals: -1,
-    renewalDays: 0,
+    renewalDays: -1,
     finePerDay: 1.005,
   });
 });
