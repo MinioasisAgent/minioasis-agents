@@ -636,7 +636,7 @@ test("Back to the patrons list shows the same text, page, and rows, and the name
             expired: true,
             gender: "female",
             dateEnrolled: "2024-01-31",
-            note: "A very long note about this patron.",
+            note: "A very long note\nabout this patron.",
           },
         ],
       },
@@ -675,10 +675,11 @@ test("Back to the patrons list shows the same text, page, and rows, and the name
   expect(html).toContain("Showing 21 to 21 of 41. Page 2 of 3.");
   expect(html).toContain("Female · 900101-01-1234");
   expect(html).toContain("2024-01-31 to 2025-01-31");
-  // The cell holds the whole note, which the browser cuts with "…" and the
-  // table shows whole on hover (brief 020, step 9).
+  // The cell holds the whole note, with its line breaks. The browser cuts it
+  // with "…" after six lines, and the table shows it whole on hover (brief
+  // 016, step 4).
   expect(html).toMatch(
-    /<td\b[^>]*text-ellipsis[^>]*>A very long note about this patron.<\/td>/,
+    /<div class="[^"]*\bline-clamp-6\b[^"]*\bwhitespace-pre-wrap\b[^"]*">A very long note\nabout this patron\.<\/div>/,
   );
   // Nothing covers the row, so the note is under the pointer and the row's
   // text can be selected.

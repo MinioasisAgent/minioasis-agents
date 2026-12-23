@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 // the Minioasis tokens. The table element itself is `ResizableTable`
 // (FE-009), which every table uses. A cell keeps its text on one line and
 // cuts what does not fit with "…", so that a narrowed column never makes a
-// row taller (brief 020, part 2, step 9).
+// row taller (brief 020, part 2, step 9). A cell whose text may wrap, such as
+// a patron's note, limits its lines itself.
 
 function TableHeader({ className, ...props }: ComponentProps<"thead">) {
   return (

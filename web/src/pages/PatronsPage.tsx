@@ -33,7 +33,7 @@ import { PortraitThumbnail } from "@/portraits/PortraitThumbnail";
 import { StatusMark } from "@/patrons/StatusMark";
 import { stateLabel } from "@/patrons/status";
 
-/** Every row holds a portrait thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
+/** Every row holds a portrait thumbnail, and no cell is taller (brief 020, part 2, step 8). */
 const rowHeight = thumbnailRowHeight;
 
 /** The columns of the list (step 4), each as wide as its content (FE-009). */
@@ -247,7 +247,12 @@ function PatronsTable({
             <TableCell>{row.mobile}</TableCell>
             <TableCell>{row.patronType}</TableCell>
             <TableCell className="tabular-nums">{row.membership}</TableCell>
-            <TableCell>{row.note ?? dash}</TableCell>
+            <TableCell>
+              {/* Six lines are as high as the portrait, so the row keeps its height. */}
+              <div className="line-clamp-6 break-words whitespace-pre-wrap">
+                {row.note ?? dash}
+              </div>
+            </TableCell>
             <TableCell>
               <StatusMark state={row.state} text={stateLabel(row.state)} />
             </TableCell>
