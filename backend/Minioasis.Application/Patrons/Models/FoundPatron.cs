@@ -19,7 +19,7 @@ public sealed record FoundPatron(
     string? FirstName,
     string? LastName,
     string? ChineseName,
-    string? Ic,
+    string? IdNumber,
     string? Mobile,
     string CategoryCode,
     PatronGender? Gender,

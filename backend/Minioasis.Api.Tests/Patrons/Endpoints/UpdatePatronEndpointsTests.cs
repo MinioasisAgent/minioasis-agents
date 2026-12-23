@@ -28,7 +28,7 @@ public sealed class UpdatePatronEndpointsTests
         ["firstName"] = "Mei Ling",
         ["lastName"] = "Tan",
         ["gender"] = "female",
-        ["ic"] = "900101-01-1234",
+        ["idNumber"] = "900101-01-1234",
         ["mobile"] = "012-345 6789",
         ["email"] = "  ",
         ["note"] = null,
@@ -50,7 +50,7 @@ public sealed class UpdatePatronEndpointsTests
         Assert.Equal(42, koha.LastPatronId!.Value);
         Assert.Same(stored, sent);
         Assert.Equal("Mei Ling", patron.FirstName);
-        Assert.Equal("900101011234", patron.Ic);
+        Assert.Equal("900101011234", patron.IdNumber);
         Assert.Null(patron.Email);
         Assert.Null(patron.Note);
     }
@@ -72,7 +72,7 @@ public sealed class UpdatePatronEndpointsTests
                 "Zqx18Postcode", "Zqx18Country", "Zqx18 Note",
             ],
             [
-                patron.FirstName, patron.LastName, patron.ChineseName, patron.Gender.ToString(), patron.Ic, patron.Mobile,
+                patron.FirstName, patron.LastName, patron.ChineseName, patron.Gender.ToString(), patron.IdNumber, patron.Mobile,
                 patron.Email, patron.AddressLine1, patron.AddressLine2, patron.City, patron.State,
                 patron.Postcode, patron.Country, patron.Note,
             ]);
@@ -122,16 +122,16 @@ public sealed class UpdatePatronEndpointsTests
         var koha = new FakePatronGateways();
         await using var factory = HostWith(koha);
         var body = ValidBody();
-        body.Remove("ic");
+        body.Remove("idNumber");
 
         using var response = await PutAsync(factory, "42", body);
 
         await ProblemAssert.HasShapeAsync(
             response,
             HttpStatusCode.BadRequest,
-            "patrons.invalid_ic",
-            "Invalid IC",
-            "The IC must have from 1 to 32 letters and digits.");
+            "patrons.invalid_id_number",
+            "Invalid ID",
+            "The ID must have from 1 to 32 letters and digits.");
         Assert.Equal(0, koha.Calls);
     }
 
@@ -187,18 +187,18 @@ public sealed class UpdatePatronEndpointsTests
     }
 
     [Fact]
-    public async Task Rule_009_7_returns_409_when_the_ic_is_already_registered()
+    public async Task Rule_009_7_returns_409_when_the_id_number_is_already_registered()
     {
-        await using var factory = HostWith(new FakePatronGateways { Updated = UpdatePatronOutcome.IcAlreadyRegistered });
+        await using var factory = HostWith(new FakePatronGateways { Updated = UpdatePatronOutcome.IdNumberAlreadyRegistered });
 
         using var response = await PutAsync(factory, "42", ValidBody());
 
         await ProblemAssert.HasShapeAsync(
             response,
             HttpStatusCode.Conflict,
-            "patrons.ic_already_registered",
-            "IC already registered",
-            "Another patron already has this IC.");
+            "patrons.id_number_already_registered",
+            "ID already registered",
+            "Another patron already has this ID.");
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 
@@ -223,7 +223,7 @@ public sealed class UpdatePatronEndpointsTests
         var hosts = new[]
         {
             new FakePatronGateways(),
-            new FakePatronGateways { Updated = UpdatePatronOutcome.IcAlreadyRegistered },
+            new FakePatronGateways { Updated = UpdatePatronOutcome.IdNumberAlreadyRegistered },
             new FakePatronGateways { UpdateFailure = new KohaFailedException(KohaErrorDefinitions.InvalidResponse, "Koha updatePatron answered with status 200, but the answer cannot be used.") },
             new FakePatronGateways { Stored = null },
         };
@@ -267,7 +267,7 @@ public sealed class UpdatePatronEndpointsTests
         ["lastName"] = "Zqx18LastName",
         ["chineseName"] = "Zqx18陈美玲",
         ["gender"] = "female",
-        ["ic"] = "zqx18-ic-907315",
+        ["idNumber"] = "zqx18-ic-907315",
         ["mobile"] = "Zqx18 Mobile 6127",
         ["email"] = "zqx18.email@zqx18.example",
         ["addressLine1"] = "Zqx18 Address One",

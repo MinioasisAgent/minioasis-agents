@@ -63,7 +63,7 @@ The order below is a proposal. The maintainer decides it.
 | 051 | Each book's fine stops at the deposit per book | `docs/briefs/051-fine-cap-per-book.md` | The maintainer's request of 2026-12-21. The late fine of each book stops at the patron type's deposit divided by its book limit, and a late book shows "Lost" once its fine stops growing. Built on 2026-12-21. |
 | 052 | Links on every title, barcode, and patron, and a version label | `docs/briefs/052-links-and-version-label.md` | The maintainer's request of 2026-12-21. Every title, barcode, and patron that a page lists opens its page with one click, the Patrons list shows each card number, and the header shows "v 0.1.0". Built on 2026-12-21. |
 | 053 | Find a book's history by its title or barcode | `docs/briefs/053-history-title-and-barcode.md` | The maintainer's request of 2026-12-21. History gains the fields "Title" and "Barcode", which show only the events of the matching copies. With a card number, staff see whether a patron has borrowed a book before. Built on 2026-12-21. |
-| 054 | "ID" in place of "IC" for every patron | `docs/briefs/054-patron-id.md` | The maintainer's request of 2026-12-23, because not every patron is Malaysian. Staff see "ID" wherever they saw "IC", and Minioasis keeps the ID in the Koha patron attribute `IDNUMBER`. The format of the ID does not change. |
+| 054 | "ID" in place of "IC" for every patron | `docs/briefs/054-patron-id.md` | The maintainer's request of 2026-12-23, because not every patron is Malaysian. Staff see "ID" wherever they saw "IC", and Minioasis keeps the ID in the Koha patron attribute `IDNUMBER`. The format of the ID does not change. Built on 2026-12-23. |
 
 ## Ideas not yet scheduled
 

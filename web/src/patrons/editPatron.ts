@@ -21,7 +21,7 @@ export function formValuesOfRecord(record: PatronRecord): PatronDetailsValues {
     lastName: text(record.lastName),
     chineseName: text(record.chineseName),
     gender: record.gender ?? "",
-    ic: text(record.ic),
+    idNumber: text(record.idNumber),
     mobile: text(record.mobile),
     email: text(record.email),
     addressLine1: text(record.addressLine1),

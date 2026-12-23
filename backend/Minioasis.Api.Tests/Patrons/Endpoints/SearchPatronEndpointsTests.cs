@@ -44,12 +44,12 @@ public sealed class SearchPatronEndpointsTests
                   "total": 73,
                   "patrons": [
                     { "id": "42", "cardNumber": "1043", "firstName": "Mei Ling", "lastName": "Tan", "chineseName": "陈美玲",
-                      "ic": "900101011234", "mobile": "012-345 6789", "patronTypeName": "Patron 3", "gender": "female",
+                      "idNumber": "900101011234", "mobile": "012-345 6789", "patronTypeName": "Patron 3", "gender": "female",
                       "dateEnrolled": "2026-12-05", "expiryDate": "2027-12-04", "expired": false, "note": "Pays in cash", "state": "active" },
-                    { "id": "43", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "ic": null,
+                    { "id": "43", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "idNumber": null,
                       "mobile": null, "patronTypeName": "NONE", "gender": "male", "dateEnrolled": null, "expiryDate": null,
                       "expired": true, "note": null, "state": "suspended" },
-                    { "id": "44", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "ic": null,
+                    { "id": "44", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "idNumber": null,
                       "mobile": null, "patronTypeName": "NONE", "gender": null, "dateEnrolled": null, "expiryDate": null,
                       "expired": false, "note": null, "state": "active" }
                   ]
@@ -189,7 +189,7 @@ public sealed class SearchPatronEndpointsTests
 
         using var response = await PostAsync(factory, """
             {"text":" ","page":2,"pageSize":10,"advanced":{
-              "cardNumber":"0219","firstName":"mei","lastName":"tan","chineseName":"美玲","ic":"9001","mobile":"345",
+              "cardNumber":"0219","firstName":"mei","lastName":"tan","chineseName":"美玲","idNumber":"9001","mobile":"345",
               "email":"tan@","addressLine1":"Jalan","addressLine2":"Taman","city":"Ipoh","state":"Perak","postcode":"301",
               "country":"Malaysia","note":"cash","patronTypeId":"FREE","gender":"female",
               "dateEnrolledFrom":"2026-01-01","dateEnrolledTo":"2026-12-31","expiryDateFrom":null,"expiryDateTo":"2027-06-30",

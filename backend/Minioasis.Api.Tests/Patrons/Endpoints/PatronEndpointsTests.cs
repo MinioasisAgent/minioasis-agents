@@ -32,7 +32,7 @@ public sealed class PatronEndpointsTests
         ("chineseName", "patrons.invalid_chinese_name", false),
         ("patronTypeId", "patrons.invalid_patron_type", true),
         ("gender", "patrons.invalid_gender", true),
-        ("ic", "patrons.invalid_ic", true),
+        ("idNumber", "patrons.invalid_id_number", true),
         ("mobile", "patrons.invalid_mobile", true),
         ("email", "patrons.invalid_email", false),
         ("addressLine1", "patrons.invalid_address", false),
@@ -51,7 +51,7 @@ public sealed class PatronEndpointsTests
         ["chineseName"] = "陈美玲",
         ["patronTypeId"] = "M3",
         ["gender"] = "female",
-        ["ic"] = "900101-01-1234",
+        ["idNumber"] = "900101-01-1234",
         ["mobile"] = "012-345 6789",
         ["email"] = "meiling@example.com",
         ["addressLine1"] = "12 Jalan Example",
@@ -92,7 +92,7 @@ public sealed class PatronEndpointsTests
         Assert.Equal("陈美玲", patron.Details.ChineseName);
         Assert.Equal("M3", patron.PatronTypeId);
         Assert.Equal(PatronGender.Female, patron.Details.Gender);
-        Assert.Equal("900101011234", patron.Details.Ic);
+        Assert.Equal("900101011234", patron.Details.IdNumber);
         Assert.Equal("012-345 6789", patron.Details.Mobile);
         Assert.Equal("meiling@example.com", patron.Details.Email);
         Assert.Equal("12 Jalan Example", patron.Details.AddressLine1);
@@ -319,11 +319,11 @@ public sealed class PatronEndpointsTests
     }
 
     [Fact]
-    public async Task Behavior_003_17_returns_409_in_the_one_error_shape_when_the_ic_is_already_registered()
+    public async Task Behavior_003_17_returns_409_in_the_one_error_shape_when_the_id_number_is_already_registered()
     {
         await using var factory = HostWith(new FakePatronGateways
         {
-            Added = AddPatronGatewayResult.Failed(AddPatronOutcome.IcAlreadyRegistered),
+            Added = AddPatronGatewayResult.Failed(AddPatronOutcome.IdNumberAlreadyRegistered),
         });
 
         using var response = await PostAsync(factory, ValidBody());
@@ -331,9 +331,9 @@ public sealed class PatronEndpointsTests
         await ProblemAssert.HasShapeAsync(
             response,
             HttpStatusCode.Conflict,
-            "patrons.ic_already_registered",
-            "IC already registered",
-            "Another patron already has this IC.");
+            "patrons.id_number_already_registered",
+            "ID already registered",
+            "Another patron already has this ID.");
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 
@@ -360,7 +360,7 @@ public sealed class PatronEndpointsTests
                 {
                   "id": "42", "cardNumber": "1043", "firstName": "Mei Ling", "lastName": "Tan", "chineseName": "陈美玲",
                   "dateEnrolled": "2026-12-04", "expiryDate": "2027-12-04", "patronTypeId": "M3",
-                  "gender": "female", "ic": "900101011234", "mobile": "012-345 6789", "email": "meiling@example.com",
+                  "gender": "female", "idNumber": "900101011234", "mobile": "012-345 6789", "email": "meiling@example.com",
                   "addressLine1": "12 Jalan Example", "addressLine2": "Taman Example", "city": "Kuala Lumpur",
                   "state": "Wilayah Persekutuan", "postcode": "50000", "country": "Malaysia", "note": "Prefers a phone call.",
                   "expired": false, "nextPatronTypeId": null, "nextPatronTypeFrom": null,
@@ -595,7 +595,7 @@ public sealed class PatronEndpointsTests
         var hosts = new[]
         {
             new FakePatronGateways { Patron = record, Added = added },
-            new FakePatronGateways { Added = AddPatronGatewayResult.Failed(AddPatronOutcome.IcAlreadyRegistered) },
+            new FakePatronGateways { Added = AddPatronGatewayResult.Failed(AddPatronOutcome.IdNumberAlreadyRegistered) },
             new FakePatronGateways { AddFailure = new KohaFailedException(KohaErrorDefinitions.InvalidResponse, "Koha addPatron answered with status 201, but the answer cannot be used.") },
             new FakePatronGateways { Added = added, Payment = EnrolmentFeePayment.NotConfirmed },
         };
@@ -651,7 +651,7 @@ public sealed class PatronEndpointsTests
         ["chineseName"] = "Zqx18陈美玲",
         ["patronTypeId"] = "M3",
         ["gender"] = "female",
-        ["ic"] = "zqx18-ic-907315",
+        ["idNumber"] = "zqx18-ic-907315",
         ["mobile"] = "Zqx18 Mobile 6127",
         ["email"] = "zqx18.email@zqx18.example",
         ["addressLine1"] = "Zqx18 Address One",
@@ -670,7 +670,7 @@ public sealed class PatronEndpointsTests
         "patrons.invalid_chinese_name" => "Invalid Chinese name",
         "patrons.invalid_patron_type" => "Invalid patron type",
         "patrons.invalid_gender" => "Invalid gender",
-        "patrons.invalid_ic" => "Invalid IC",
+        "patrons.invalid_id_number" => "Invalid ID",
         "patrons.invalid_mobile" => "Invalid mobile number",
         "patrons.invalid_email" => "Invalid email",
         "patrons.invalid_address" => "Invalid address",
@@ -685,7 +685,7 @@ public sealed class PatronEndpointsTests
         "patrons.invalid_chinese_name" => "The Chinese name must have at most 255 characters.",
         "patrons.invalid_patron_type" => "Choose a patron type from the list.",
         "patrons.invalid_gender" => "Choose Male or Female.",
-        "patrons.invalid_ic" => "The IC must have from 1 to 32 letters and digits.",
+        "patrons.invalid_id_number" => "The ID must have from 1 to 32 letters and digits.",
         "patrons.invalid_mobile" => "The mobile number must have from 1 to 32 characters.",
         "patrons.invalid_email" => "The email must be a valid email address.",
         "patrons.invalid_address" => "Each part of the address must have at most 255 characters, and the postcode at most 32.",

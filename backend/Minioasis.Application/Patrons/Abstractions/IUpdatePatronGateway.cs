@@ -19,7 +19,7 @@ public interface IUpdatePatronGateway
 
     /// <summary>
     /// Replaces the patron's record with <paramref name="details"/>, and sends the library, the category, both dates,
-    /// the group, and every attribute other than the IC back as <paramref name="stored"/> holds them (brief 028, rule
+    /// the group, and every attribute other than the ID back as <paramref name="stored"/> holds them (brief 028, rule
     /// 4). Returns the outcome. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation by
     /// the caller as <see cref="OperationCanceledException"/>.
     /// </summary>

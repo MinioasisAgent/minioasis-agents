@@ -18,7 +18,7 @@ public sealed class KohaSearchPatronsAdapterTests
           "patron_id": 51, "cardnumber": "219", "firstname": "Mei Ling", "surname": "Tan", "other_name": "陈美玲",
           "phone": "012-345 6789", "category_id": "M3", "gender": "F", "date_enrolled": "2026-12-05",
           "expiry_date": "2027-12-04", "expired": false, "staff_notes": "Pays in cash", "account_balance": 0,
-          "extended_attributes": [ { "type": "GRP", "value": "x" }, { "type": "IC", "value": "900101011234" } ]
+          "extended_attributes": [ { "type": "GRP", "value": "x" }, { "type": "IDNUMBER", "value": "900101011234" } ]
         }
         """;
 
@@ -46,7 +46,7 @@ public sealed class KohaSearchPatronsAdapterTests
                     {
                       "-or": [
                         { "me.cardnumber": "219" },
-                        { "extended_attributes.code": "IC", "extended_attributes.attribute": "0219" },
+                        { "extended_attributes.code": "IDNUMBER", "extended_attributes.attribute": "0219" },
                         { "me.phone": { "-like": "%0219%" } },
                         { "-and": [ { "-or": [
                           { "me.firstname": { "-like": "%0219%" } },
@@ -102,7 +102,7 @@ public sealed class KohaSearchPatronsAdapterTests
     }
 
     [Fact]
-    public async Task Rule_006_2_2_matches_the_ic_without_the_spaces_and_hyphens_of_the_text_and_the_mobile_with_them()
+    public async Task Rule_006_2_2_matches_the_id_number_without_the_spaces_and_hyphens_of_the_text_and_the_mobile_with_them()
     {
         using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
 
@@ -114,7 +114,7 @@ public sealed class KohaSearchPatronsAdapterTests
     }
 
     [Fact]
-    public async Task Rule_006_2_2_leaves_out_the_ic_when_the_text_is_only_spaces_and_hyphens()
+    public async Task Rule_006_2_2_leaves_out_the_id_number_when_the_text_is_only_spaces_and_hyphens()
     {
         using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
 
@@ -156,6 +156,22 @@ public sealed class KohaSearchPatronsAdapterTests
                 new FoundPatron("52", null, null, null, null, null, null, "OLD", null, null, null, Expired: true, null),
             ],
             result.Entries);
+    }
+
+    [Fact]
+    public async Task Rule_054_2_reads_the_id_from_the_attribute_idnumber_and_never_from_an_old_ic()
+    {
+        const string Patron = """
+            [{ "patron_id": 51, "category_id": "M3", "expired": false, "account_balance": 0,
+               "extended_attributes": [ { "type": "IC", "value": "OLD900101" }, { "type": "IDNUMBER", "value": "900101011234" } ] },
+             { "patron_id": 52, "category_id": "M3", "expired": false, "account_balance": 0,
+               "extended_attributes": [ { "type": "IC", "value": "OLD900102" } ] }]
+            """;
+        using var host = new KohaTestHost(api: Answer(() => Patrons(Patron, "2")));
+
+        var result = await SearchAsync(host, "tan", []);
+
+        Assert.Equal(["900101011234", null], result.Entries.Select(patron => patron.IdNumber));
     }
 
     /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
@@ -203,7 +219,7 @@ public sealed class KohaSearchPatronsAdapterTests
             [{ "patron_id": 51, "cardnumber": "88123456789012", "firstname": "FirstZqx06", "surname": "LastZqx06",
                "other_name": "ChineseZqx06", "phone": "PhoneZqx06", "category_id": "M3", "expired": false,
                "staff_notes": "NoteZqx06", "date_enrolled": "1999-01-02", "account_balance": 0,
-               "extended_attributes": [ { "type": "IC", "value": "ICZqx06" } ] }]
+               "extended_attributes": [ { "type": "IDNUMBER", "value": "ICZqx06" } ] }]
             """;
         using var found = new KohaTestHost(api: Answer(() => Patrons(Patron, "1")));
         using var failed = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.InternalServerError, "{}")));
@@ -229,7 +245,7 @@ public sealed class KohaSearchPatronsAdapterTests
             FirstName = "mei ling",
             LastName = "Tan",
             ChineseName = "美玲",
-            Ic = "9001 1234",
+            IdNumber = "9001 1234",
             Mobile = "345",
             Email = "tan@",
             AddressLine1 = "Jalan 5%",
@@ -267,8 +283,8 @@ public sealed class KohaSearchPatronsAdapterTests
                         { "me.firstname": { "-like": "%ling%" } },
                         { "me.surname": { "-like": "%Tan%" } },
                         { "me.other_name": { "-like": "%美玲%" } },
-                        { "extended_attributes.code": "IC", "extended_attributes.attribute": { "-like": "%9001%" } },
-                        { "extended_attributes.code": "IC", "extended_attributes.attribute": { "-like": "%1234%" } },
+                        { "extended_attributes.code": "IDNUMBER", "extended_attributes.attribute": { "-like": "%9001%" } },
+                        { "extended_attributes.code": "IDNUMBER", "extended_attributes.attribute": { "-like": "%1234%" } },
                         { "me.phone": { "-like": "%345%" } },
                         { "me.email": { "-like": "%tan@%" } },
                         { "me.address": { "-like": "%Jalan%" } },

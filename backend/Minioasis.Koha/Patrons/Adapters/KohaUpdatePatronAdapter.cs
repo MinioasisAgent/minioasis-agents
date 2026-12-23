@@ -26,7 +26,7 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// <c>x-koha-embed</c>, and would read the whole answer into the generated <c>Patron</c> type, where only the fields
 /// that the edit sends back are needed. The paths, methods, and fields come from
 /// <c>getPatron</c> and <c>updatePatron</c> in <c>contracts/patrons.openapi.json</c> (EX-001). No log line holds a field
-/// of the patron or Koha's error text, which can repeat the IC (brief 003, part 3, "Logging").
+/// of the patron or Koha's error text, which can repeat the ID (brief 003, part 3, "Logging").
 /// </remarks>
 internal sealed class KohaUpdatePatronAdapter(
     IHttpClientFactory httpClientFactory,
@@ -35,7 +35,7 @@ internal sealed class KohaUpdatePatronAdapter(
 {
     private const string GetPatron = "getPatron in patrons.update";
     private const string UpdatePatron = "updatePatron in patrons.update";
-    private const string IcNotUnique = "attribute_not_unique";
+    private const string IdNumberNotUnique = "attribute_not_unique";
     private const string NotFound = "not_found";
 
     /// <summary>
@@ -101,8 +101,9 @@ internal sealed class KohaUpdatePatronAdapter(
     /// Sends the body of brief 009, rule 5, and no other field: the mapping of brief 003, part 3, without <c>userid</c>,
     /// with each absent optional field as <c>null</c>; <c>preferred_name</c> as the first name; and the patron's current
     /// library. The category, both dates, and <c>statistics_1</c> are sent as Koha holds them, and the extended
-    /// attributes are every stored attribute other than the IC, followed by the new IC (brief 028, rule 4): Koha
-    /// replaces all of a patron's attributes with the ones sent. Koha therefore keeps the card number and <c>userid</c>.
+    /// attributes are every stored attribute other than the ID, an old attribute <c>IC</c> included, followed by the new
+    /// ID (brief 028, rule 4; brief 054, rule 3): Koha replaces all of a patron's attributes with the ones sent. Koha
+    /// therefore keeps the card number and <c>userid</c>.
     /// </summary>
     public async Task<UpdatePatronOutcome> UpdatePatronAsync(
         PatronId patronId,
@@ -111,12 +112,12 @@ internal sealed class KohaUpdatePatronAdapter(
         CancellationToken cancellationToken)
     {
         var attributes = new JsonArray();
-        foreach (var attribute in stored.Attributes.Where(attribute => attribute.Type != KohaPatronAttributeTypes.Ic))
+        foreach (var attribute in stored.Attributes.Where(attribute => attribute.Type != KohaPatronAttributeTypes.IdNumber))
         {
             attributes.Add(new JsonObject { ["type"] = attribute.Type, ["value"] = attribute.Value });
         }
 
-        attributes.Add(new JsonObject { ["type"] = KohaPatronAttributeTypes.Ic, ["value"] = details.Ic });
+        attributes.Add(new JsonObject { ["type"] = KohaPatronAttributeTypes.IdNumber, ["value"] = details.IdNumber });
 
         var body = new JsonObject
         {
@@ -159,7 +160,7 @@ internal sealed class KohaUpdatePatronAdapter(
         var errorCode = ErrorCode(answer);
         return (status, errorCode) switch
         {
-            (400, IcNotUnique) => UpdatePatronOutcome.IcAlreadyRegistered,
+            (400, IdNumberNotUnique) => UpdatePatronOutcome.IdNumberAlreadyRegistered,
             (404, NotFound) => UpdatePatronOutcome.NotFound,
             _ => throw KohaFailures.Status(logger, UpdatePatron, status, KohaErrorCodeLogFilter.Filter(errorCode)),
         };

@@ -13,7 +13,7 @@ public sealed class PatronDetails
 {
     private const int MaximumNameLength = 255;
     private const int MaximumPatronTypeLength = 10;
-    private const int MaximumIcLength = 32;
+    private const int MaximumIdNumberLength = 32;
     private const int MaximumMobileLength = 32;
     private const int MaximumEmailLength = 254;
     private const int MaximumAddressPartLength = 255;
@@ -38,8 +38,8 @@ public sealed class PatronDetails
         get; private init;
     }
 
-    /// <summary>The IC without spaces and hyphens, with upper-case letters.</summary>
-    public string Ic { get; private init; } = string.Empty;
+    /// <summary>The ID without spaces and hyphens, with upper-case letters.</summary>
+    public string IdNumber { get; private init; } = string.Empty;
 
     public string Mobile { get; private init; } = string.Empty;
 
@@ -140,15 +140,15 @@ public sealed class PatronDetails
             return PatronErrorDefinitions.InvalidGender;
         }
 
-        // The white space around the IC and every space and hyphen in it are removed, and its ASCII letters are made
+        // The white space around the ID and every space and hyphen in it are removed, and its ASCII letters are made
         // upper case. Only ASCII letters are made upper case, so that no other character can become an ASCII letter, as
         // the dotless i would.
-        var ic = string.Concat((request.Ic?.Trim() ?? string.Empty)
+        var idNumber = string.Concat((request.IdNumber?.Trim() ?? string.Empty)
             .Where(character => character is not (' ' or '-'))
             .Select(character => char.IsAsciiLetterLower(character) ? char.ToUpperInvariant(character) : character));
-        if (ic.Length < 1 || ic.Length > MaximumIcLength || !ic.All(char.IsAsciiLetterOrDigit))
+        if (idNumber.Length < 1 || idNumber.Length > MaximumIdNumberLength || !idNumber.All(char.IsAsciiLetterOrDigit))
         {
-            return PatronErrorDefinitions.InvalidIc;
+            return PatronErrorDefinitions.InvalidIdNumber;
         }
 
         if (!TryRequiredText(request.Mobile, MaximumMobileLength, out var mobile))
@@ -188,7 +188,7 @@ public sealed class PatronDetails
             LastName = lastName,
             ChineseName = chineseName,
             Gender = gender,
-            Ic = ic,
+            IdNumber = idNumber,
             Mobile = mobile,
             Email = email,
             AddressLine1 = addressLine1,

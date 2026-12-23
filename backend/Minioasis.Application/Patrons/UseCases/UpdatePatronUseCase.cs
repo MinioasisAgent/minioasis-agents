@@ -13,7 +13,7 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// <summary>
 /// Edits a patron (brief 009, part 3): checks the Koha number and every field as add patron does, reads Koha's patron
 /// categories and the patron, answers "not found" for a patron of a category of the type "Staff", and only then
-/// changes the patron. The edit keeps the patron type, both dates, the group, and every attribute other than the IC as
+/// changes the patron. The edit keeps the patron type, both dates, the group, and every attribute other than the ID as
 /// it read them (brief 028, rule 4).
 /// </summary>
 public sealed class UpdatePatronUseCase(
@@ -56,7 +56,7 @@ public sealed class UpdatePatronUseCase(
             : Failure(
                 updated switch
                 {
-                    UpdatePatronOutcome.IcAlreadyRegistered => PatronErrorDefinitions.IcAlreadyRegistered,
+                    UpdatePatronOutcome.IdNumberAlreadyRegistered => PatronErrorDefinitions.IdNumberAlreadyRegistered,
                     UpdatePatronOutcome.NotFound => PatronErrorDefinitions.NotFound,
                     _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {updated}."),
                 },

@@ -50,7 +50,7 @@ public sealed class AddPatronUseCase(
         {
             return Failure(created.Outcome switch
             {
-                AddPatronOutcome.IcAlreadyRegistered => PatronErrorDefinitions.IcAlreadyRegistered,
+                AddPatronOutcome.IdNumberAlreadyRegistered => PatronErrorDefinitions.IdNumberAlreadyRegistered,
                 _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {created.Outcome}."),
             });
         }

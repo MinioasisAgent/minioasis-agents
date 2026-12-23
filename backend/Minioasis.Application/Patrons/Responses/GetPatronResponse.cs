@@ -34,7 +34,7 @@ public sealed record GetPatronResponse(
     string? ExpiryDate,
     string? PatronTypeId,
     PatronGender? Gender,
-    string? Ic,
+    string? IdNumber,
     string? Mobile,
     string? Email,
     string? AddressLine1,

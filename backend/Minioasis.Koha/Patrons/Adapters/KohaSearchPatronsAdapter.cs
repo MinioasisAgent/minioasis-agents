@@ -60,9 +60,9 @@ internal sealed class KohaSearchPatronsAdapter(
             ways.Add(new JsonObject { ["me.cardnumber"] = cardNumber });
         }
 
-        if (search.Ic is { } ic)
+        if (search.IdNumber is { } idNumber)
         {
-            ways.Add(new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = ic });
+            ways.Add(new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.IdNumber, ["extended_attributes.attribute"] = idNumber });
         }
 
         ways.Add(new JsonObject { ["me.phone"] = KohaQuery.Contains(search.Text) });
@@ -87,11 +87,11 @@ internal sealed class KohaSearchPatronsAdapter(
 
     /// <summary>
     /// The conditions of brief 025, part 3, rules 1 and 2, one for each filled field and one for each word of a text
-    /// field, all of which a patron must meet. The IC is the patron attribute <c>IC</c>: each word is one object with the
-    /// attribute's code, so that every word must be in the same IC (test Koha, 26.11, 2026-12-12). A terminated patron is
-    /// one with the attribute <c>TERMINATED</c> (brief 042, rule 1). Its code is compared with <c>=</c>, because a plain
+    /// field, all of which a patron must meet. The ID is the patron attribute <c>IDNUMBER</c> (brief 054, rule 4): each
+    /// word is one object with the attribute's code, so that every word must be in the same ID (test Koha, 26.11,
+    /// 2026-12-12). A terminated patron is one with the attribute <c>TERMINATED</c> (brief 042, rule 1). Its code is compared with <c>=</c>, because a plain
     /// string matched no patron (brief 042, decision 3). The excluded categories are the last condition of <c>-and</c>, not
-    /// a key beside it: with the key beside it, the IC and <c>TERMINATED</c> together found the patron in only some of
+    /// a key beside it: with the key beside it, the ID and <c>TERMINATED</c> together found the patron in only some of
     /// the answers to the same request (test Koha, 26.11, 2026-12-20).
     /// </summary>
     public Task<ListedPage<FoundPatron>> SearchPatronsAsync(
@@ -111,8 +111,8 @@ internal sealed class KohaSearchPatronsAdapter(
         {
             foreach (var word in text.Words)
             {
-                conditions.Add(text.Field == PatronTextField.Ic
-                    ? new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = KohaQuery.Contains(word) }
+                conditions.Add(text.Field == PatronTextField.IdNumber
+                    ? new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.IdNumber, ["extended_attributes.attribute"] = KohaQuery.Contains(word) }
                     : new JsonObject { [Column(text.Field)] = KohaQuery.Contains(word) });
             }
         }
@@ -257,7 +257,7 @@ internal sealed class KohaSearchPatronsAdapter(
                 FirstName: KohaPatronJson.Text(patron, "firstname"),
                 LastName: KohaPatronJson.Text(patron, "surname"),
                 ChineseName: KohaPatronJson.Text(patron, "other_name"),
-                Ic: KohaPatronJson.Ic(patron),
+                IdNumber: KohaPatronJson.IdNumber(patron),
                 Mobile: KohaPatronJson.Text(patron, "phone"),
                 CategoryCode: categoryCode,
                 Gender: KohaPatronJson.Gender(patron),

@@ -37,7 +37,7 @@ const record: PatronRecord = {
   expiryDate: "2027-06-30",
   patronTypeId: "ADULT",
   gender: "female",
-  ic: "900101011234",
+  idNumber: "900101011234",
   mobile: "0123456789",
   email: null,
   addressLine1: null,
@@ -202,38 +202,38 @@ describe("a refused save names its field (step 7)", () => {
     const failure: Failure = {
       kind: "problem",
       status: 400,
-      title: "Invalid IC",
-      detail: "The IC must have from 1 to 32 letters and digits.",
-      code: "patrons.invalid_ic",
+      title: "Invalid ID",
+      detail: "The ID must have from 1 to 32 letters and digits.",
+      code: "patrons.invalid_id_number",
     };
 
     expect(fieldMessageOfFailure(failure)).toEqual({
-      field: "ic",
-      message: "The IC must have from 1 to 32 letters and digits.",
+      field: "idNumber",
+      message: "The ID must have from 1 to 32 letters and digits.",
     });
   });
 
-  test("an IC that another patron has shows below the IC", () => {
+  test("an ID that another patron has shows below the ID", () => {
     const failure: Failure = {
       kind: "problem",
       status: 409,
-      title: "IC already registered",
-      detail: "Another patron already has this IC.",
-      code: "patrons.ic_already_registered",
+      title: "ID already registered",
+      detail: "Another patron already has this ID.",
+      code: "patrons.id_number_already_registered",
     };
 
     expect(fieldMessageOfFailure(failure)).toEqual({
-      field: "ic",
-      message: "Another patron already has this IC.",
+      field: "idNumber",
+      message: "Another patron already has this ID.",
     });
     const withoutDetail: Failure = {
       kind: "problem",
       status: 409,
-      title: "IC already registered",
-      code: "patrons.ic_already_registered",
+      title: "ID already registered",
+      code: "patrons.id_number_already_registered",
     };
     expect(fieldMessageOfFailure(withoutDetail)?.message).toBe(
-      "IC already registered",
+      "ID already registered",
     );
   });
 
@@ -261,7 +261,7 @@ describe("the answer to a save (step 3, brief 017, steps 6 and 7, and brief 009,
     ...emptyForm(),
     firstName: "Mei Ling",
     lastName: "Tan",
-    ic: "900101011234",
+    idNumber: "900101011234",
   };
   test("a saved patron is read again, and the dialog closes", () => {
     const view = saveAnswerView({ ok: true, data: undefined }, typed);
@@ -269,19 +269,19 @@ describe("the answer to a save (step 3, brief 017, steps 6 and 7, and brief 009,
     expect(view).toEqual({ kind: "saved" });
   });
 
-  const invalidIc: Failure = {
+  const invalidIdNumber: Failure = {
     kind: "problem",
     status: 400,
-    title: "Invalid IC",
-    detail: "The IC must have from 1 to 32 letters and digits.",
-    code: "patrons.invalid_ic",
+    title: "Invalid ID",
+    detail: "The ID must have from 1 to 32 letters and digits.",
+    code: "patrons.invalid_id_number",
   };
-  const icTaken: Failure = {
+  const idNumberTaken: Failure = {
     kind: "problem",
     status: 409,
-    title: "IC already registered",
-    detail: "Another patron already has this IC.",
-    code: "patrons.ic_already_registered",
+    title: "ID already registered",
+    detail: "Another patron already has this ID.",
+    code: "patrons.id_number_already_registered",
   };
   const notFound: Failure = {
     kind: "problem",
@@ -291,8 +291,8 @@ describe("the answer to a save (step 3, brief 017, steps 6 and 7, and brief 009,
   };
 
   test.each<[string, Failure, string | undefined]>([
-    ["an invalid field", invalidIc, "ic"],
-    ["an IC that another patron has", icTaken, "ic"],
+    ["an invalid field", invalidIdNumber, "idNumber"],
+    ["an ID that another patron has", idNumberTaken, "idNumber"],
     ["a deleted patron", notFound, undefined],
   ])(
     "after %s, the dialog stays open, the panel shows the failure alone, and the fields keep what staff typed",
@@ -316,8 +316,11 @@ describe("the answer to a save (step 3, brief 017, steps 6 and 7, and brief 009,
       return view.kind === "saved" ? undefined : view.focus;
     };
 
-    expect(focus(invalidIc)).toEqual({ kind: "field", field: "ic" });
-    expect(focus(icTaken)).toEqual({ kind: "panel" });
+    expect(focus(invalidIdNumber)).toEqual({
+      kind: "field",
+      field: "idNumber",
+    });
+    expect(focus(idNumberTaken)).toEqual({ kind: "panel" });
     expect(focus(notFound)).toEqual({ kind: "panel" });
   });
 

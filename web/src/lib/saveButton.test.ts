@@ -38,7 +38,7 @@ describe("saveBlockedReason", () => {
     expect(
       saveBlockedReason(
         { kind: "edit", changed: true },
-        { ic: "The IC must have from 1 to 32 letters and digits." },
+        { idNumber: "The ID must have from 1 to 32 letters and digits." },
       ),
     ).toBe("Correct the fields marked in red to save.");
     expect(correctFieldsReason).toBe(
@@ -86,14 +86,14 @@ describe("changedFields", () => {
 describe("shownProblems", () => {
   const problems: Partial<Record<string, string>> = {
     firstName: "This field is required.",
-    ic: "The IC must have from 1 to 32 letters and digits.",
+    idNumber: "The ID must have from 1 to 32 letters and digits.",
   };
 
   test("on an add form, only the fields that staff have changed show their message", () => {
     expect(shownProblems(problems, new Set(), { kind: "add" })).toEqual({});
     expect(
-      shownProblems(problems, new Set(["ic", "email"]), { kind: "add" }),
-    ).toEqual({ ic: problems.ic });
+      shownProblems(problems, new Set(["idNumber", "email"]), { kind: "add" }),
+    ).toEqual({ idNumber: problems.idNumber });
   });
 
   test("on an edit form without a change, only the fields that staff changed show their message", () => {

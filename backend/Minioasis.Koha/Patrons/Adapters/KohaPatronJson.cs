@@ -31,8 +31,8 @@ internal static class KohaPatronJson
         _ => null,
     };
 
-    /// <summary>The value of the first extended attribute of the type <c>IC</c>, or <c>null</c>.</summary>
-    public static string? Ic(JsonElement patron) => AttributeValue(patron, KohaPatronAttributeTypes.Ic);
+    /// <summary>The value of the first extended attribute of the type <c>IDNUMBER</c>, or <c>null</c>.</summary>
+    public static string? IdNumber(JsonElement patron) => AttributeValue(patron, KohaPatronAttributeTypes.IdNumber);
 
     /// <summary>
     /// The booked patron type of the first extended attribute of the type <c>NEXT_TYPE</c>, or <c>null</c> when there is

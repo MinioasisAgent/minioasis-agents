@@ -33,7 +33,7 @@ Staff reserve a title for a patron when every copy is out, see and cancel the pa
 
 **The patron types page** (brief 004, steps 1, 3, and 7) gains two values after "Fine per day" (tundx, 2026-12-11).
 
-10. "Reservations" is the number of reservations that a patron of the type may hold, a whole number from 0 to 99. "Pickup days" is the number of days that a book ready for pickup waits for the patron, a whole number from 0 to 99. With 0, the last day for pickup is the day on which the book becomes ready for pickup. The table shows both, with "Not set" as brief 004 defines it. Both are required in "Add patron type" and "Change". For a type that shows "Not set", Koha applies its default: 5 reservations and 3 pickup days (`koha-config.md`, section 10).
+10. "Reservations" is the number of reservations that a patron of the type may hold, a whole number from 0 to 99. "Pickup days" is the number of days that a book ready for pickup waits for the patron, a whole number from 0 to 99. With 0, the last day for pickup is the day on which the book becomes ready for pickup. The table shows both, with "Not set" as brief 004 defines it. Both are required in "Add patron type" and "Change". While a type's pickup days are "Not set", Koha uses its preference `ReservesMaxPickUpDelay`, which is 7 days in a new Koha. While its reservations are "Not set", Koha uses its default circulation rule, and refuses every reservation if that rule sets no limit.
 
 ## 3. The API and the rules
 

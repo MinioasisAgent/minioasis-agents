@@ -127,7 +127,7 @@ test("a photo that could not be prepared counts as not saved, and nothing is upl
 test.each([
   [
     "a refusal",
-    { kind: "problem", status: 409, title: "IC already registered" },
+    { kind: "problem", status: 409, title: "ID already registered" },
   ],
   ["a server failure", internal],
   ["a lost answer (step 9)", noAnswer],

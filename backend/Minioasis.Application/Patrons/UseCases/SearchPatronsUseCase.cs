@@ -11,7 +11,7 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
-/// Lists one page of the patrons, all of them, those found by card number, name, IC, or mobile number (brief 006,
+/// Lists one page of the patrons, all of them, those found by card number, name, ID, or mobile number (brief 006,
 /// part 3; brief 016, part 3), or those that meet every filled field of the advanced search (brief 025, part 3).
 /// </summary>
 /// <remarks>
@@ -96,7 +96,7 @@ public sealed class SearchPatronsUseCase(
             patron.FirstName,
             patron.LastName,
             patron.ChineseName,
-            patron.Ic,
+            patron.IdNumber,
             patron.Mobile,
             ListRules.NameOrCode(type?.Name, patron.CategoryCode),
             patron.Gender,

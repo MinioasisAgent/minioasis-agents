@@ -58,7 +58,7 @@ export function updatePatron(
 }
 
 /**
- * Reads one page of the patrons whose card number, name, IC, or mobile
+ * Reads one page of the patrons whose card number, name, ID, or mobile
  * matches the text; an empty text lists every patron (brief 016). The text
  * goes in the body, never in the address (brief 006, part 4).
  */

@@ -21,7 +21,7 @@ public sealed class NewPatronTests
         [nameof(AddPatronRequest.ChineseName)] = "patrons.invalid_chinese_name",
         [nameof(AddPatronRequest.PatronTypeId)] = "patrons.invalid_patron_type",
         [nameof(AddPatronRequest.Gender)] = "patrons.invalid_gender",
-        [nameof(AddPatronRequest.Ic)] = "patrons.invalid_ic",
+        [nameof(AddPatronRequest.IdNumber)] = "patrons.invalid_id_number",
         [nameof(AddPatronRequest.Mobile)] = "patrons.invalid_mobile",
         [nameof(AddPatronRequest.Email)] = "patrons.invalid_email",
         [nameof(AddPatronRequest.AddressLine1)] = "patrons.invalid_address",
@@ -38,7 +38,7 @@ public sealed class NewPatronTests
         [nameof(AddPatronRequest.FirstName)] = 255,
         [nameof(AddPatronRequest.LastName)] = 255,
         [nameof(AddPatronRequest.PatronTypeId)] = 10,
-        [nameof(AddPatronRequest.Ic)] = 32,
+        [nameof(AddPatronRequest.IdNumber)] = 32,
         [nameof(AddPatronRequest.Mobile)] = 32,
     };
 
@@ -79,12 +79,12 @@ public sealed class NewPatronTests
         data.Add(nameof(AddPatronRequest.Gender), Text, "other");
         data.Add(nameof(AddPatronRequest.Gender), Text, "Male");
         data.Add(nameof(AddPatronRequest.Gender), Text, " male ");
-        data.Add(nameof(AddPatronRequest.Ic), Text, "900101-01-123!");
-        data.Add(nameof(AddPatronRequest.Ic), Text, new string('a', 33));
-        data.Add(nameof(AddPatronRequest.Ic), Text, "9001 01-1234");
-        data.Add(nameof(AddPatronRequest.Ic), Text, "900101_01_1234");
-        data.Add(nameof(AddPatronRequest.Ic), Text, "9001ı01");
-        data.Add(nameof(AddPatronRequest.Ic), Text, "- -");
+        data.Add(nameof(AddPatronRequest.IdNumber), Text, "900101-01-123!");
+        data.Add(nameof(AddPatronRequest.IdNumber), Text, new string('a', 33));
+        data.Add(nameof(AddPatronRequest.IdNumber), Text, "9001 01-1234");
+        data.Add(nameof(AddPatronRequest.IdNumber), Text, "900101_01_1234");
+        data.Add(nameof(AddPatronRequest.IdNumber), Text, "9001ı01");
+        data.Add(nameof(AddPatronRequest.IdNumber), Text, "- -");
         data.Add(nameof(AddPatronRequest.Email), Text, "a");
         data.Add(nameof(AddPatronRequest.Email), Text, "@a");
         data.Add(nameof(AddPatronRequest.Email), Text, "a@");
@@ -190,7 +190,7 @@ public sealed class NewPatronTests
         Assert.Equal("陈美玲", patron.Details.ChineseName);
         Assert.Equal("M3", patron.PatronTypeId);
         Assert.Equal(PatronGender.Female, patron.Details.Gender);
-        Assert.Equal("900101011234", patron.Details.Ic);
+        Assert.Equal("900101011234", patron.Details.IdNumber);
         Assert.Equal("012-345 6789", patron.Details.Mobile);
         Assert.Equal("meiling@example.com", patron.Details.Email);
         Assert.Equal("12 Jalan Example", patron.Details.AddressLine1);
@@ -248,7 +248,7 @@ public sealed class NewPatronTests
         var order = new[]
         {
             nameof(AddPatronRequest.FirstName), nameof(AddPatronRequest.LastName), nameof(AddPatronRequest.ChineseName),
-            nameof(AddPatronRequest.PatronTypeId), nameof(AddPatronRequest.Gender), nameof(AddPatronRequest.Ic),
+            nameof(AddPatronRequest.PatronTypeId), nameof(AddPatronRequest.Gender), nameof(AddPatronRequest.IdNumber),
             nameof(AddPatronRequest.Mobile), nameof(AddPatronRequest.Email), nameof(AddPatronRequest.AddressLine1),
             nameof(AddPatronRequest.Note),
         };
@@ -318,19 +318,19 @@ public sealed class NewPatronTests
     [InlineData("s 1234567 a", "S1234567A")]
     [InlineData("  a1-b2  ", "A1B2")]
     [InlineData("--x--", "X")]
-    public void Behavior_06_normalizes_the_ic(string text, string expected)
+    public void Behavior_06_normalizes_the_id_number(string text, string expected)
     {
-        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Ic), text), out var patron, out _));
-        Assert.Equal(expected, patron.Details.Ic);
+        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.IdNumber), text), out var patron, out _));
+        Assert.Equal(expected, patron.Details.IdNumber);
     }
 
     [Fact]
-    public void Behavior_06_checks_the_length_of_the_ic_after_it_is_normalized()
+    public void Behavior_06_checks_the_length_of_the_id_number_after_it_is_normalized()
     {
         var thirtyTwo = string.Join("-", Enumerable.Repeat("ABCD", 8));
 
-        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Ic), thirtyTwo), out var patron, out _));
-        Assert.Equal(32, patron.Details.Ic.Length);
+        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.IdNumber), thirtyTwo), out var patron, out _));
+        Assert.Equal(32, patron.Details.IdNumber.Length);
     }
 
     private static string? Field(string kind, string? text) => kind switch

@@ -9,7 +9,7 @@ export const patronLabels = {
   lastName: "Last name",
   chineseName: "Chinese name",
   gender: "Gender",
-  ic: "IC",
+  idNumber: "ID",
   mobile: "Mobile",
   email: "Email",
   patronType: "Patron type",

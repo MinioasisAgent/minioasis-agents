@@ -31,7 +31,7 @@ const record: PatronRecord = {
   expiryDate: "2027-06-30",
   patronTypeId: "ADULT",
   gender: "female",
-  ic: "900101011234",
+  idNumber: "900101011234",
   mobile: "0123456789",
   email: "meiling@example.com",
   addressLine1: null,

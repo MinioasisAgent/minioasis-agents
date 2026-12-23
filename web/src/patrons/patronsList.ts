@@ -18,7 +18,7 @@ import { linkCell, type LinkCell } from "@/lib/links";
  */
 
 /** The label of the list's field, which "Find a patron" on the home page repeats (brief 043, part 2, step 2). */
-export const patronSearchLabel = "Card number, name, IC or mobile";
+export const patronSearchLabel = "Card number, name, ID or mobile";
 
 export const noMatchMessage = "No patron matches this search.";
 export const noPatronsMessage = "No patrons yet.";
@@ -56,8 +56,8 @@ export interface PatronRow {
    * the patron's page (brief 052, part 2, step 5).
    */
   name: LinkCell;
-  /** Gender, a middle dot, and the IC. */
-  genderAndIc: string;
+  /** Gender, a middle dot, and the ID. */
+  genderAndIdNumber: string;
   mobile: string;
   patronType: string;
   membership: string;
@@ -89,7 +89,7 @@ export function patronRow(patron: PatronSummary): PatronRow {
   return {
     id: patron.id,
     name: linkCell(patronPath(patron.id), name === "" ? dash : name),
-    genderAndIc: `${formatGender(patron.gender)} · ${shown(patron.ic)}`,
+    genderAndIdNumber: `${formatGender(patron.gender)} · ${shown(patron.idNumber)}`,
     mobile: shown(patron.mobile),
     patronType: shown(patron.patronTypeName),
     membership: `${shown(patron.dateEnrolled)} to ${shown(patron.expiryDate)}`,

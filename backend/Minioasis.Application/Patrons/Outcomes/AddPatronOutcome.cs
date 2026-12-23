@@ -6,5 +6,5 @@ namespace Minioasis.Application.Patrons.Outcomes;
 public enum AddPatronOutcome
 {
     Added = 1,
-    IcAlreadyRegistered,
+    IdNumberAlreadyRegistered,
 }
