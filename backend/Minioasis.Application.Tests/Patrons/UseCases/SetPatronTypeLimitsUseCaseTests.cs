@@ -59,7 +59,7 @@ public sealed class SetPatronTypeLimitsUseCaseTests
     [Fact]
     public async Task Behavior_004_13_names_the_earlier_limit_when_two_are_not_valid()
     {
-        var result = await ExecuteAsync(Koha(), Request("GOLD", "100", "0", "2", "14", "0.5"));
+        var result = await ExecuteAsync(Koha(), Request("GOLD", "100", "366", "2", "14", "0.5"));
 
         Assert.Equal("patron_types.invalid_book_limit", result.Error!.Definition.Code);
     }

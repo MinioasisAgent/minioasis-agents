@@ -99,7 +99,7 @@ public sealed class AddPatronTypeUseCaseTests
     {
         var koha = new FakePatronTypeKoha();
 
-        var result = await ExecuteAsync(koha, Request(bookLimit: "100", loanDays: "0"));
+        var result = await ExecuteAsync(koha, Request(bookLimit: "100", loanDays: "366"));
 
         Assert.Equal("patron_types.invalid_book_limit", result.Error!.Definition.Code);
     }

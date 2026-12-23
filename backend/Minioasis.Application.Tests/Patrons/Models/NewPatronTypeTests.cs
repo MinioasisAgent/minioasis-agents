@@ -103,10 +103,11 @@ public sealed class NewPatronTypeTests
     }
 
     [Theory]
+    [InlineData("0", 0)]
     [InlineData("1", 1)]
     [InlineData("365", 365)]
     [InlineData("21.00", 21)]
-    public void Accepts_loan_days_that_are_a_whole_number_from_1_to_365(string literal, int expected)
+    public void Accepts_loan_days_that_are_a_whole_number_from_0_to_365(string literal, int expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(loanDays: literal), out var patronType, out _));
 
@@ -125,9 +126,10 @@ public sealed class NewPatronTypeTests
     }
 
     [Theory]
+    [InlineData("0", 0)]
     [InlineData("1", 1)]
     [InlineData("365", 365)]
-    public void Accepts_renewal_days_that_are_a_whole_number_from_1_to_365(string literal, int expected)
+    public void Accepts_renewal_days_that_are_a_whole_number_from_0_to_365(string literal, int expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(renewalDays: literal), out var patronType, out _));
 
@@ -186,7 +188,7 @@ public sealed class NewPatronTypeTests
         { PatronTypeField.MembershipMonths, "24" },
         { PatronTypeField.LoanDays, null },
         { PatronTypeField.LoanDays, "1.5" },
-        { PatronTypeField.LoanDays, "0" },
+        { PatronTypeField.LoanDays, "-1" },
         { PatronTypeField.LoanDays, "366" },
         { PatronTypeField.Renewals, null },
         { PatronTypeField.Renewals, "1.5" },
@@ -194,7 +196,7 @@ public sealed class NewPatronTypeTests
         { PatronTypeField.Renewals, "100" },
         { PatronTypeField.RenewalDays, null },
         { PatronTypeField.RenewalDays, "1.5" },
-        { PatronTypeField.RenewalDays, "0" },
+        { PatronTypeField.RenewalDays, "-1" },
         { PatronTypeField.RenewalDays, "366" },
         { PatronTypeField.ReservationsAllowed, null },
         { PatronTypeField.ReservationsAllowed, "1.5" },
@@ -202,7 +204,7 @@ public sealed class NewPatronTypeTests
         { PatronTypeField.ReservationsAllowed, "100" },
         { PatronTypeField.PickupDays, null },
         { PatronTypeField.PickupDays, "1.5" },
-        { PatronTypeField.PickupDays, "0" },
+        { PatronTypeField.PickupDays, "-1" },
         { PatronTypeField.PickupDays, "100" },
         { PatronTypeField.Deposit, null },
         { PatronTypeField.Deposit, "0.5" },
@@ -242,9 +244,9 @@ public sealed class NewPatronTypeTests
     }
 
     [Fact]
-    public void Names_the_book_limit_when_the_book_limit_is_100_and_the_loan_days_are_0()
+    public void Names_the_book_limit_when_the_book_limit_is_100_and_the_loan_days_are_366()
     {
-        AssertInvalid(Request(bookLimit: "100", loanDays: "0"), PatronTypeField.BookLimit);
+        AssertInvalid(Request(bookLimit: "100", loanDays: "366"), PatronTypeField.BookLimit);
     }
 
     public static TheoryData<AddPatronTypeRequest, PatronTypeField> TwoInvalidFields => new()
@@ -252,15 +254,15 @@ public sealed class NewPatronTypeTests
         { Request(name: "", finePerDay: "-1"), PatronTypeField.Name },
         { Request(bookLimit: "-1", enrolmentFee: "-1"), PatronTypeField.BookLimit },
         { Request(enrolmentFee: "-1", membershipMonths: "0"), PatronTypeField.EnrolmentFee },
-        { Request(enrolmentFee: "-1", loanDays: "0"), PatronTypeField.EnrolmentFee },
-        { Request(membershipMonths: "0", loanDays: "0"), PatronTypeField.MembershipMonths },
-        { Request(loanDays: "0", renewals: "-1"), PatronTypeField.LoanDays },
-        { Request(renewals: "-1", renewalDays: "0"), PatronTypeField.Renewals },
-        { Request(renewalDays: "0", finePerDay: "-1"), PatronTypeField.RenewalDays },
+        { Request(enrolmentFee: "-1", loanDays: "-1"), PatronTypeField.EnrolmentFee },
+        { Request(membershipMonths: "0", loanDays: "-1"), PatronTypeField.MembershipMonths },
+        { Request(loanDays: "-1", renewals: "-1"), PatronTypeField.LoanDays },
+        { Request(renewals: "-1", renewalDays: "-1"), PatronTypeField.Renewals },
+        { Request(renewalDays: "-1", finePerDay: "-1"), PatronTypeField.RenewalDays },
         { Request(finePerDay: "-1", reservationsAllowed: "-1"), PatronTypeField.FinePerDay },
-        { Request(reservationsAllowed: "-1", pickupDays: "0"), PatronTypeField.ReservationsAllowed },
+        { Request(reservationsAllowed: "-1", pickupDays: "-1"), PatronTypeField.ReservationsAllowed },
         { new AddPatronTypeRequest(null, null, null, null, null, null, null, null, null, null), PatronTypeField.Name },
-        { Request(pickupDays: "0", deposit: "-1"), PatronTypeField.PickupDays },
+        { Request(pickupDays: "-1", deposit: "-1"), PatronTypeField.PickupDays },
     };
 
     [Theory]

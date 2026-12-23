@@ -120,7 +120,7 @@ public sealed class KohaPatronTypeLimitsAdapterRuleReadTests
     [MemberData(nameof(WholeNumberValues))]
     public async Task Reads_each_whole_number_rule_as_part_3_says_and_keeps_the_other_limits(string name, JsonNode? value, int? expected)
     {
-        foreach (var rule in new[] { "maxissueqty", "issuelength", "renewalsallowed", "renewalperiod" })
+        foreach (var rule in new[] { "maxissueqty", "issuelength", "renewalsallowed", "renewalperiod", "holds_pickup_period" })
         {
             var entry = CirculationRuleJson.Entry("GOLD");
             entry[rule] = value?.DeepClone();
@@ -133,6 +133,7 @@ public sealed class KohaPatronTypeLimitsAdapterRuleReadTests
                 ["issuelength"] = limits.LoanDays,
                 ["renewalsallowed"] = limits.Renewals,
                 ["renewalperiod"] = limits.RenewalDays,
+                ["holds_pickup_period"] = limits.PickupDays,
             };
             Assert.True(expected == actual[rule], $"{name} as {rule}: expected {expected}, got {actual[rule]}.");
             Assert.Equal(0.5m, limits.FinePerDay);

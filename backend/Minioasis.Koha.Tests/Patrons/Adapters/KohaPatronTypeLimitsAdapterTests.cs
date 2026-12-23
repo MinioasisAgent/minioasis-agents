@@ -182,7 +182,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
     }
 
     [Theory]
-    [InlineData("0", "1", "0", "1", "0", 0, 1, 0, 1, "0")]
+    [InlineData("0", "0", "0", "0", "0", 0, 0, 0, 0, "0")]
     [InlineData("1", "1", "0", "1", "0", 1, 1, 0, 1, "0")]
     [InlineData("99", "365", "99", "365", "999.99", 99, 365, 99, 365, "999.99")]
     [InlineData("3.0", "21", "2.0", "14", "10.500", 3, 21, 2, 14, "10.5")]
@@ -209,6 +209,17 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         AssertNumber(root, "renewalsallowed", expectedRenewals);
         AssertNumber(root, "renewalperiod", expectedRenewalDays);
         AssertNumber(root, "fine", decimal.Parse(expectedFine, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task Rule_023_10_sends_pickup_days_of_0_as_holds_pickup_period_0()
+    {
+        using var host = new KohaTestHost(api: Answer(SetAnswer));
+
+        await SetAsync(host, "GOLD", Limits(pickupDays: "0"));
+
+        using var body = JsonDocument.Parse(Assert.Single(host.Api.Requests).Body!);
+        AssertNumber(body.RootElement, "holds_pickup_period", 0m);
     }
 
     [Theory]

@@ -132,6 +132,24 @@ public sealed class PatronTypeEndpointsTests
     }
 
     [Fact]
+    public async Task Behavior_004_05_and_023_10_the_add_sends_and_answers_loan_days_renewal_days_and_pickup_days_of_0()
+    {
+        var koha = new FakePatronTypeGateways();
+        await using var factory = HostWith(koha);
+        var body = ValidAddBody();
+        body["loanDays"] = 0;
+        body["renewalDays"] = 0;
+        body["pickupDays"] = 0;
+
+        using var response = await PostAsync(factory, body);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var answer = JsonNode.Parse(await response.Content.ReadAsStringAsync(Cancellation))!;
+        Assert.Equal((0, 0, 0), ((int)answer["loanDays"]!, (int)answer["renewalDays"]!, (int)answer["pickupDays"]!));
+        Assert.Equal((0, 0, 0), (koha.SetLimits!.LoanDays, koha.SetLimits.RenewalDays, koha.SetLimits.PickupDays));
+    }
+
+    [Fact]
     public async Task Behavior_004_07_sends_the_name_without_the_white_space_around_it()
     {
         var koha = new FakePatronTypeGateways();
@@ -203,11 +221,11 @@ public sealed class PatronTypeEndpointsTests
     private static readonly (string Property, int Minimum, int Maximum)[] WholeNumbers =
     [
         ("bookLimit", 0, 99),
-        ("loanDays", 1, 365),
+        ("loanDays", 0, 365),
         ("renewals", 0, 99),
-        ("renewalDays", 1, 365),
+        ("renewalDays", 0, 365),
         ("reservationsAllowed", 0, 99),
-        ("pickupDays", 1, 99),
+        ("pickupDays", 0, 99),
         ("deposit", 0, 99999),
     ];
 
@@ -293,7 +311,7 @@ public sealed class PatronTypeEndpointsTests
         await using var factory = HostWith(new FakePatronTypeGateways());
         var body = ValidAddBody();
         body["bookLimit"] = 100;
-        body["loanDays"] = 0;
+        body["loanDays"] = 366;
 
         using var response = await PostAsync(factory, body);
 
@@ -411,8 +429,11 @@ public sealed class PatronTypeEndpointsTests
     [InlineData("bookLimit", "3e0")]
     [InlineData("bookLimit", "0")]
     [InlineData("loanDays", "2.1e1")]
+    [InlineData("loanDays", "0")]
     [InlineData("renewals", "0")]
     [InlineData("renewalDays", "14.0")]
+    [InlineData("renewalDays", "0")]
+    [InlineData("pickupDays", "0")]
     [InlineData("finePerDay", "10.500")]
     [InlineData("finePerDay", "1e2")]
     public async Task Behavior_004_13_accepts_each_valid_limit_by_its_exact_value(string property, string json)
@@ -432,7 +453,7 @@ public sealed class PatronTypeEndpointsTests
         await using var factory = HostWith(new FakePatronTypeGateways());
         var body = ValidLimitsBody();
         body["bookLimit"] = 100;
-        body["loanDays"] = 0;
+        body["loanDays"] = 366;
 
         using var response = await PutAsync(factory, GoldLimitsRoute, body);
 
@@ -615,12 +636,12 @@ public sealed class PatronTypeEndpointsTests
         "patron_types.invalid_book_limit" => "The book limit must be a whole number from 0 to 99.",
         "patron_types.invalid_enrolment_fee" => "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
         "patron_types.invalid_membership_months" => "The membership length must be 1 month or 1 year.",
-        "patron_types.invalid_loan_days" => "The loan days must be a whole number from 1 to 365.",
+        "patron_types.invalid_loan_days" => "The loan days must be a whole number from 0 to 365.",
         "patron_types.invalid_renewals" => "The renewals must be a whole number from 0 to 99.",
-        "patron_types.invalid_renewal_days" => "The renewal days must be a whole number from 1 to 365.",
+        "patron_types.invalid_renewal_days" => "The renewal days must be a whole number from 0 to 365.",
         "patron_types.invalid_fine_per_day" => "The fine per day must be an amount from 0 to 999.99, with at most two decimal places.",
         "patron_types.invalid_reservations" => "The reservations must be a whole number from 0 to 99.",
-        "patron_types.invalid_pickup_days" => "The pickup days must be a whole number from 1 to 99.",
+        "patron_types.invalid_pickup_days" => "The pickup days must be a whole number from 0 to 99.",
         "patron_types.invalid_deposit" => "The deposit must be a whole amount from 0 to 99999.",
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
