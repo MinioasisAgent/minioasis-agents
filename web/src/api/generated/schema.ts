@@ -58,7 +58,7 @@ export interface paths {
         get: operations["getPatron"];
         /**
          * Change a library patron's record
-         * @description Brief 009. Replaces the patron's record in Koha with the fields of the body: every field of NewPatron is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of patron type charges no enrolment fee (koha-config.md). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.
+         * @description Brief 009. Replaces the patron's record in Koha with the fields of the body: every field of NewPatron is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of patron type charges no enrolment fee (koha-config.md). Koha stores the record and the ID in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.
          */
         put: operations["updatePatron"];
         post?: never;
@@ -78,8 +78,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Find patrons by card number, name, IC, or mobile number
-         * @description Briefs 006 and 016. Reads Koha's patron categories and reads one page of Koha's patrons with one request. The search text is in the body, never in the URL, because it is often an IC or a name (brief 006, part 4). Patrons of a category whose category type is Staff are excluded inside Koha's query, so total and every page count only the other patrons.
+         * Find patrons by card number, name, ID, or mobile number
+         * @description Briefs 006 and 016. Reads Koha's patron categories and reads one page of Koha's patrons with one request. The search text is in the body, never in the URL, because it is often an ID or a name (brief 006, part 4). Patrons of a category whose category type is Staff are excluded inside Koha's query, so total and every page count only the other patrons.
          */
         post: operations["searchPatrons"];
         delete?: never;
@@ -1183,7 +1183,7 @@ export interface components {
             /** @description Exactly male or female. White space around it makes it invalid. */
             gender: string;
             /** @description The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another patron. */
-            ic: string;
+            idNumber: string;
             /** @description 1 to 32 characters. White space around the value is removed before it is checked. */
             mobile: string;
             /** @description Optional. At most 254 characters, with no white space and exactly one @, which is neither the first nor the last character. White space around the value is removed before it is checked. */
@@ -1286,8 +1286,8 @@ export interface components {
              * @enum {string|null}
              */
             gender: "male" | "female" | null;
-            /** @description The value of the patron attribute IC. */
-            ic: string | null;
+            /** @description The value of the patron attribute IDNUMBER. */
+            idNumber: string | null;
             /** @description Koha's phone. */
             mobile: string | null;
             /** @description Koha's email. */
@@ -1369,7 +1369,7 @@ export interface components {
         };
         /** @description A patron search for one page (briefs 006 and 016, part 3; brief 025 adds advanced). */
         PatronSearch: {
-            /** @description What staff typed: a card number, a name or part of one, an IC, or a mobile number or part of one. White space around it is removed; the rest may have at most 100 characters. An empty text matches every patron. */
+            /** @description What staff typed: a card number, a name or part of one, an ID, or a mobile number or part of one. White space around it is removed; the rest may have at most 100 characters. An empty text matches every patron. */
             text: string;
             /** @description The page number, counted from 1. */
             page: number;
@@ -1388,8 +1388,8 @@ export interface components {
             lastName?: string | null;
             /** @description The Chinese name (Koha's other_name). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
             chineseName?: string | null;
-            /** @description The IC. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
-            ic?: string | null;
+            /** @description The ID. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            idNumber?: string | null;
             /** @description The mobile number (Koha's phone). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
             mobile?: string | null;
             /** @description The email. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
@@ -1457,7 +1457,7 @@ export interface components {
             /** @description null when Koha holds none. */
             chineseName: string | null;
             /** @description null when Koha holds none. */
-            ic: string | null;
+            idNumber: string | null;
             /** @description null when Koha holds none. */
             mobile: string | null;
             /** @description The name of the patron's patron category, or its code when the category has no name in Koha. */
@@ -2118,7 +2118,7 @@ export interface components {
             /** @description Exactly male or female. White space around it makes it invalid. */
             gender: string;
             /** @description The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another patron. */
-            ic: string;
+            idNumber: string;
             /** @description 1 to 32 characters. White space around the value is removed before it is checked. */
             mobile: string;
             /** @description Optional. At most 254 characters, with no white space and exactly one @, which is neither the first nor the last character. White space around the value is removed before it is checked. */
@@ -2477,7 +2477,7 @@ export interface operations {
                  *       "chineseName": "陈美玲",
                  *       "patronTypeId": "M3",
                  *       "gender": "female",
-                 *       "ic": "900101-01-1234",
+                 *       "idNumber": "900101-01-1234",
                  *       "mobile": "012-345 6789",
                  *       "email": "meiling@example.com",
                  *       "addressLine1": "12 Jalan Example",
@@ -2521,9 +2521,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 400,
-                     *       "title": "Invalid IC",
-                     *       "detail": "The IC must be 12 digits.",
-                     *       "code": "patrons.invalid_ic",
+                     *       "title": "Invalid ID",
+                     *       "detail": "The ID must have from 1 to 32 letters and digits.",
+                     *       "code": "patrons.invalid_id_number",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -2531,13 +2531,13 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_patron_type" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note" | "patrons.unusable_membership_length";
+                        code: "invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_patron_type" | "patrons.invalid_gender" | "patrons.invalid_id_number" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note" | "patrons.unusable_membership_length";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Another patron in Koha already has this IC. Nothing was created. */
+            /** @description Another patron in Koha already has this ID. Nothing was created. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2546,9 +2546,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 409,
-                     *       "title": "IC already registered",
-                     *       "detail": "Another patron already has this IC.",
-                     *       "code": "patrons.ic_already_registered",
+                     *       "title": "ID already registered",
+                     *       "detail": "Another patron already has this ID.",
+                     *       "code": "patrons.id_number_already_registered",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -2556,7 +2556,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @constant */
-                        code: "patrons.ic_already_registered";
+                        code: "patrons.id_number_already_registered";
                     };
                 };
             };
@@ -2600,7 +2600,7 @@ export interface operations {
                      *       "expiryDate": "2027-12-04",
                      *       "patronTypeId": "M3",
                      *       "gender": "female",
-                     *       "ic": "900101011234",
+                     *       "idNumber": "900101011234",
                      *       "mobile": "012-345 6789",
                      *       "email": "meiling@example.com",
                      *       "addressLine1": "12 Jalan Example",
@@ -2704,7 +2704,7 @@ export interface operations {
                  *       "lastName": "Tan",
                  *       "chineseName": "陈美玲",
                  *       "gender": "female",
-                 *       "ic": "900101-01-1234",
+                 *       "idNumber": "900101-01-1234",
                  *       "mobile": "012-345 6789",
                  *       "email": "meiling@example.com",
                  *       "addressLine1": "12 Jalan Example",
@@ -2736,9 +2736,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 400,
-                     *       "title": "Invalid IC",
-                     *       "detail": "The IC must have from 1 to 32 letters and digits.",
-                     *       "code": "patrons.invalid_ic",
+                     *       "title": "Invalid ID",
+                     *       "detail": "The ID must have from 1 to 32 letters and digits.",
+                     *       "code": "patrons.invalid_id_number",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -2746,7 +2746,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note";
+                        code: "patrons.invalid_identifier" | "invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_gender" | "patrons.invalid_id_number" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note";
                     };
                 };
             };
@@ -2775,7 +2775,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Another patron in Koha already has this IC. Nothing was changed: Koha stores the record and the IC in one transaction. */
+            /** @description Another patron in Koha already has this ID. Nothing was changed: Koha stores the record and the ID in one transaction. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2784,9 +2784,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 409,
-                     *       "title": "IC already registered",
-                     *       "detail": "Another patron already has this IC.",
-                     *       "code": "patrons.ic_already_registered",
+                     *       "title": "ID already registered",
+                     *       "detail": "Another patron already has this ID.",
+                     *       "code": "patrons.id_number_already_registered",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -2794,7 +2794,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @constant */
-                        code: "patrons.ic_already_registered";
+                        code: "patrons.id_number_already_registered";
                     };
                 };
             };
@@ -2842,7 +2842,7 @@ export interface operations {
                      *           "firstName": "Mei Ling",
                      *           "lastName": "Tan",
                      *           "chineseName": "陈美玲",
-                     *           "ic": "900101-01-1234",
+                     *           "idNumber": "900101-01-1234",
                      *           "mobile": "012-345 6789",
                      *           "patronTypeName": "Adult",
                      *           "gender": "female",
@@ -3466,7 +3466,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The patron's Koha patron number (patron_id), never the IC number. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
+                 * @description The patron's Koha patron number (patron_id), never the patron's ID. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
                  * @example 42
                  */
                 id: string;
@@ -3535,7 +3535,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The patron's Koha patron number (patron_id), never the IC number. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
+                 * @description The patron's Koha patron number (patron_id), never the patron's ID. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
                  * @example 42
                  */
                 id: string;
@@ -3589,7 +3589,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The patron's Koha patron number (patron_id), never the IC number. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
+                 * @description The patron's Koha patron number (patron_id), never the patron's ID. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
                  * @example 42
                  */
                 id: string;
@@ -3669,7 +3669,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The patron's Koha patron number (patron_id), never the IC number. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
+                 * @description The patron's Koha patron number (patron_id), never the patron's ID. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
                  * @example 42
                  */
                 id: string;
