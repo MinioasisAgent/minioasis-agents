@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-22
+- **Last Updated:** 2026-12-23
 
 # Koha configuration
 
@@ -49,7 +49,6 @@ Search for each name at `/cgi-bin/koha/admin/preferences.pl`.
 - `HoldsAutoFill` → Do. A reserved book is set aside at its return, and Minioasis tells staff for whom.
 - `AllowHoldsOnDamagedItems` → Allow (default). A copy marked damaged at its return still fills a reservation.
 - `itemBarcodeInputFilter` → empty (default). Minioasis and Koha must find the same copy from a barcode.
-- `ReservesMaxPickUpDelay` → 3. A book waits 3 days for pickup, unless the patron type sets its own number.
 - `ExpireReservesMaxPickUpDelay` → Allow. Koha cancels a reservation that is not collected in time.
 - `ExpireReservesAutoFill` → Do. The book then goes to the next patron in the queue.
 - `ExpireReservesMaxPickUpDelayCharge` → 0 (default). A patron who does not collect a book pays nothing.
