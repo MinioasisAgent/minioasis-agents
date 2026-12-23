@@ -27,7 +27,7 @@ import {
 // that a change of wording fails.
 const unusableMessage =
   "This patron type has no usable membership length. Tell the maintainer.";
-const icMessage = "The IC must have from 1 to 32 letters and digits.";
+const idNumberMessage = "The ID must have from 1 to 32 letters and digits.";
 const emailMessage = "The email must be a valid email address.";
 const noteMessage =
   "The note must have at most 1000 characters and must not contain < or >.";
@@ -39,7 +39,7 @@ const filled: PatronFormValues = {
   chineseName: "",
   patronTypeId: "M3",
   gender: "female",
-  ic: "900101-01-1234",
+  idNumber: "900101-01-1234",
   mobile: "012-345 6789",
   email: "",
   addressLine1: "",
@@ -164,7 +164,7 @@ describe("patronFormProblems", () => {
       patronFormProblems(
         {
           ...filled,
-          ic: " 900101-01-1234 ",
+          idNumber: " 900101-01-1234 ",
           email: "mei.ling@example.com",
           note: "Paid in cash",
           mobile: "012-345 6789 (home)",
@@ -180,7 +180,7 @@ describe("patronFormProblems", () => {
         {
           ...emptyForm(),
           firstName: "   ",
-          ic: "9001-01!",
+          idNumber: "9001-01!",
           email: "mei@",
           note: "<b>",
         },
@@ -191,7 +191,7 @@ describe("patronFormProblems", () => {
       lastName: requiredMessage,
       patronTypeId: requiredMessage,
       gender: requiredMessage,
-      ic: icMessage,
+      idNumber: idNumberMessage,
       mobile: requiredMessage,
       email: emailMessage,
       note: noteMessage,
@@ -203,7 +203,7 @@ describe("patronFormProblems", () => {
     "lastName",
     "patronTypeId",
     "gender",
-    "ic",
+    "idNumber",
     "mobile",
   ])("the required field %s, when empty, is required", (field) => {
     expect(patronFormProblems({ ...filled, [field]: "" }, types)).toEqual({
@@ -211,7 +211,7 @@ describe("patronFormProblems", () => {
     });
   });
 
-  test.each<PatronField>(["firstName", "lastName", "ic", "mobile"])(
+  test.each<PatronField>(["firstName", "lastName", "idNumber", "mobile"])(
     "the text field %s of white space only is empty, as in the backend",
     (field) => {
       expect(patronFormProblems({ ...filled, [field]: " \t " }, types)).toEqual(
@@ -270,9 +270,9 @@ describe("patronFormProblems", () => {
     ["with a dot", "900101.01", false],
     ["with a letter that is not ASCII", "Ä123", false],
     ["with a non-breaking space", "900101\u00a001", false],
-  ])("an IC %s is valid: %s", (_, ic, valid) => {
-    expect(patronFormProblems({ ...filled, ic }, types).ic).toBe(
-      valid ? undefined : icMessage,
+  ])("an ID %s is valid: %s", (_, idNumber, valid) => {
+    expect(patronFormProblems({ ...filled, idNumber }, types).idNumber).toBe(
+      valid ? undefined : idNumberMessage,
     );
   });
 
@@ -332,7 +332,7 @@ describe("newPatronRequest", () => {
       lastName: "Tan",
       patronTypeId: "M3",
       gender: "female",
-      ic: "900101-01-1234",
+      idNumber: "900101-01-1234",
       mobile: "012-345 6789",
     });
   });
@@ -344,7 +344,7 @@ describe("newPatronRequest", () => {
       firstName: "Mei Ling",
       lastName: "Tan",
       gender: "female",
-      ic: "900101-01-1234",
+      idNumber: "900101-01-1234",
       mobile: "012-345 6789",
       note: "Paid",
     });
@@ -394,7 +394,7 @@ describe("fieldOfFailure", () => {
     ["patrons.invalid_patron_type", "patronTypeId"],
     ["patrons.unusable_membership_length", "patronTypeId"],
     ["patrons.invalid_gender", "gender"],
-    ["patrons.invalid_ic", "ic"],
+    ["patrons.invalid_id_number", "idNumber"],
     ["patrons.invalid_mobile", "mobile"],
     ["patrons.invalid_email", "email"],
     ["patrons.invalid_address", "addressLine1"],
@@ -408,12 +408,12 @@ describe("fieldOfFailure", () => {
     ["an unknown code", invalid("patrons.something_else")],
     ["a code of Object.prototype", invalid("toString")],
     [
-      "IC already registered",
+      "ID already registered",
       {
         kind: "problem",
         status: 409,
-        title: "IC already registered",
-        code: "patrons.ic_already_registered",
+        title: "ID already registered",
+        code: "patrons.id_number_already_registered",
       },
     ],
     [
@@ -422,7 +422,7 @@ describe("fieldOfFailure", () => {
         kind: "problem",
         status: 403,
         title: "x",
-        code: "patrons.invalid_ic",
+        code: "patrons.invalid_id_number",
       },
     ],
     ["a masked failure", { kind: "internal", status: 500 }],
@@ -554,13 +554,13 @@ describe("focusAfterFailedAdd", () => {
 
   test.each<[string, Failure]>([
     [
-      "IC already registered",
+      "ID already registered",
       {
         kind: "problem",
         status: 409,
-        title: "IC already registered",
-        detail: "Another patron already has this IC.",
-        code: "patrons.ic_already_registered",
+        title: "ID already registered",
+        detail: "Another patron already has this ID.",
+        code: "patrons.id_number_already_registered",
       },
     ],
     ["a masked failure", { kind: "internal", status: 503, traceId: "t1" }],

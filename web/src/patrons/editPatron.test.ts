@@ -52,7 +52,7 @@ const record: PatronRecord = {
   expiryDate: "2027-06-30",
   patronTypeId: "ADULT",
   gender: "female",
-  ic: "900101011234",
+  idNumber: "900101011234",
   mobile: "0123456789",
   email: "mei@example.com",
   addressLine1: "1 Jalan Satu",
@@ -74,7 +74,7 @@ const migrated: PatronRecord = {
   chineseName: null,
   patronTypeId: "OLDTYPE",
   gender: null,
-  ic: null,
+  idNumber: null,
   email: null,
   addressLine2: null,
   note: null,
@@ -97,7 +97,7 @@ describe("formValuesOfRecord (brief 009, part 2, step 2)", () => {
       lastName: "Tan",
       chineseName: "陈美玲",
       gender: "female",
-      ic: "900101011234",
+      idNumber: "900101011234",
       mobile: "0123456789",
       email: "mei@example.com",
       addressLine1: "1 Jalan Satu",
@@ -115,7 +115,7 @@ describe("formValuesOfRecord (brief 009, part 2, step 2)", () => {
 
     expect(values.chineseName).toBe("");
     expect(values.gender).toBe("");
-    expect(values.ic).toBe("");
+    expect(values.idNumber).toBe("");
     expect(values.email).toBe("");
     expect(values.addressLine2).toBe("");
     expect(values.note).toBe("");
@@ -146,13 +146,13 @@ test("a migrated patron with a missing required value can be saved only after st
   // send it (brief 028, rule 4).
   expect(problems).toEqual({
     gender: requiredMessage,
-    ic: requiredMessage,
+    idNumber: requiredMessage,
   });
   expect(
     patronDetailsProblems({
       ...values,
       gender: "female",
-      ic: "900101-01-1234",
+      idNumber: "900101-01-1234",
     }),
   ).toEqual({});
 });

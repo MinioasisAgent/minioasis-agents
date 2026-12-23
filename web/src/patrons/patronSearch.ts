@@ -59,7 +59,7 @@ export function patronBoxes(lists: PatronBoxLists | undefined): AdvancedBox[] {
     text("firstName", patronLabels.firstName),
     text("lastName", patronLabels.lastName),
     text("chineseName", patronLabels.chineseName),
-    text("ic", patronLabels.ic),
+    text("idNumber", patronLabels.idNumber),
     text("mobile", patronLabels.mobile),
     text("email", patronLabels.email),
     text("addressLine1", patronLabels.addressLine1),

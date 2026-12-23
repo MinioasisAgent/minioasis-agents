@@ -40,7 +40,7 @@ const rowHeight = thumbnailRowHeight;
 const columns: TableColumn[] = [
   { key: "number", header: "#", className: "text-right" },
   { key: "portrait", header: "Portrait" },
-  { key: "name", header: "Name, gender and IC" },
+  { key: "name", header: "Name, gender and ID" },
   { key: "mobile", header: "Mobile" },
   { key: "patronType", header: "Patron type" },
   { key: "membership", header: "Membership" },
@@ -241,7 +241,7 @@ function PatronsTable({
                 <LinkedText cell={row.name} />
               </div>
               <div className="truncate text-small text-muted-foreground">
-                {row.genderAndIc}
+                {row.genderAndIdNumber}
               </div>
             </TableCell>
             <TableCell>{row.mobile}</TableCell>

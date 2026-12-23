@@ -21,7 +21,7 @@ const patron: PatronSummary = {
   firstName: "Mei Ling",
   lastName: "Tan",
   chineseName: null,
-  ic: null,
+  idNumber: null,
   mobile: null,
   patronTypeName: "Adult",
   expiryDate: null,

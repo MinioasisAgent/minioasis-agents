@@ -27,7 +27,7 @@ export function PatronDetailsFields(props: PatronFieldPartsProps) {
       {parts.text("lastName", patronLabels.lastName, true)}
       {parts.text("chineseName", patronLabels.chineseName, false)}
       {parts.gender()}
-      {parts.text("ic", patronLabels.ic, true)}
+      {parts.text("idNumber", patronLabels.idNumber, true)}
       {parts.text("mobile", patronLabels.mobile, true)}
       {parts.text("email", patronLabels.email, false)}
       {parts.text(
