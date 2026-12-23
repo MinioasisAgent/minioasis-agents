@@ -44,7 +44,7 @@ public sealed partial class KohaAddPatronAdapterTests
     }
 
     [Fact]
-    public async Task Behavior_003_01_and_rules_028_1_and_3_send_each_field_as_the_mapping_says_with_the_membership_dates_and_no_group()
+    public async Task Behavior_003_01_and_rules_028_1_028_3_and_054_1_send_each_field_as_the_mapping_says_with_the_membership_dates_and_no_group()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Created()));
 
@@ -64,7 +64,7 @@ public sealed partial class KohaAddPatronAdapterTests
         Assert.False(body.ContainsKey("statistics_1"));
         Assert.Equal("F", (string?)body["gender"]);
         Assert.True(JsonNode.DeepEquals(
-            JsonNode.Parse("""[{"type":"IC","value":"900101011234"}]"""),
+            JsonNode.Parse("""[{"type":"IDNUMBER","value":"900101011234"}]"""),
             body["extended_attributes"]));
         Assert.Equal("012-345 6789", (string?)body["phone"]);
         Assert.Equal("meiling@example.com", (string?)body["email"]);
@@ -134,13 +134,13 @@ public sealed partial class KohaAddPatronAdapterTests
     }
 
     [Fact]
-    public async Task Behavior_003_06_sends_the_trimmed_text_fields_and_the_normalized_ic()
+    public async Task Behavior_003_06_sends_the_trimmed_text_fields_and_the_normalized_id_number()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Created()));
         var request = KohaPatrons.Valid() with
         {
             FirstName = "  Mei Ling  ",
-            Ic = "s 1234567 a",
+            IdNumber = "s 1234567 a",
             Gender = "male",
         };
 
@@ -202,13 +202,13 @@ public sealed partial class KohaAddPatronAdapterTests
     }
 
     [Fact]
-    public async Task Behavior_003_09_reports_a_400_with_attribute_not_unique_as_ic_already_registered()
+    public async Task Behavior_003_09_reports_a_400_with_attribute_not_unique_as_id_number_already_registered()
     {
-        using var host = new KohaTestHost(api: Answer(KohaPatrons.IcNotUnique));
+        using var host = new KohaTestHost(api: Answer(KohaPatrons.IdNumberNotUnique));
 
         var result = await AddAsync(host, KohaPatrons.NewPatron());
 
-        Assert.Equal(AddPatronOutcome.IcAlreadyRegistered, result.Outcome);
+        Assert.Equal(AddPatronOutcome.IdNumberAlreadyRegistered, result.Outcome);
         Assert.Single(host.Api.Requests);
     }
 
@@ -219,7 +219,7 @@ public sealed partial class KohaAddPatronAdapterTests
         { "307", () => KohaResponses.Redirect(HttpStatusCode.TemporaryRedirect), "koha.invalid_response" },
         { "200", () => KohaResponses.Json(HttpStatusCode.OK, KohaPatrons.CreatedJson(51, "123", "Mei Ling", "Tan")), "koha.invalid_response" },
         { "400 without error_code", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Given category_id does not exist"}"""), "koha.invalid_response" },
-        { "400 invalid_attribute_type", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Tried to use an invalid attribute type. type=IC","error_code":"invalid_attribute_type"}"""), "koha.invalid_response" },
+        { "400 invalid_attribute_type", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Tried to use an invalid attribute type. type=IDNUMBER","error_code":"invalid_attribute_type"}"""), "koha.invalid_response" },
         { "400 errors list", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"Expected string - got null.","path":"/body/surname"}],"status":400}"""), "koha.invalid_response" },
         { "400 HTML", () => KohaResponses.Json(HttpStatusCode.BadRequest, "<html></html>", "text/html"), "koha.invalid_response" },
         { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), "koha.invalid_response" },
@@ -546,8 +546,8 @@ public sealed partial class KohaAddPatronAdapterTests
     private static readonly Dictionary<string, Func<KohaTestHost>> PrivacyHosts = new()
     {
         ["added"] = () => new KohaTestHost(api: Answer(() => KohaPatrons.Created(51, KohaPatrons.DistinctiveCardNumber, "Zqx18FirstName", "Zqx18LastName"))),
-        ["ic not unique"] = () => new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Zqx18KohaText unique constraint. type=IC value=ZQX18IC907315","error_code":"attribute_not_unique"}"""))),
-        ["400 invalid_attribute_type"] = () => new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Zqx18KohaText invalid attribute type. type=IC value=ZQX18IC907315","error_code":"invalid_attribute_type"}"""))),
+        ["id number not unique"] = () => new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Zqx18KohaText unique constraint. type=IDNUMBER value=ZQX18IC907315","error_code":"attribute_not_unique"}"""))),
+        ["400 invalid_attribute_type"] = () => new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Zqx18KohaText invalid attribute type. type=IDNUMBER value=ZQX18IC907315","error_code":"invalid_attribute_type"}"""))),
         ["409 userid"] = () => new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"Zqx18KohaText userid Zqx18FirstName Zqx18LastName","conflict":"userid"}"""))),
         ["500 with text"] = () => new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Zqx18KohaText DBI error near 'zqx18.email@zqx18.example'","error_code":"internal_server_error"}"""))),
         ["201 cardnumber null"] = () => new KohaTestHost(api: Answer(() => KohaPatrons.Created(51, null, "Zqx18FirstName", "Zqx18LastName"))),

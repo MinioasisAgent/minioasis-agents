@@ -12,7 +12,7 @@ internal sealed record PatronSummaryBody(
     string? FirstName,
     string? LastName,
     string? ChineseName,
-    string? Ic,
+    string? IdNumber,
     string? Mobile,
     string PatronTypeName,
     string? Gender,
@@ -30,7 +30,7 @@ internal sealed record PatronSummaryBody(
             response.FirstName,
             response.LastName,
             response.ChineseName,
-            response.Ic,
+            response.IdNumber,
             response.Mobile,
             response.PatronTypeName,
             response.Gender switch

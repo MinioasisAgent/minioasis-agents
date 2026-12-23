@@ -23,7 +23,7 @@ public sealed class PatronDetailsTests
             out var details,
             out _));
         Assert.Equal("Mei Ling", details.FirstName);
-        Assert.Equal("900101011234", details.Ic);
+        Assert.Equal("900101011234", details.IdNumber);
     }
 
     [Fact]

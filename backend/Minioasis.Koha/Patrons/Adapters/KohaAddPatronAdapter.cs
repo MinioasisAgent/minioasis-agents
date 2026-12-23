@@ -31,7 +31,7 @@ internal sealed class KohaAddPatronAdapter(
     private const string UseridPrefix = "mo-";
     private const int UseridRandomDigits = 32;
     private const string PaymentCreditType = "PAYMENT";
-    private const string IcNotUnique = "attribute_not_unique";
+    private const string IdNumberNotUnique = "attribute_not_unique";
     private const string AddPatron = "addPatron in patrons.add";
 
     /// <summary>
@@ -55,7 +55,7 @@ internal sealed class KohaAddPatronAdapter(
             Expiry_date = membership.ExpiryDate,
             Category_id = patron.PatronTypeId,
             Gender = patron.Details.Gender == PatronGender.Male ? "M" : "F",
-            Extended_attributes = [new Patron_extended_attribute { Type = KohaPatronAttributeTypes.Ic, Value = patron.Details.Ic }],
+            Extended_attributes = [new Patron_extended_attribute { Type = KohaPatronAttributeTypes.IdNumber, Value = patron.Details.IdNumber }],
             Phone = patron.Details.Mobile,
             Email = patron.Details.Email,
             Address = patron.Details.AddressLine1,
@@ -74,9 +74,9 @@ internal sealed class KohaAddPatronAdapter(
         {
             answer = await CreateClient().AddPatronAsync(ConfirmedNotDuplicate, body, cancellationToken);
         }
-        catch (KohaServiceException<Error> exception) when (exception.StatusCode == 400 && exception.Result?.Error_code == IcNotUnique)
+        catch (KohaServiceException<Error> exception) when (exception.StatusCode == 400 && exception.Result?.Error_code == IdNumberNotUnique)
         {
-            return AddPatronGatewayResult.Failed(AddPatronOutcome.IcAlreadyRegistered);
+            return AddPatronGatewayResult.Failed(AddPatronOutcome.IdNumberAlreadyRegistered);
         }
         catch (KohaServiceException exception)
         {

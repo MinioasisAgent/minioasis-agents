@@ -20,7 +20,7 @@ internal static class KohaPatrons
         ChineseName = "陈美玲",
         PatronTypeId = "M3",
         Gender = "female",
-        Ic = "900101-01-1234",
+        IdNumber = "900101-01-1234",
         Mobile = "012-345 6789",
         Email = "meiling@example.com",
         AddressLine1 = "12 Jalan Example",
@@ -126,7 +126,7 @@ internal static class KohaPatrons
         ["check_previous_checkout"] = "inherit",
         ["extended_attributes"] = new object[]
         {
-            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IC", ["value"] = "900101011234" },
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IDNUMBER", ["value"] = "900101011234" },
         },
     };
 
@@ -136,8 +136,8 @@ internal static class KohaPatrons
     /// </summary>
     public const string DistinctiveCardNumber = "80417263950318";
 
-    /// <summary>The IC of <see cref="Distinctive"/> after Application removed its hyphens and made it upper case.</summary>
-    public const string DistinctiveIc = "ZQX18IC907315";
+    /// <summary>The ID of <see cref="Distinctive"/> after Application removed its hyphens and made it upper case.</summary>
+    public const string DistinctiveIdNumber = "ZQX18IC907315";
 
     /// <summary>
     /// A valid request for the tests of behavior 18, whose every searched value is one that a log line cannot hold by
@@ -151,7 +151,7 @@ internal static class KohaPatrons
         ChineseName = "Zqx18陈美玲",
         PatronTypeId = "M3",
         Gender = "female",
-        Ic = "Zqx18-Ic-907315",
+        IdNumber = "Zqx18-Ic-907315",
         Mobile = "Zqx18 Mobile 6127",
         Email = "zqx18.email@zqx18.example",
         AddressLine1 = "Zqx18 Address One",
@@ -166,7 +166,7 @@ internal static class KohaPatrons
     /// <summary>Every value of <see cref="Distinctive"/> and of <see cref="DistinctivePatron"/> that a log must not hold.</summary>
     public static readonly string[] DistinctiveValues =
     [
-        "Zqx18", "陈美玲", "1987-03-29", "2093-11-17", "Zqx18-Ic-907315", DistinctiveIc, "zqx18.email@zqx18.example",
+        "Zqx18", "陈美玲", "1987-03-29", "2093-11-17", "Zqx18-Ic-907315", DistinctiveIdNumber, "zqx18.email@zqx18.example",
         DistinctiveCardNumber,
     ];
 
@@ -203,7 +203,7 @@ internal static class KohaPatrons
         ["check_previous_checkout"] = "Zqx18Inherit",
         ["extended_attributes"] = new object[]
         {
-            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IC", ["value"] = DistinctiveIc },
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IDNUMBER", ["value"] = DistinctiveIdNumber },
         },
     };
 
@@ -219,9 +219,9 @@ internal static class KohaPatrons
             HttpStatusCode.Created,
             """{"account_line_id":91,"amount":-30,"amount_outstanding":0,"credit_type":"PAYMENT","library_id":"MAIN","patron_id":51,"status":null,"timestamp":"2026-12-04T10:00:00+08:00"}""");
 
-    /// <summary>Koha's answer to a duplicate IC; its text repeats the IC, as the test Koha's does.</summary>
-    public static HttpResponseMessage IcNotUnique() =>
+    /// <summary>Koha's answer to a duplicate ID; its text repeats the ID, as the test Koha's does.</summary>
+    public static HttpResponseMessage IdNumberNotUnique() =>
         KohaResponses.Json(
             HttpStatusCode.BadRequest,
-            """{"error":"Your action breaks a unique constraint on the attribute. type=IC value=900101011234","error_code":"attribute_not_unique"}""");
+            """{"error":"Your action breaks a unique constraint on the attribute. type=IDNUMBER value=900101011234","error_code":"attribute_not_unique"}""");
 }

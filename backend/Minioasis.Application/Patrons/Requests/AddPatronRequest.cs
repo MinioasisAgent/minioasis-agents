@@ -32,7 +32,7 @@ public sealed record AddPatronRequest
         get; init;
     }
 
-    public string? Ic
+    public string? IdNumber
     {
         get; init;
     }

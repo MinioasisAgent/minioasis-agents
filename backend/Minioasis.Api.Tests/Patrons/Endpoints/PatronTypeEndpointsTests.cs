@@ -578,7 +578,7 @@ public sealed class PatronTypeEndpointsTests
             services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
         });
         var patron = JsonBody("""
-            {"firstName":"Mei Ling","lastName":"Tan","patronTypeId":"FEE","gender":"female","ic":"900101-01-1234","mobile":"012-345 6789"}
+            {"firstName":"Mei Ling","lastName":"Tan","patronTypeId":"FEE","gender":"female","idNumber":"900101-01-1234","mobile":"012-345 6789"}
             """);
 
         using var response = await factory.CreateStaffClient().PostAsync(

@@ -131,7 +131,7 @@ public sealed class PatronAdvancedSearch
             (PatronTextField.FirstName, AdvancedSearchInput.Filled(request.FirstName)),
             (PatronTextField.LastName, AdvancedSearchInput.Filled(request.LastName)),
             (PatronTextField.ChineseName, AdvancedSearchInput.Filled(request.ChineseName)),
-            (PatronTextField.Ic, AdvancedSearchInput.Filled(request.Ic)),
+            (PatronTextField.IdNumber, AdvancedSearchInput.Filled(request.IdNumber)),
             (PatronTextField.Mobile, AdvancedSearchInput.Filled(request.Mobile)),
             (PatronTextField.Email, AdvancedSearchInput.Filled(request.Email)),
             (PatronTextField.AddressLine1, AdvancedSearchInput.Filled(request.AddressLine1)),

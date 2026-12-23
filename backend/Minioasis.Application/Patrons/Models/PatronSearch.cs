@@ -15,8 +15,8 @@ public sealed class PatronSearch
     {
         Text = text;
         CardNumber = text.All(char.IsAsciiDigit) && text.TrimStart('0') is { Length: > 0 } number ? number : null;
-        Ic = text.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal)
-            is { Length: > 0 } ic ? ic : null;
+        IdNumber = text.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal)
+            is { Length: > 0 } idNumber ? idNumber : null;
         NameWords = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
     }
 
@@ -41,11 +41,11 @@ public sealed class PatronSearch
     }
 
     /// <summary>
-    /// The IC that matches: the text without its spaces (U+0020) and hyphens (U+002D), because brief 003, part 3,
-    /// stores an IC without them. A patron matches when the IC equals it without regard to letter case. <c>null</c>
-    /// when nothing else is left, so that no IC is compared.
+    /// The ID that matches: the text without its spaces (U+0020) and hyphens (U+002D), because brief 003, part 3,
+    /// stores an ID without them. A patron matches when the ID equals it without regard to letter case. <c>null</c>
+    /// when nothing else is left, so that no ID is compared.
     /// </summary>
-    public string? Ic
+    public string? IdNumber
     {
         get;
     }

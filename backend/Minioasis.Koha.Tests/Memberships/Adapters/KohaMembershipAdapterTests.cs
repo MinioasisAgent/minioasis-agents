@@ -24,7 +24,7 @@ public sealed class KohaMembershipAdapterTests
         var patron = KohaPatrons.FullPatron(51);
         patron["extended_attributes"] = new object[]
         {
-            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IC", ["value"] = "900101011234" },
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IDNUMBER", ["value"] = "900101011234" },
             new Dictionary<string, object?> { ["extended_attribute_id"] = 998, ["type"] = "NEXT_TYPE", ["value"] = "SILVER 2027-12-05" },
         };
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));

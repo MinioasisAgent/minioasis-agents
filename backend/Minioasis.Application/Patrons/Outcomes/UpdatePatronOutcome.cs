@@ -6,6 +6,6 @@ namespace Minioasis.Application.Patrons.Outcomes;
 public enum UpdatePatronOutcome
 {
     Updated = 1,
-    IcAlreadyRegistered,
+    IdNumberAlreadyRegistered,
     NotFound,
 }

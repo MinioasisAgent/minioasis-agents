@@ -176,7 +176,7 @@ public sealed class KohaGetPatronAdapterTests
                 ExpiryDate: null,
                 PatronTypeId: null,
                 Gender: null,
-                Ic: null,
+                IdNumber: null,
                 Mobile: null,
                 Email: null,
                 AddressLine1: null,
@@ -195,20 +195,20 @@ public sealed class KohaGetPatronAdapterTests
     }
 
     [Theory]
-    [InlineData("""[{"type":"OTHER","value":"x"},{"type":"IC","value":"S1234567A"},{"type":"IC","value":"T7654321B"}]""", "S1234567A")]
+    [InlineData("""[{"type":"OTHER","value":"x"},{"type":"IDNUMBER","value":"S1234567A"},{"type":"IDNUMBER","value":"T7654321B"}]""", "S1234567A")]
     [InlineData("""[{"type":"OTHER","value":"x"}]""", null)]
-    [InlineData("""[{"type":"IC","value":""}]""", null)]
-    [InlineData("""[{"type":"IC","value":null}]""", null)]
-    [InlineData("""[{"type":"ic","value":"S1234567A"}]""", null)]
+    [InlineData("""[{"type":"IDNUMBER","value":""}]""", null)]
+    [InlineData("""[{"type":"IDNUMBER","value":null}]""", null)]
+    [InlineData("""[{"type":"idnumber","value":"S1234567A"}]""", null)]
     [InlineData("""[]""", null)]
     [InlineData("""null""", null)]
-    [InlineData("""{"type":"IC","value":"S1234567A"}""", null)]
-    [InlineData("""[null, 5, {"type":"IC","value":"S1234567A"}]""", "S1234567A")]
-    public async Task Returns_the_value_of_the_first_extended_attribute_of_the_type_ic(string attributes, string? expected)
+    [InlineData("""{"type":"IDNUMBER","value":"S1234567A"}""", null)]
+    [InlineData("""[null, 5, {"type":"IDNUMBER","value":"S1234567A"}]""", "S1234567A")]
+    public async Task Returns_the_value_of_the_first_extended_attribute_of_the_type_id_number(string attributes, string? expected)
     {
         var json = System.Text.Json.JsonSerializer.Serialize(KohaPatrons.FullPatron(51));
         json = json.Replace(
-            """[{"extended_attribute_id":7,"type":"IC","value":"900101011234"}]""",
+            """[{"extended_attribute_id":7,"type":"IDNUMBER","value":"900101011234"}]""",
             attributes,
             StringComparison.Ordinal);
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
@@ -216,11 +216,29 @@ public sealed class KohaGetPatronAdapterTests
         var result = await GetAsync(host, 51);
 
         Assert.NotNull(result);
-        Assert.Equal(expected, result.Ic);
+        Assert.Equal(expected, result.IdNumber);
+    }
+
+    [Theory]
+    [InlineData("""[{"type":"IC","value":"OLD900101"}]""", null)]
+    [InlineData("""[{"type":"IC","value":"OLD900101"},{"type":"IDNUMBER","value":"S1234567A"}]""", "S1234567A")]
+    public async Task Rule_054_2_reads_the_id_from_the_attribute_idnumber_and_never_from_an_old_ic(string attributes, string? expected)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(KohaPatrons.FullPatron(51));
+        json = json.Replace(
+            """[{"extended_attribute_id":7,"type":"IDNUMBER","value":"900101011234"}]""",
+            attributes,
+            StringComparison.Ordinal);
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.NotNull(result);
+        Assert.Equal(expected, result.IdNumber);
     }
 
     [Fact]
-    public async Task Returns_a_patron_without_extended_attributes_with_the_ic_null()
+    public async Task Returns_a_patron_without_extended_attributes_with_the_id_number_null()
     {
         var patron = KohaPatrons.FullPatron(51);
         patron.Remove("extended_attributes");
@@ -229,7 +247,7 @@ public sealed class KohaGetPatronAdapterTests
         var result = await GetAsync(host, 51);
 
         Assert.NotNull(result);
-        Assert.Null(result.Ic);
+        Assert.Null(result.IdNumber);
     }
 
     [Fact]

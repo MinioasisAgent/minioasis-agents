@@ -9,7 +9,7 @@ internal sealed record PatronUpdateRequestBody(
     string? LastName,
     string? ChineseName,
     string? Gender,
-    string? Ic,
+    string? IdNumber,
     string? Mobile,
     string? Email,
     string? AddressLine1,

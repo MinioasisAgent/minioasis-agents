@@ -27,11 +27,12 @@ public sealed class PatronSearchTestKohaChecks
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
 
     /// <summary>
-    /// Brief 006, rules 2 to 5: one patron found by each of the four ways, a patron without an IC found by name, and no
-    /// patron of a category of the type "Staff" returned, the service account included.
+    /// Brief 006, rules 2 to 5: one patron found by each of the four ways, a patron without an ID found by name, and no
+    /// patron of a category of the type "Staff" returned, the service account included. Brief 054, rules 2 and 4: the
+    /// patron without an ID holds an old attribute <c>IC</c>, which gives it no ID and which the search does not match.
     /// </summary>
     [Fact]
-    public async Task Rules_006_2_to_5_find_each_patron_by_each_way_and_never_a_staff_patron()
+    public async Task Rules_006_2_to_5_and_054_2_and_4_find_each_patron_by_each_way_and_never_a_staff_patron_or_an_old_ic()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -59,7 +60,7 @@ public sealed class PatronSearchTestKohaChecks
             gender = "M",
             date_enrolled = "2026-12-05",
             staff_notes = "Pays in cash",
-            extended_attributes = new[] { new { type = "IC", value = $"MO{unique}" } },
+            extended_attributes = new[] { new { type = "IDNUMBER", value = $"MO{unique}" } },
         });
         var meiLing = await CreateAsync(client, patrons, new
         {
@@ -67,6 +68,7 @@ public sealed class PatronSearchTestKohaChecks
             surname = lastName,
             category_id = patronTypeCode,
             expiry_date = "2020-01-01",
+            extended_attributes = new[] { new { type = "IC", value = $"MI{unique}" } },
         });
         var staff = await CreateAsync(client, patrons, new
         {
@@ -82,14 +84,17 @@ public sealed class PatronSearchTestKohaChecks
         // Rule 2.1: the card number with a leading zero.
         Assert.Equal([zhiHao.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, "0" + zhiHaoCard)));
 
-        // Rule 2.2: the IC in other letter case, and typed with a hyphen and a space in it.
+        // Rule 2.2: the ID in other letter case, and typed with a hyphen and a space in it.
         Assert.Equal([zhiHao.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, $"mo{unique.ToLowerInvariant()}")));
         Assert.Equal([zhiHao.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, $"mo-{unique[..6]} {unique[6..].ToLowerInvariant()}")));
 
         // Rule 2.3: the last digits of the mobile number; the staff patron with the same number is left out (rule 3).
         Assert.Equal([zhiHao.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, digits[3..])));
 
-        // Rule 2.4: words in different names, in other letter case, the Chinese name included; a patron without an IC.
+        // Brief 054, rule 4: the value of an old attribute IC finds nothing.
+        Assert.Empty(Ids(await SearchAsync(host, $"MI{unique}")));
+
+        // Rule 2.4: words in different names, in other letter case, the Chinese name included; a patron without an ID.
         Assert.Equal([meiLing.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, $"mei {lastName.ToLowerInvariant()}")));
         Assert.Equal([zhiHao.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, $"志豪{unique} zhi")));
 
@@ -109,7 +114,7 @@ public sealed class PatronSearchTestKohaChecks
                 $"+60 12-{digits}", NameOrCode(patronType), PatronGender.Male, "2026-12-05", "2099-12-31", Expired: false,
                 "Pays in cash"),
             both.Patrons[1]);
-        Assert.Null(both.Patrons[0].Ic);
+        Assert.Null(both.Patrons[0].IdNumber);
 
         Assert.True(PatronSearch.TryCreate(lastName, out var search));
         var firstOnly = await host.Resolve<ISearchPatronsGateway>()
@@ -167,7 +172,7 @@ public sealed class PatronSearchTestKohaChecks
             surname = lastName,
             category_id = patronTypeCode,
             expiry_date = "2099-12-31",
-            extended_attributes = new[] { new { type = "IC", value = $"MA{unique}" } },
+            extended_attributes = new[] { new { type = "IDNUMBER", value = $"MA{unique}" } },
         });
         var second = await CreateAsync(client, patrons, new
         {
@@ -175,7 +180,7 @@ public sealed class PatronSearchTestKohaChecks
             surname = lastName,
             category_id = patronTypeCode,
             expiry_date = "2099-12-31",
-            extended_attributes = new[] { new { type = "IC", value = $"MB{unique}" } },
+            extended_attributes = new[] { new { type = "IDNUMBER", value = $"MB{unique}" } },
         });
         var third = await CreateAsync(client, patrons, new
         {

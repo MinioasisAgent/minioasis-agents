@@ -28,7 +28,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// </summary>
 /// <remarks>
 /// They need the patron attribute types <c>TERMINATED</c> (not repeatable), <c>DEFERRED</c> (repeatable), and
-/// <c>IC</c>, and the patron type <c>FREE</c>, which holds no checkout charge limit. The checks create the patron type
+/// <c>IDNUMBER</c>, and the patron type <c>FREE</c>, which holds no checkout charge limit. The checks create the patron type
 /// <c>DEPCHECK</c> (<see cref="TestKohaDepositType"/>) when the test Koha lacks it. The check of brief 051 saves its
 /// rules with a book limit of 3, then with a book limit, loan days, renewal days, and pickup days of 0, and then with
 /// the limits of a book limit of 3 again, which it keeps. The checks create patrons whose
@@ -357,7 +357,7 @@ public sealed class DepositTestKohaChecks
             }
             : null;
 
-    /// <summary>Creates a patron with an IC and a phone, expiring in 100 days, and records it for the clean-up.</summary>
+    /// <summary>Creates a patron with an ID and a phone, expiring in 100 days, and records it for the clean-up.</summary>
     private static async Task<(int Id, string Surname)> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons, string category)
     {
         var unique = TestKohaPatrons.Unique();
@@ -372,7 +372,7 @@ public sealed class DepositTestKohaChecks
             expiry_date = Text(Today.AddDays(100)),
             phone = "012-345 6789",
             gender = "F",
-            extended_attributes = new[] { new { type = "IC", value = $"CHK{unique}" } },
+            extended_attributes = new[] { new { type = "IDNUMBER", value = $"CHK{unique}" } },
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "patrons") { Content = JsonContent.Create(body) };
         request.Headers.Add("x-confirm-not-duplicate", "1");
@@ -406,7 +406,7 @@ public sealed class DepositTestKohaChecks
         LastName = surname,
         PatronTypeId = DepositType,
         Gender = "female",
-        Ic = $"E{surname}",
+        IdNumber = $"E{surname}",
         Mobile = "012-345 6789",
     };
 

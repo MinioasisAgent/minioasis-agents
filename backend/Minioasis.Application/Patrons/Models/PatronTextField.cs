@@ -6,7 +6,7 @@ public enum PatronTextField
     FirstName = 1,
     LastName,
     ChineseName,
-    Ic,
+    IdNumber,
     Mobile,
     Email,
     AddressLine1,

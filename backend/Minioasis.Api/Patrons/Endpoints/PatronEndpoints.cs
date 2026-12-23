@@ -66,7 +66,7 @@ internal static class PatronEndpoints
             LastName = body.LastName,
             ChineseName = body.ChineseName,
             Gender = body.Gender,
-            Ic = body.Ic,
+            IdNumber = body.IdNumber,
             Mobile = body.Mobile,
             Email = body.Email,
             AddressLine1 = body.AddressLine1,
