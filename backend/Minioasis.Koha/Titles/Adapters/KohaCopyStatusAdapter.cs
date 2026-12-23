@@ -16,9 +16,9 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
-/// Reads a copy's status among the title's items (<c>getBiblioItems</c>), and sets the item's <c>lost_status</c>
-/// (<c>updateBiblioItem</c>), and translates Koha's answers (brief 031, part 3, rules 2 to 4; ER-010).
-/// The write is sent one time and is never repeated (EX-010).
+/// Reads a copy's status among the title's items (<c>getBiblioItems</c>), sets the item's <c>lost_status</c> (brief 031,
+/// part 3, rules 2 to 4) or its <c>withdrawn</c> (brief 055, part 3, rules 1 to 3) with <c>updateBiblioItem</c>, and
+/// translates Koha's answers (ER-010). Each write is sent one time and is never repeated (EX-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by a generated client, because the generated <c>getBiblioItems</c> cannot send
@@ -26,12 +26,14 @@ namespace Minioasis.Koha.Titles.Adapters;
 /// The paths, methods, and fields come from <c>getBiblioItems</c> and <c>updateBiblioItem</c> in
 /// <c>contracts/biblios.openapi.json</c> (EX-001). Koha's <c>lost_status</c> 1 makes the status <c>["lost"]</c> and sets
 /// <c>lost_date</c>, and 0 clears both; a write with only <c>lost_status</c> keeps every other value of the item
-/// (test Koha, 26.11, 2026-12-13; brief 031, decision 2).
+/// (test Koha, 26.11, 2026-12-13; brief 031, decision 2). Koha's <c>withdrawn</c> behaves in the same way: 1 adds
+/// <c>withdrawn</c> to the status and sets <c>withdrawn_date</c>, and 0 clears both (test Koha, 26.11, 2026-12-23;
+/// brief 055, decision 1).
 /// </remarks>
-internal sealed class KohaCopyLostAdapter(
+internal sealed class KohaCopyStatusAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
-    ILogger<KohaCopyLostAdapter> logger) : ICopyLostGateway
+    ILogger<KohaCopyStatusAdapter> logger) : ICopyStatusGateway
 {
     private const string Json = "application/json";
 
@@ -61,13 +63,22 @@ internal sealed class KohaCopyLostAdapter(
             : throw KohaFailures.Status(logger, Operation("getBiblioItems", titleId, copyId), status);
     }
 
-    public async Task<bool> SetCopyLostAsync(
+    public Task<bool> SetCopyLostAsync(TitleId titleId, ItemId copyId, bool lost, CancellationToken cancellationToken) =>
+        UpdateItemAsync(titleId, copyId, new JsonObject { ["lost_status"] = lost ? 1 : 0 }, cancellationToken);
+
+    public Task<bool> SetCopyWithdrawnAsync(TitleId titleId, ItemId copyId, bool withdrawn, CancellationToken cancellationToken) =>
+        UpdateItemAsync(titleId, copyId, new JsonObject { ["withdrawn"] = withdrawn ? 1 : 0 }, cancellationToken);
+
+    /// <summary>
+    /// Sends <paramref name="body"/> to the item in one <c>updateBiblioItem</c> request. Returns <c>false</c> when the
+    /// title has no such item.
+    /// </summary>
+    private async Task<bool> UpdateItemAsync(
         TitleId titleId,
         ItemId copyId,
-        bool lost,
+        JsonObject body,
         CancellationToken cancellationToken)
     {
-        var body = new JsonObject { ["lost_status"] = lost ? 1 : 0 };
         var path = string.Create(CultureInfo.InvariantCulture, $"biblios/{titleId.Value}/items/{copyId.Value}");
         using var content = new StringContent(body.ToJsonString(), new MediaTypeHeaderValue(Json));
         using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(options.Value.ApiBaseAddress, path))
@@ -78,8 +89,8 @@ internal sealed class KohaCopyLostAdapter(
 
         using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
-        // Rule 4: Koha's 404 on the write means that the title has no such item, because Koha checks that the item
-        // belongs to the title.
+        // Koha's 404 on the write means that the title has no such item, because Koha checks that the item belongs to
+        // the title (brief 031, rule 4; brief 055, rule 3).
         return status switch
         {
             200 => true,
@@ -123,5 +134,5 @@ internal sealed class KohaCopyLostAdapter(
     }
 
     private static string Operation(string kohaOperation, TitleId titleId, ItemId copyId) =>
-        $"{kohaOperation} in titles.mark_copy_lost or titles.mark_copy_found for title {titleId}, copy {copyId}";
+        $"{kohaOperation} in titles.copy_status for title {titleId}, copy {copyId}";
 }

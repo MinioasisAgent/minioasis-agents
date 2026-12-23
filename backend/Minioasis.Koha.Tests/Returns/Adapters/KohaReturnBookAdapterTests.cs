@@ -166,19 +166,35 @@ public sealed class KohaReturnBookAdapterTests
         Assert.Equal(string.Join(", ", confirms.Order(StringComparer.Ordinal)), logged.Values["KohaReasons"]);
     }
 
-    [Fact]
-    public async Task Rule_008_3_a_403_checkin_blocked_is_refused_and_logs_kohas_code()
+    [Theory]
+    [InlineData("""{"blocked_withdrawn":1}""")]
+    [InlineData("""{"blocked_lost":1,"blocked_withdrawn":1}""")]
+    public async Task Rule_055_5_a_403_checkin_blocked_with_blocked_withdrawn_is_withdrawn_without_a_warning(string blockers)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
             HttpStatusCode.Forbidden,
-            """{"error":"Checkin blocked","error_code":"checkin_blocked","blockers":{"blocked_withdrawn":1},"checkin_id":49}""")));
+            $$"""{"error":"Checkin blocked","error_code":"checkin_blocked","blockers":{{blockers}},"checkin_id":49}""")));
+
+        var result = await ReturnAsync(host, "MO-0001");
+
+        Assert.Equal(ReturnBookOutcome.Withdrawn, result.Outcome);
+        Assert.Single(host.Api.Requests);
+        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Rules_008_3_and_055_5_any_other_403_checkin_blocked_is_refused_and_logs_kohas_code()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.Forbidden,
+            """{"error":"Checkin blocked","error_code":"checkin_blocked","blockers":{"blocked_lost":1},"checkin_id":49}""")));
 
         var result = await ReturnAsync(host, "MO-0001");
 
         Assert.Equal(ReturnBookOutcome.Refused, result.Outcome);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
         Assert.Equal("checkin_blocked", logged.Values["KohaErrorCode"]);
-        Assert.Equal("blocked_withdrawn", logged.Values["KohaReasons"]);
+        Assert.Equal("blocked_lost", logged.Values["KohaReasons"]);
         Assert.Equal("MO-0001", logged.Values["Barcode"]);
     }
 

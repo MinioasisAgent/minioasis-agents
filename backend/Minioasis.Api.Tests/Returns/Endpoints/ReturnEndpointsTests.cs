@@ -301,11 +301,12 @@ public sealed class ReturnEndpointsTests
         { ReturnBookOutcome.BookNotFound, HttpStatusCode.NotFound, "returns.book_not_found", "Book not found", "No book has the barcode 30001." },
         { ReturnBookOutcome.NotOnLoan, HttpStatusCode.Conflict, "returns.not_on_loan", "Not on loan", "The book with barcode 30001 is not on loan." },
         { ReturnBookOutcome.Refused, HttpStatusCode.Conflict, "returns.refused", "Check-in refused", "The book with barcode 30001 was not checked in. Tell the maintainer." },
+        { ReturnBookOutcome.Withdrawn, HttpStatusCode.Conflict, "returns.withdrawn", "Copy withdrawn", "The copy with barcode 30001 is withdrawn. On the title's page, choose Put back under Action first, then check it in if it is on loan." },
     };
 
     [Theory]
     [MemberData(nameof(Refusals))]
-    public async Task Rule_008_3_answers_each_outcome_staff_can_act_on_with_its_status_and_text(
+    public async Task Rules_008_3_and_055_5_answers_each_outcome_staff_can_act_on_with_its_status_and_text(
         ReturnBookOutcome outcome,
         HttpStatusCode status,
         string code,

@@ -6484,6 +6484,294 @@
         }
       }
     },
+    "/api/v1/titles/{id}/copies/{copyId}/withdrawn": {
+      "post": {
+        "operationId": "withdrawCopy",
+        "summary": "Withdraw a copy",
+        "description": "Brief 055. Reads the title's items with their statuses to find the copy, then sets the item's withdrawn to 1 in Koha. A copy that is already withdrawn gets 204, and nothing is written. Otherwise refuses a copy on loan, and then a copy reserved for a patron (rule 1). The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "copyId",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "17"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The copy is withdrawn in Koha."
+          },
+          "400": {
+            "description": "An id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "titles.invalid_identifier",
+                            "titles.invalid_copy_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid copy identifier",
+                  "detail": "The copy identifier must be a valid positive identifier.",
+                  "code": "titles.invalid_copy_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Koha has no such title, or the title has no copy with this number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "titles.copy_not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Copy not found",
+                  "detail": "No copy was found with identifier 17.",
+                  "code": "titles.copy_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "titles.copy_on_loan: the copy is on loan. titles.copy_set_aside: the copy is reserved for a patron; title \"Copy reserved\", detail \"This copy is reserved for a patron. Withdraw it after the reservation is collected or cancelled.\". Nothing was written (brief 055, rule 1).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": ["titles.copy_on_loan", "titles.copy_set_aside"]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Copy on loan",
+                  "detail": "This copy is on loan. Check it in first.",
+                  "code": "titles.copy_on_loan",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "putBackCopy",
+        "summary": "Put a withdrawn copy back into use",
+        "description": "Brief 055. Reads the title's items with their statuses to find the copy, then sets the item's withdrawn to 0 in Koha, whatever the copy's other statuses are, also when it is on loan (rule 2). A copy that is not withdrawn gets 204, and nothing is written. The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "copyId",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "17"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The copy is not withdrawn in Koha."
+          },
+          "400": {
+            "description": "An id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "titles.invalid_identifier",
+                            "titles.invalid_copy_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid copy identifier",
+                  "detail": "The copy identifier must be a valid positive identifier.",
+                  "code": "titles.invalid_copy_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Koha has no such title, or the title has no copy with this number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "titles.copy_not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Copy not found",
+                  "detail": "No copy was found with identifier 17.",
+                  "code": "titles.copy_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
     "/api/v1/titles/{id}/cover": {
       "put": {
         "operationId": "putTitleCover",
@@ -7325,7 +7613,7 @@
             }
           },
           "409": {
-            "description": "returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title \"Check-in refused\", detail \"The book with barcode {barcode} was not checked in. Tell the maintainer.\". The book stays on loan (brief 008, part 5).",
+            "description": "returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title \"Check-in refused\", detail \"The book with barcode {barcode} was not checked in. Tell the maintainer.\". A book on loan stays on loan (brief 008, part 5). returns.withdrawn: the copy is withdrawn, and Koha checks in no withdrawn copy; title \"Copy withdrawn\", detail \"The copy with barcode {barcode} is withdrawn. On the title's page, choose Put back under Action first, then check it in if it is on loan.\" (brief 055, rule 5).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7341,7 +7629,7 @@
                           "const": 409
                         },
                         "code": {
-                          "enum": ["returns.not_on_loan", "returns.refused"]
+                          "enum": ["returns.not_on_loan", "returns.refused", "returns.withdrawn"]
                         }
                       }
                     }
@@ -11739,7 +12027,7 @@
         "properties": {
           "events": {
             "type": "array",
-            "maxItems": 8,
+            "maxItems": 9,
             "items": {
               "type": "string",
               "enum": [
@@ -11749,11 +12037,12 @@
                 "titleAdded",
                 "copyAdded",
                 "lostOrFound",
+                "withdrawnOrPutBack",
                 "copyRemoved",
                 "titleRemoved"
               ]
             },
-            "description": "The chosen events; an empty list means every event. A repeated value counts once (brief 035, rule 1). lostOrFound chooses both markedLost and markedFound."
+            "description": "The chosen events; an empty list means every event. A repeated value counts once (brief 035, rule 1). lostOrFound chooses both markedLost and markedFound, and withdrawnOrPutBack both withdrawn and putBack (brief 055, rule 4)."
           },
           "order": {
             "type": "string",
@@ -11865,6 +12154,8 @@
               "copyAdded",
               "markedLost",
               "markedFound",
+              "withdrawn",
+              "putBack",
               "copyRemoved",
               "titleRemoved"
             ],

@@ -10,8 +10,8 @@ namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
 /// The gateways that editing and removing titles and copies use (brief 014), answering with what the test sets and
-/// recording each call, the gateway of marking a copy as lost or found (brief 031), and the gateway of marking a copy as
-/// repaired (brief 044). The two lists come from <see cref="FakeTitleGateways"/>.
+/// recording each call, the gateway of marking a copy as lost or found (brief 031) and of withdrawing it or putting it
+/// back (brief 055), and the gateway of marking a copy as repaired (brief 044). The two lists come from <see cref="FakeTitleGateways"/>.
 /// </summary>
 internal sealed class FakeTitleEditGateways :
     IUpdateTitleGateway,
@@ -19,7 +19,7 @@ internal sealed class FakeTitleEditGateways :
     IUpdateCopyGateway,
     IDeleteCopyGateway,
     IGetItemGateway,
-    ICopyLostGateway,
+    ICopyStatusGateway,
     ICopyDamagedGateway
 {
     private readonly ConcurrentQueue<string> calls = new();
@@ -136,6 +136,12 @@ internal sealed class FakeTitleEditGateways :
     public Task<bool> SetCopyLostAsync(TitleId titleId, ItemId copyId, bool lost, CancellationToken cancellationToken)
     {
         calls.Enqueue($"setCopyLost {titleId} {copyId} {(lost ? "lost" : "found")}");
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> SetCopyWithdrawnAsync(TitleId titleId, ItemId copyId, bool withdrawn, CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"setCopyWithdrawn {titleId} {copyId} {(withdrawn ? "withdrawn" : "back")}");
         return Task.FromResult(true);
     }
 

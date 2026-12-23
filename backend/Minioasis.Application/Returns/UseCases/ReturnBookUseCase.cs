@@ -70,6 +70,7 @@ public sealed class ReturnBookUseCase(IReturnBookGateway gateway, LibraryCalenda
             ReturnBookOutcome.BookNotFound => Failure(ReturnErrorDefinitions.BookNotFound, withBarcode),
             ReturnBookOutcome.NotOnLoan => Failure(ReturnErrorDefinitions.NotOnLoan, withBarcode),
             ReturnBookOutcome.Refused => Failure(ReturnErrorDefinitions.Refused, withBarcode),
+            ReturnBookOutcome.Withdrawn => Failure(ReturnErrorDefinitions.Withdrawn, withBarcode),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
         };
     }

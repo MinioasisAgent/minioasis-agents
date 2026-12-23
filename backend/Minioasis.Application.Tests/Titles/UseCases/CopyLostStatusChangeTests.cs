@@ -15,8 +15,8 @@ public sealed class CopyLostStatusChangeTests
     [InlineData("on_hold,checked_out")]
     public async Task Rule_031_2_and_3_a_copy_on_loan_is_refused_by_both_and_nothing_is_written(string status)
     {
-        var lostKoha = new FakeCopyLostGateway { Status = Codes(status) };
-        var foundKoha = new FakeCopyLostGateway { Status = Codes(status) };
+        var lostKoha = new FakeCopyStatusGateway { Status = Codes(status) };
+        var foundKoha = new FakeCopyStatusGateway { Status = Codes(status) };
 
         var lost = await LostAsync(lostKoha, "42", "17");
         var found = await FoundAsync(foundKoha, "42", "17");
@@ -35,7 +35,7 @@ public sealed class CopyLostStatusChangeTests
     [InlineData("0", "x", "titles.invalid_identifier")]
     public async Task An_invalid_number_is_refused_by_both_without_calling_koha(string id, string copyId, string code)
     {
-        var koha = new FakeCopyLostGateway();
+        var koha = new FakeCopyStatusGateway();
 
         var lost = await LostAsync(koha, id, copyId);
         var found = await FoundAsync(koha, id, copyId);
@@ -48,7 +48,7 @@ public sealed class CopyLostStatusChangeTests
     [Fact]
     public async Task A_copy_that_the_title_does_not_have_is_not_found_with_its_number_and_nothing_is_written()
     {
-        var koha = new FakeCopyLostGateway { Status = null };
+        var koha = new FakeCopyStatusGateway { Status = null };
 
         var lost = await LostAsync(koha, "42", "17");
         var found = await FoundAsync(koha, "42", "17");
@@ -62,8 +62,8 @@ public sealed class CopyLostStatusChangeTests
     [Fact]
     public async Task Rule_031_4_kohas_404_on_the_write_is_copy_not_found()
     {
-        var lostKoha = new FakeCopyLostGateway { SetFindsCopy = false };
-        var foundKoha = new FakeCopyLostGateway
+        var lostKoha = new FakeCopyStatusGateway { SetFindsCopy = false };
+        var foundKoha = new FakeCopyStatusGateway
         {
             Status = ["lost"],
             SetFindsCopy = false,

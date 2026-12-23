@@ -6,7 +6,8 @@ using System.Text.Json;
 namespace Minioasis.Koha.History.Adapters;
 
 /// <summary>
-/// Reads one row of Koha's log, <c>action_logs</c>, as an event (brief 034, part 3, "Which log rows are events").
+/// Reads one row of Koha's log, <c>action_logs</c>, as an event (brief 034, part 3, "Which log rows are events", and
+/// brief 055, rule 4).
 /// </summary>
 /// <remarks>
 /// The shapes are those of the test Koha (26.11, 2026-12-13): a row's <c>timestamp</c> is RFC 3339 with Koha's offset,
@@ -15,12 +16,13 @@ namespace Minioasis.Koha.History.Adapters;
 /// each changed column: the removal of an item holds <c>barcode</c> and <c>biblionumber</c> under <c>R</c>, such as
 /// <c>{"D":{"barcode":{"R":"CHK033-0001"},"biblionumber":{"R":"294"}}}</c>; the removal of a biblio holds the record
 /// as MARC-in-JSON under <c>_marc.R</c>; and a change of an item's lost status holds <c>itemlost</c> with
-/// <c>O</c> and <c>N</c>, such as <c>{"D":{"itemlost":{"O":0,"N":1}}}</c>.
+/// <c>O</c> and <c>N</c>, such as <c>{"D":{"itemlost":{"O":0,"N":1}}}</c>. A withdrawal holds <c>withdrawn</c> in the
+/// same way (test Koha, 26.11, 2026-12-23).
 /// </remarks>
 internal static class KohaActionLogRow
 {
     /// <summary>
-    /// The event of the row, or <c>null</c> when the row is not one of the events of rule 3 or has no
+    /// The event of the row, or <c>null</c> when the row is not one of these events or has no
     /// <c>timestamp</c> in Koha's format. Koha compares <c>module</c>, <c>action</c>, and <c>info</c> without regard to
     /// letter case, so this read does too. A number that cannot be read, such as the copy of a loan, is <c>null</c>.
     /// </summary>
@@ -45,7 +47,7 @@ internal static class KohaActionLogRow
             ("CATALOGUING", "ADD") when IsCopy(info) => new LoggedEvent(at, HistoryEventKind.CopyAdded, CopyNumber: number),
             ("CATALOGUING", "DELETE") when IsTitle(info) => new LoggedEvent(at, HistoryEventKind.TitleRemoved, RemovedTitle: RemovedTitle(diff)),
             ("CATALOGUING", "DELETE") when IsCopy(info) => RemovedCopy(at, number, diff),
-            ("CATALOGUING", "MODIFY") when info.StartsWith("item", StringComparison.OrdinalIgnoreCase) => LostOrFound(at, number, diff),
+            ("CATALOGUING", "MODIFY") when info.StartsWith("item", StringComparison.OrdinalIgnoreCase) => ChangedCopy(at, number, diff),
             _ => null,
         };
     }
@@ -125,22 +127,27 @@ internal static class KohaActionLogRow
 
     /// <summary>
     /// A change of a copy's lost status: <c>itemlost</c>'s new value <c>N</c> above 0 is "Marked lost", and 0 is
-    /// "Marked found". A row without a readable <c>N</c> is no event (<c>null</c>).
+    /// "Marked found". Without a change of <c>itemlost</c>, a change of <c>withdrawn</c>: <c>N</c> above 0 is
+    /// "Withdrawn", and 0 is "Put back" (brief 055, rule 4). A row without a readable <c>N</c> is no event
+    /// (<c>null</c>).
     /// </summary>
-    private static LoggedEvent? LostOrFound(DateTimeOffset at, int? copyNumber, string? diff)
+    private static LoggedEvent? ChangedCopy(DateTimeOffset at, int? copyNumber, string? diff)
     {
-        var lost = WithObject(diff, root =>
-            Change(root, "itemlost") is { } change
-            && change.TryGetProperty("N", out var value)
-                ? WholeNumber(value)
-                : null);
-        return lost switch
-        {
-            > 0 => new LoggedEvent(at, HistoryEventKind.MarkedLost, CopyNumber: copyNumber),
-            0 => new LoggedEvent(at, HistoryEventKind.MarkedFound, CopyNumber: copyNumber),
-            _ => null,
-        };
+        var kind = WithObject<HistoryEventKind?>(diff, root =>
+            Change(root, "itemlost") is { } lost ? KindOf(lost, HistoryEventKind.MarkedLost, HistoryEventKind.MarkedFound)
+            : Change(root, "withdrawn") is { } withdrawn ? KindOf(withdrawn, HistoryEventKind.Withdrawn, HistoryEventKind.PutBack)
+            : null);
+        return kind is { } known ? new LoggedEvent(at, known, CopyNumber: copyNumber) : null;
     }
+
+    /// <summary>
+    /// <paramref name="aboveZero"/> or <paramref name="zero"/>, as the new value <c>N</c> of <paramref name="change"/> is,
+    /// or <c>null</c> when <c>N</c> cannot be read.
+    /// </summary>
+    private static HistoryEventKind? KindOf(JsonElement change, HistoryEventKind aboveZero, HistoryEventKind zero) =>
+        change.TryGetProperty("N", out var value) && WholeNumber(value) is { } number
+            ? number > 0 ? aboveZero : zero
+            : null;
 
     /// <summary>The value <c>R</c> of the removed column <paramref name="name"/> in a <c>diff</c>, cloned, or <c>null</c>.</summary>
     private static JsonElement? Removed(string? diff, string name) =>

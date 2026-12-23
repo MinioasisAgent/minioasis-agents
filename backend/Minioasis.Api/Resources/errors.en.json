@@ -310,6 +310,10 @@
     "title": "Check-in refused",
     "detail": "The book with barcode {barcode} was not checked in. Tell the maintainer."
   },
+  "returns.withdrawn": {
+    "title": "Copy withdrawn",
+    "detail": "The copy with barcode {barcode} is withdrawn. On the title's page, choose Put back under Action first, then check it in if it is on loan."
+  },
   "history.invalid_page": {
     "title": "Invalid page",
     "detail": "The page must be at least 1, and the page size from 1 to 100."
@@ -465,6 +469,10 @@
   "titles.copy_reserved": {
     "title": "Copy reserved",
     "detail": "This copy has a reservation. Remove it after the reservation is collected or cancelled."
+  },
+  "titles.copy_set_aside": {
+    "title": "Copy reserved",
+    "detail": "This copy is reserved for a patron. Withdraw it after the reservation is collected or cancelled."
   },
   "titles.copy_not_removed": {
     "title": "Copy not removed",

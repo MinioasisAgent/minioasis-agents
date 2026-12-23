@@ -65,6 +65,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<MarkCopyLostUseCase>();
         services.AddScoped<MarkCopyFoundUseCase>();
         services.AddScoped<MarkCopyRepairedUseCase>();
+        services.AddScoped<CopyWithdrawnStatusChange>();
+        services.AddScoped<WithdrawCopyUseCase>();
+        services.AddScoped<PutBackCopyUseCase>();
         services.AddScoped<SearchCatalogueListUseCase>();
         services.AddScoped<AddCatalogueEntryUseCase>();
         services.AddScoped<RenameCatalogueEntryUseCase>();

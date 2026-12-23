@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Minioasis.Koha.Tests.Titles.Adapters;
 
-public sealed class KohaCopyLostAdapterTests
+public sealed class KohaCopyStatusAdapterTests
 {
     [Fact]
     public async Task The_read_asks_for_every_item_of_the_title_with_its_status_and_returns_the_copys_status()
@@ -79,6 +79,35 @@ public sealed class KohaCopyLostAdapterTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "lost_status": {{expected}} }"""), body), body?.ToJsonString());
     }
 
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Rule_055_3_sends_one_put_with_only_withdrawn(bool withdrawn, int expected)
+    {
+        using var host = new KohaTestHost(api: Answer(Changed));
+
+        Assert.True(await SetWithdrawnAsync(host, withdrawn));
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Put, request.Method);
+        Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items/17"), request.Uri);
+        var body = JsonNode.Parse(request.Body!);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "withdrawn": {{expected}} }"""), body), body?.ToJsonString());
+    }
+
+    [Fact]
+    public async Task Rule_055_3_a_404_is_no_such_copy_and_a_failure_is_translated_and_each_write_is_sent_once()
+    {
+        using var notFound = new KohaTestHost(api: Answer(KohaResponses.ItemNotFound));
+        using var failed = new KohaTestHost(api: Answer(() => KohaResponses.Status(HttpStatusCode.InternalServerError)));
+
+        Assert.False(await SetWithdrawnAsync(notFound, withdrawn: true));
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => SetWithdrawnAsync(failed, withdrawn: true));
+
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
+        Assert.Single(notFound.Api.Requests);
+        Assert.Single(failed.Api.Requests);
+    }
+
     public static TheoryData<string, Func<HttpResponseMessage>> WriteNotFoundAnswers => new()
     {
         { "404", () => KohaResponses.ItemNotFound() },
@@ -135,7 +164,7 @@ public sealed class KohaCopyLostAdapterTests
             return Changed();
         });
 
-        var pending = host.Resolve<ICopyLostGateway>()
+        var pending = host.Resolve<ICopyStatusGateway>()
             .SetCopyLostAsync(KohaTitles.Id(42), KohaTitles.CopyId(17), lost: false, CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
@@ -165,12 +194,17 @@ public sealed class KohaCopyLostAdapterTests
         (_, _) => Task.FromResult(answer());
 
     private static Task<IReadOnlyList<string>?> ReadAsync(KohaTestHost host) =>
-        host.Resolve<ICopyLostGateway>()
+        host.Resolve<ICopyStatusGateway>()
             .ReadCopyStatusAsync(KohaTitles.Id(42), KohaTitles.CopyId(17), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     private static Task<bool> SetAsync(KohaTestHost host, bool lost) =>
-        host.Resolve<ICopyLostGateway>()
+        host.Resolve<ICopyStatusGateway>()
             .SetCopyLostAsync(KohaTitles.Id(42), KohaTitles.CopyId(17), lost, TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
+    private static Task<bool> SetWithdrawnAsync(KohaTestHost host, bool withdrawn) =>
+        host.Resolve<ICopyStatusGateway>()
+            .SetCopyWithdrawnAsync(KohaTitles.Id(42), KohaTitles.CopyId(17), withdrawn, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 }

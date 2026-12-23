@@ -28,7 +28,7 @@ public sealed class HistoryEndpointsTests
         var koha = new FakeHistoryGateway
         {
             Log = new ListedPage<LoggedEvent>(
-                9,
+                11,
                 [
                     new LoggedEvent(At("2026-12-13T15:02:11+08:00"), HistoryEventKind.Returned, CopyNumber: 7, PatronNumber: 51),
                     new LoggedEvent(At("2026-12-13T15:01:00+08:00"), HistoryEventKind.CheckedOut, CopyNumber: 7, PatronNumber: 51),
@@ -37,6 +37,8 @@ public sealed class HistoryEndpointsTests
                     new LoggedEvent(At("2026-12-13T14:58:00+08:00"), HistoryEventKind.CopyAdded, CopyNumber: 7),
                     new LoggedEvent(At("2026-12-13T14:57:00+08:00"), HistoryEventKind.MarkedLost, CopyNumber: 7),
                     new LoggedEvent(At("2026-12-13T14:56:00+08:00"), HistoryEventKind.MarkedFound, CopyNumber: 7),
+                    new LoggedEvent(At("2026-12-13T14:55:40+08:00"), HistoryEventKind.Withdrawn, CopyNumber: 7),
+                    new LoggedEvent(At("2026-12-13T14:55:20+08:00"), HistoryEventKind.PutBack, CopyNumber: 7),
                     new LoggedEvent(At("2026-12-13T14:55:00+08:00"), HistoryEventKind.CopyRemoved, CopyNumber: 8, TitleNumber: 43, RemovedBarcode: "B8"),
                     new LoggedEvent(At("2026-12-13T14:40:00+08:00"), HistoryEventKind.TitleRemoved, RemovedTitle: "Old Atlas"),
                 ]),
@@ -46,7 +48,7 @@ public sealed class HistoryEndpointsTests
         };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":"2026-12-01","to":"2026-12-13","page":2,"pageSize":9}""");
+        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":"2026-12-01","to":"2026-12-13","page":2,"pageSize":11}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
@@ -56,7 +58,7 @@ public sealed class HistoryEndpointsTests
         Assert.True(
             JsonNode.DeepEquals(
                 JsonNode.Parse($$"""
-                    { "total": 9, "events": [
+                    { "total": 11, "events": [
                       { "at": "2026-12-13T15:02:11+08:00", "kind": "returned", {{Prince}}, {{Tan}} },
                       { "at": "2026-12-13T15:01:00+08:00", "kind": "checkedOut", {{Prince}}, {{Tan}} },
                       { "at": "2026-12-13T15:00:00+08:00", "kind": "renewed", {{Prince}}, "patron": null },
@@ -64,13 +66,15 @@ public sealed class HistoryEndpointsTests
                       { "at": "2026-12-13T14:58:00+08:00", "kind": "copyAdded", {{Prince}}, "patron": null },
                       { "at": "2026-12-13T14:57:00+08:00", "kind": "markedLost", {{Prince}}, "patron": null },
                       { "at": "2026-12-13T14:56:00+08:00", "kind": "markedFound", {{Prince}}, "patron": null },
+                      { "at": "2026-12-13T14:55:40+08:00", "kind": "withdrawn", {{Prince}}, "patron": null },
+                      { "at": "2026-12-13T14:55:20+08:00", "kind": "putBack", {{Prince}}, "patron": null },
                       { "at": "2026-12-13T14:55:00+08:00", "kind": "copyRemoved", "titleId": null, "title": null, "barcode": "B8", "patron": null },
                       { "at": "2026-12-13T14:40:00+08:00", "kind": "titleRemoved", "titleId": null, "title": "Old Atlas", "barcode": null, "patron": null }
                     ] }
                     """),
                 body),
             body?.ToJsonString());
-        Assert.Equal((2, 9), (koha.LastPage!.Number, koha.LastPage.Size));
+        Assert.Equal((2, 11), (koha.LastPage!.Number, koha.LastPage.Size));
         Assert.Empty(koha.LastQuery!.Events);
         Assert.Equal(
             (HistoryOrder.NewestFirst, new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(8)), new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.FromHours(8))),
@@ -112,8 +116,8 @@ public sealed class HistoryEndpointsTests
         { "events holds null", """{"events":[null],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
         { "events holds a value not in the enum", """{"events":["returned","markedLost"],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
         {
-            "events holds nine values",
-            """{"events":["checkedOut","returned","renewed","titleAdded","copyAdded","lostOrFound","copyRemoved","titleRemoved","returned"],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""",
+            "events holds ten values",
+            """{"events":["checkedOut","returned","renewed","titleAdded","copyAdded","lostOrFound","withdrawnOrPutBack","copyRemoved","titleRemoved","returned"],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""",
             "application/json"
         },
         { "the old field event instead of events", """{"event":null,"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },

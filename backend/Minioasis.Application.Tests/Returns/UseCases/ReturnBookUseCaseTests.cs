@@ -150,7 +150,8 @@ public sealed class ReturnBookUseCaseTests
     [InlineData(ReturnBookOutcome.BookNotFound)]
     [InlineData(ReturnBookOutcome.NotOnLoan)]
     [InlineData(ReturnBookOutcome.Refused)]
-    public async Task Rule_008_3_each_answer_staff_can_act_on_carries_the_trimmed_barcode(ReturnBookOutcome outcome)
+    [InlineData(ReturnBookOutcome.Withdrawn)]
+    public async Task Rules_008_3_and_055_5_each_answer_staff_can_act_on_carries_the_trimmed_barcode(ReturnBookOutcome outcome)
     {
         var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Failed(outcome));
 
@@ -160,6 +161,7 @@ public sealed class ReturnBookUseCaseTests
         {
             ReturnBookOutcome.BookNotFound => ReturnErrorDefinitions.BookNotFound,
             ReturnBookOutcome.NotOnLoan => ReturnErrorDefinitions.NotOnLoan,
+            ReturnBookOutcome.Withdrawn => ReturnErrorDefinitions.Withdrawn,
             _ => ReturnErrorDefinitions.Refused,
         };
         AssertError(result, expected);

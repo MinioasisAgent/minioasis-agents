@@ -27,6 +27,8 @@ internal sealed record HistoryEventBody(
             HistoryEventKind.CopyAdded => "copyAdded",
             HistoryEventKind.MarkedLost => "markedLost",
             HistoryEventKind.MarkedFound => "markedFound",
+            HistoryEventKind.Withdrawn => "withdrawn",
+            HistoryEventKind.PutBack => "putBack",
             HistoryEventKind.CopyRemoved => "copyRemoved",
             HistoryEventKind.TitleRemoved => "titleRemoved",
             _ => throw new ArgumentOutOfRangeException(nameof(response), response.Kind, "No such event."),

@@ -732,6 +732,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/titles/{id}/copies/{copyId}/withdrawn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a copy
+         * @description Brief 055. Reads the title's items with their statuses to find the copy, then sets the item's withdrawn to 1 in Koha. A copy that is already withdrawn gets 204, and nothing is written. Otherwise refuses a copy on loan, and then a copy reserved for a patron (rule 1). The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.
+         */
+        post: operations["withdrawCopy"];
+        /**
+         * Put a withdrawn copy back into use
+         * @description Brief 055. Reads the title's items with their statuses to find the copy, then sets the item's withdrawn to 0 in Koha, whatever the copy's other statuses are, also when it is on loan (rule 2). A copy that is not withdrawn gets 204, and nothing is written. The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.
+         */
+        delete: operations["putBackCopy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/titles/{id}/cover": {
         parameters: {
             query?: never;
@@ -1854,8 +1878,8 @@ export interface components {
         };
         /** @description A search of the history for one page (brief 034, part 3, brief 035, part 3, brief 049, part 3, and brief 053, part 3). */
         HistorySearch: {
-            /** @description The chosen events; an empty list means every event. A repeated value counts once (brief 035, rule 1). lostOrFound chooses both markedLost and markedFound. */
-            events: ("checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "lostOrFound" | "copyRemoved" | "titleRemoved")[];
+            /** @description The chosen events; an empty list means every event. A repeated value counts once (brief 035, rule 1). lostOrFound chooses both markedLost and markedFound, and withdrawnOrPutBack both withdrawn and putBack (brief 055, rule 4). */
+            events: ("checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "lostOrFound" | "withdrawnOrPutBack" | "copyRemoved" | "titleRemoved")[];
             /**
              * @description newestFirst lists the newest event first, oldestFirst the oldest; the events and the total are the same (brief 035, rule 2).
              * @enum {string}
@@ -1899,7 +1923,7 @@ export interface components {
              * @description The event. The frontend chooses the words (brief 034, step 3).
              * @enum {string}
              */
-            kind: "checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "markedLost" | "markedFound" | "copyRemoved" | "titleRemoved";
+            kind: "checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "markedLost" | "markedFound" | "withdrawn" | "putBack" | "copyRemoved" | "titleRemoved";
             /** @description Koha's biblio_id of the title, as a decimal string, or null when Koha no longer holds the title or the event names none (brief 034, rule 4). */
             titleId: string | null;
             /** @description 245 $a of the title, or null when it is not known (brief 034, rule 4). */
@@ -6789,6 +6813,195 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
+    withdrawCopy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.
+                 * @example 17
+                 */
+                copyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy is withdrawn in Koha. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid copy identifier",
+                     *       "detail": "The copy identifier must be a valid positive identifier.",
+                     *       "code": "titles.invalid_copy_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no such title, or the title has no copy with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Copy not found",
+                     *       "detail": "No copy was found with identifier 17.",
+                     *       "code": "titles.copy_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "titles.copy_not_found";
+                    };
+                };
+            };
+            /** @description titles.copy_on_loan: the copy is on loan. titles.copy_set_aside: the copy is reserved for a patron; title "Copy reserved", detail "This copy is reserved for a patron. Withdraw it after the reservation is collected or cancelled.". Nothing was written (brief 055, rule 1). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Copy on loan",
+                     *       "detail": "This copy is on loan. Check it in first.",
+                     *       "code": "titles.copy_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "titles.copy_on_loan" | "titles.copy_set_aside";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    putBackCopy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.
+                 * @example 17
+                 */
+                copyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy is not withdrawn in Koha. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid copy identifier",
+                     *       "detail": "The copy identifier must be a valid positive identifier.",
+                     *       "code": "titles.invalid_copy_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no such title, or the title has no copy with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Copy not found",
+                     *       "detail": "No copy was found with identifier 17.",
+                     *       "code": "titles.copy_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "titles.copy_not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
     putTitleCover: {
         parameters: {
             query?: never;
@@ -7367,7 +7580,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title "Check-in refused", detail "The book with barcode {barcode} was not checked in. Tell the maintainer.". The book stays on loan (brief 008, part 5). */
+            /** @description returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title "Check-in refused", detail "The book with barcode {barcode} was not checked in. Tell the maintainer.". A book on loan stays on loan (brief 008, part 5). returns.withdrawn: the copy is withdrawn, and Koha checks in no withdrawn copy; title "Copy withdrawn", detail "The copy with barcode {barcode} is withdrawn. On the title's page, choose Put back under Action first, then check it in if it is on loan." (brief 055, rule 5). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7386,7 +7599,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "returns.not_on_loan" | "returns.refused";
+                        code: "returns.not_on_loan" | "returns.refused" | "returns.withdrawn";
                     };
                 };
             };

@@ -3,7 +3,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Returns.Errors;
 
 /// <summary>
-/// The errors of the return capability (brief 008, part 3; brief 016, part 3).
+/// The errors of the return capability (brief 008, part 3; brief 016, part 3; brief 055, part 3).
 /// </summary>
 public static class ReturnErrorDefinitions
 {
@@ -21,6 +21,10 @@ public static class ReturnErrorDefinitions
 
     public static readonly ApplicationErrorDefinition Refused =
         new("returns.refused", ApplicationErrorCategory.Conflict);
+
+    /// <summary>Koha refused the check-in because the copy is withdrawn (brief 055, rule 5).</summary>
+    public static readonly ApplicationErrorDefinition Withdrawn =
+        new("returns.withdrawn", ApplicationErrorCategory.Conflict);
 
     /// <summary>
     /// Koha found a reservation and did not set the book aside (rule 4). The book is returned, so this is no error
