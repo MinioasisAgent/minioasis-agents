@@ -22,8 +22,8 @@ public static class PatronErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidGender =
         new("patrons.invalid_gender", ApplicationErrorCategory.Validation);
 
-    public static readonly ApplicationErrorDefinition InvalidIc =
-        new("patrons.invalid_ic", ApplicationErrorCategory.Validation);
+    public static readonly ApplicationErrorDefinition InvalidIdNumber =
+        new("patrons.invalid_id_number", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidMobile =
         new("patrons.invalid_mobile", ApplicationErrorCategory.Validation);
@@ -41,8 +41,8 @@ public static class PatronErrorDefinitions
     public static readonly ApplicationErrorDefinition UnusableMembershipLength =
         new("patrons.unusable_membership_length", ApplicationErrorCategory.Validation);
 
-    public static readonly ApplicationErrorDefinition IcAlreadyRegistered =
-        new("patrons.ic_already_registered", ApplicationErrorCategory.Conflict);
+    public static readonly ApplicationErrorDefinition IdNumberAlreadyRegistered =
+        new("patrons.id_number_already_registered", ApplicationErrorCategory.Conflict);
 
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("patrons.invalid_identifier", ApplicationErrorCategory.Validation);

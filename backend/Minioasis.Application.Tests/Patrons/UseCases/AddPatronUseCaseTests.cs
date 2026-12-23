@@ -31,7 +31,7 @@ public sealed class AddPatronUseCaseTests
         Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 0m, EnrolmentFeePayment.None, 0m), result.Value);
         Assert.Equal(["add"], patrons.Calls);
         Assert.Equal("Mei Ling", patrons.LastPatron!.Details.FirstName);
-        Assert.Equal("900101011234", patrons.LastPatron.Details.Ic);
+        Assert.Equal("900101011234", patrons.LastPatron.Details.IdNumber);
     }
 
     [Theory]
@@ -165,7 +165,7 @@ public sealed class AddPatronUseCaseTests
 
     public static TheoryData<AddPatronOutcome, string> CreateFailures => new()
     {
-        { AddPatronOutcome.IcAlreadyRegistered, "patrons.ic_already_registered" },
+        { AddPatronOutcome.IdNumberAlreadyRegistered, "patrons.id_number_already_registered" },
     };
 
     [Theory]
@@ -184,13 +184,13 @@ public sealed class AddPatronUseCaseTests
     }
 
     [Fact]
-    public async Task Behavior_09_a_duplicate_ic_is_a_conflict()
+    public async Task Behavior_09_a_duplicate_id_number_is_a_conflict()
     {
-        patrons = new FakeAddPatronGateway(AddPatronGatewayResult.Failed(AddPatronOutcome.IcAlreadyRegistered));
+        patrons = new FakeAddPatronGateway(AddPatronGatewayResult.Failed(AddPatronOutcome.IdNumberAlreadyRegistered));
 
         var result = await ExecuteAsync(PatronRequests.Valid());
 
-        Assert.Same(PatronErrorDefinitions.IcAlreadyRegistered, result.Error!.Definition);
+        Assert.Same(PatronErrorDefinitions.IdNumberAlreadyRegistered, result.Error!.Definition);
         Assert.Equal(ApplicationErrorCategory.Conflict, result.Error.Definition.Category);
     }
 

@@ -33,11 +33,12 @@ public sealed class AdvancedSearchTestKohaChecks
 
     /// <summary>
     /// Rules 1 to 3: Address 1 by two words in another letter case and Date enrolled from and to find the one patron
-    /// that meets both; a patron with the same address enrolled earlier is left out. The IC matches two words that are
-    /// both contained in the one IC, and not a word that is not.
+    /// that meets both; a patron with the same address enrolled earlier is left out. The ID matches two words that are
+    /// both contained in the one ID, and not a word that is not. Brief 054, rule 4: the ID matches the attribute
+    /// <c>IDNUMBER</c> only, so the value of the earlier patron's old attribute <c>IC</c> finds nothing.
     /// </summary>
     [Fact]
-    public async Task Rules_025_1_to_3_find_a_patron_by_address_1_and_date_enrolled_and_by_words_of_the_ic()
+    public async Task Rules_025_1_to_3_and_054_4_find_a_patron_by_address_1_and_date_enrolled_and_by_words_of_the_id_and_not_by_an_old_ic()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -47,7 +48,7 @@ public sealed class AdvancedSearchTestKohaChecks
         var address = $"12 Jalan ADV{unique} Ampang";
 
         var enrolled = await CreatePatronAsync(client, patrons, unique, "Ann", address, "2026-12-05", $"MA{unique}X9");
-        await CreatePatronAsync(client, patrons, unique, "Ben", address, "2025-01-10", ic: null);
+        await CreatePatronAsync(client, patrons, unique, "Ben", address, "2025-01-10", idNumber: null, oldIc: $"MB{unique}");
 
         var both = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { AddressLine1 = $"ampang adv{unique.ToLowerInvariant()}" });
         Assert.Equal(2, both.Total);
@@ -61,15 +62,16 @@ public sealed class AdvancedSearchTestKohaChecks
         Assert.Equal(1, found.Total);
         Assert.Equal(Id(enrolled), Assert.Single(found.Patrons).Id);
 
-        var byIc = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { Ic = $"x9 ma{unique[..6]} {unique[6..].ToLowerInvariant()}" });
-        Assert.Equal(Id(enrolled), Assert.Single(byIc.Patrons).Id);
-        Assert.Empty((await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { Ic = $"MA{unique} ZZ" })).Patrons);
+        var byIdNumber = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { IdNumber = $"x9 ma{unique[..6]} {unique[6..].ToLowerInvariant()}" });
+        Assert.Equal(Id(enrolled), Assert.Single(byIdNumber.Patrons).Id);
+        Assert.Empty((await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { IdNumber = $"MA{unique} ZZ" })).Patrons);
+        Assert.Empty((await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { IdNumber = $"MB{unique}" })).Patrons);
     }
 
     /// <summary>
     /// Brief 042, rules 1 and 2: of two patrons with the last name of the run, the first is terminated with the use case
     /// of brief 030. The last name with Terminated finds only the first, and without it finds both. Terminated beside the
-    /// IC, which is also an extended attribute, still finds the first (decision 3).
+    /// ID, which is also an extended attribute, still finds the first (decision 3).
     /// </summary>
     [Fact]
     public async Task Brief_042_rules_1_and_2_terminated_finds_only_the_terminated_patron()
@@ -83,7 +85,7 @@ public sealed class AdvancedSearchTestKohaChecks
         var address = $"1 Jalan TRM{unique}";
 
         var terminated = await CreatePatronAsync(client, patrons, unique, "Ann", address, "2026-12-05", $"MT{unique}");
-        var active = await CreatePatronAsync(client, patrons, unique, "Ben", address, "2026-12-05", ic: null);
+        var active = await CreatePatronAsync(client, patrons, unique, "Ben", address, "2026-12-05", idNumber: null);
         var termination = await host.Resolve<TerminatePatronUseCase>()
             .ExecuteAsync(new TerminatePatronRequest(Id(terminated), "rules_broken", 0m), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
@@ -97,8 +99,8 @@ public sealed class AdvancedSearchTestKohaChecks
         Assert.Equal(2, both.Total);
         Assert.Equal([Id(terminated), Id(active)], both.Patrons.Select(patron => patron.Id));
 
-        var byIc = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { Ic = $"MT{unique}", Terminated = true });
-        Assert.Equal(Id(terminated), Assert.Single(byIc.Patrons).Id);
+        var byIdNumber = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { IdNumber = $"MT{unique}", Terminated = true });
+        Assert.Equal(Id(terminated), Assert.Single(byIdNumber.Patrons).Id);
     }
 
     /// <summary>
@@ -122,8 +124,8 @@ public sealed class AdvancedSearchTestKohaChecks
             .Select(category => category.GetProperty("patron_category_id").GetString()!).ToList();
         Assert.True(staffCodes.Count > 0, "The test Koha holds no patron category of the type Staff.");
 
-        var patron = await CreatePatronAsync(client, patrons, unique, "Ann", address, "2026-12-05", ic: null);
-        var staff = await CreatePatronAsync(client, patrons, unique, "Ben", address, "2026-12-05", ic: null, staffCodes[0]);
+        var patron = await CreatePatronAsync(client, patrons, unique, "Ann", address, "2026-12-05", idNumber: null);
+        var staff = await CreatePatronAsync(client, patrons, unique, "Ben", address, "2026-12-05", idNumber: null, staffCodes[0]);
         var card = (await patrons.GetAsync(patron)).GetProperty("cardnumber").GetString()!;
         var staffCard = (await patrons.GetAsync(staff)).GetProperty("cardnumber").GetString()!;
         Assert.True(
@@ -352,7 +354,8 @@ public sealed class AdvancedSearchTestKohaChecks
 
     /// <summary>
     /// Creates a patron of <paramref name="category"/>, or of the patron type <c>FREE</c>, with <c>addPatron</c>, without
-    /// the application, and records it for the clean-up.
+    /// the application, and records it for the clean-up. The ID is the attribute <c>IDNUMBER</c>, and
+    /// <paramref name="oldIc"/> an old attribute <c>IC</c>.
     /// </summary>
     private static async Task<int> CreatePatronAsync(
         HttpClient client,
@@ -361,8 +364,9 @@ public sealed class AdvancedSearchTestKohaChecks
         string firstName,
         string address,
         string dateEnrolled,
-        string? ic,
-        string category = PatronType)
+        string? idNumber,
+        string category = PatronType,
+        string? oldIc = null)
     {
         var body = new Dictionary<string, object>
         {
@@ -374,9 +378,28 @@ public sealed class AdvancedSearchTestKohaChecks
             ["date_enrolled"] = dateEnrolled,
             ["expiry_date"] = "2099-12-31",
         };
-        if (ic is not null)
+        var attributes = new List<object>();
+        if (idNumber is not null)
         {
-            body["extended_attributes"] = new[] { new { type = "IC", value = ic } };
+            attributes.Add(new
+            {
+                type = "IDNUMBER",
+                value = idNumber
+            });
+        }
+
+        if (oldIc is not null)
+        {
+            attributes.Add(new
+            {
+                type = "IC",
+                value = oldIc
+            });
+        }
+
+        if (attributes.Count > 0)
+        {
+            body["extended_attributes"] = attributes;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "patrons") { Content = JsonContent.Create(body) };

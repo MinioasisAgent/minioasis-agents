@@ -2,7 +2,7 @@ import { createElement, type FunctionComponent, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
-import { noAnswer } from "@/api/failure";
+import { noAnswer, type Failure } from "@/api/failure";
 import { Dialog } from "@/components/ui/dialog";
 import {
   fillInFieldsReason,
@@ -22,7 +22,7 @@ import {
   AddPatronTypeForm,
   ChangePatronTypeForm,
 } from "@/patronTypes/PatronTypeForms";
-import { PatronFields, PatronForm } from "@/patrons/PatronForm";
+import { PatronFields, PatronForm, SaveFailure } from "@/patrons/PatronForm";
 import { emptySearchQuery } from "@/lib/searchQuery";
 import { patronsMemory, patronsView } from "@/patrons/patronsList";
 import {
@@ -286,7 +286,7 @@ test("every message shows directly below its field, all at once, and marks the f
   const problems = patronFormProblems(
     {
       ...emptyForm(),
-      ic: "!",
+      idNumber: "!",
       email: "mei@",
       note: "<b>",
     },
@@ -358,6 +358,43 @@ test("before staff choose Add patron, the form is not read-only and says nothing
   expect(html).not.toContain("Adding the patron…");
 });
 
+const searchForTheId =
+  "The patron may have been added. Before you choose Add patron again, search for the ID in Patrons. If the patron is listed, the add worked: do not add again, and check the enrolment fee on the patron's Fines tab. If not, choose Add patron again.";
+
+const addPatronFailure = (failure: Failure) =>
+  renderToStaticMarkup(
+    createElement(SaveFailure, {
+      failure,
+      afterServerFailure: addPatronKind.afterServerFailure,
+    }),
+  );
+
+test("after a server failure or no usable answer to Add patron, the failure is followed by the line that says to search for the ID in Patrons (brief 054, part 2)", () => {
+  for (const [failure, shown] of [
+    [{ kind: "internal", status: 500 }, "Internal error"],
+    [noAnswer, "No answer from Minioasis"],
+  ] satisfies [Failure, string][]) {
+    const html = addPatronFailure(failure);
+
+    expect(html).toContain(shown);
+    expect(html).toContain(searchForTheId.replaceAll("'", "&#x27;"));
+  }
+});
+
+test("after Add patron is refused because another patron has the ID, the failure has no line about Patrons (brief 054, part 3)", () => {
+  const html = addPatronFailure({
+    kind: "problem",
+    status: 409,
+    title: "ID already registered",
+    detail: "Another patron already has this ID.",
+    code: "patrons.id_number_already_registered",
+  });
+
+  expect(html).toContain("ID already registered");
+  expect(html).toContain("Another patron already has this ID.");
+  expect(html).not.toContain("search for the ID in Patrons");
+});
+
 test("Add patron has no date and no group, names the address lines as brief 024 does, and starts with State — and Country Malaysia (brief 024, steps 4 to 7, and brief 028, step 5)", () => {
   const html = addPatronFields(false, {});
 
@@ -372,7 +409,7 @@ test("Add patron has no date and no group, names the address lines as brief 024 
     // The labels of the two choices of Gender, which hold their buttons first.
     "",
     "",
-    "IC",
+    "ID",
     "Mobile",
     "Email",
     "Address 1",
@@ -399,7 +436,7 @@ const filledPatron = (patronTypeId: string): PatronFormValues => ({
   lastName: "Tan",
   patronTypeId,
   gender: "female",
-  ic: "900101-01-1234",
+  idNumber: "900101-01-1234",
   mobile: "012-345 6789",
 });
 
@@ -568,9 +605,9 @@ test("the patrons list draws the field, Add patron, and the table's headings at 
   expect(html).not.toContain("Loading");
   expect(html).toContain(">Patrons</h1>");
   expect(html).toMatch(/<a[^>]*href="\/patrons\/new"[^>]*>.*Add patron<\/a>/);
-  expect(html).toContain("Card number, name, IC or mobile");
+  expect(html).toContain("Card number, name, ID or mobile");
   expect(openingTags(html, "input")[0]).toMatch(/autofocus/i);
-  expect(html).toMatch(/<th\b[^>]*>Name, gender and IC</);
+  expect(html).toMatch(/<th\b[^>]*>Name, gender and ID</);
   expect(openingTags(html, "tbody")).toHaveLength(1);
   expect(html).not.toContain("<td");
   expect(html).not.toContain("Total:");
@@ -592,7 +629,7 @@ test("Back to the patrons list shows the same text, page, and rows, and the name
             firstName: "Mei Ling",
             lastName: "Tan",
             chineseName: null,
-            ic: "900101-01-1234",
+            idNumber: "900101-01-1234",
             mobile: null,
             patronTypeName: "Adult",
             expiryDate: "2025-01-31",
@@ -686,7 +723,7 @@ test("each history entry of the patrons list gets its own page, so that choosing
   );
 
   expect(keys).toEqual(["sidebar"]);
-  expect(html).toContain("Card number, name, IC or mobile");
+  expect(html).toContain("Card number, name, ID or mobile");
 });
 
 /** The patrons page, shown again with a remembered list of no patrons for `text`. */
@@ -764,7 +801,7 @@ test("Back to the patrons list shows the same advanced search: its form, values,
     ),
   );
 
-  expect(html).not.toContain("Card number, name, IC or mobile");
+  expect(html).not.toContain("Card number, name, ID or mobile");
   expect(html).toContain(">Address 1</label>");
   expect(html).toContain('value="Jalan Ipoh"');
   expect(html).toContain('value="2026-01-01"');

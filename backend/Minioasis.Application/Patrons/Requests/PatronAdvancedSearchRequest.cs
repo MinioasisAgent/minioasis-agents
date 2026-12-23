@@ -26,7 +26,7 @@ public sealed record PatronAdvancedSearchRequest
         get; init;
     }
 
-    public string? Ic
+    public string? IdNumber
     {
         get; init;
     }

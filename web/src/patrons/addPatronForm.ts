@@ -22,7 +22,7 @@ export interface PatronDetailsValues {
   lastName: string;
   chineseName: string;
   gender: "" | "male" | "female";
-  ic: string;
+  idNumber: string;
   mobile: string;
   email: string;
   addressLine1: string;
@@ -48,7 +48,7 @@ export const detailsOrder: readonly PatronDetailsField[] = [
   "lastName",
   "chineseName",
   "gender",
-  "ic",
+  "idNumber",
   "mobile",
   "email",
   "addressLine1",
@@ -72,7 +72,8 @@ export const formOrder: readonly PatronField[] = [
 export const requiredMessage = "This field is required.";
 
 /** The messages of brief 003, part 3, that the form repeats (brief 005, part 3). */
-export const icMessage = "The IC must have from 1 to 32 letters and digits.";
+export const idNumberMessage =
+  "The ID must have from 1 to 32 letters and digits.";
 export const mobileMessage =
   "The mobile number must have from 1 to 32 characters.";
 export const emailMessage = "The email must be a valid email address.";
@@ -127,7 +128,7 @@ export function emptyForm(): PatronFormValues {
     chineseName: "",
     patronTypeId: "",
     gender: "",
-    ic: "",
+    idNumber: "",
     mobile: "",
     email: "",
     addressLine1: "",
@@ -176,7 +177,7 @@ export function patronDetailsProblems(
     "firstName",
     "lastName",
     "gender",
-    "ic",
+    "idNumber",
     "mobile",
   ] as const) {
     if (text(field) === "") {
@@ -185,10 +186,10 @@ export function patronDetailsProblems(
   }
 
   if (
-    problems.ic === undefined &&
-    !/^[A-Za-z0-9]{1,32}$/.test(text("ic").replace(/[ -]/g, ""))
+    problems.idNumber === undefined &&
+    !/^[A-Za-z0-9]{1,32}$/.test(text("idNumber").replace(/[ -]/g, ""))
   ) {
-    problems.ic = icMessage;
+    problems.idNumber = idNumberMessage;
   }
 
   if (problems.mobile === undefined && text("mobile").length > 32) {
@@ -227,7 +228,7 @@ export function patronUpdateRequest(values: PatronDetailsValues): PatronUpdate {
     firstName: values.firstName,
     lastName: values.lastName,
     gender: values.gender,
-    ic: values.ic,
+    idNumber: values.idNumber,
     mobile: values.mobile,
   };
   for (const field of optionalFields) {
@@ -263,7 +264,7 @@ const fieldOfCode: Readonly<Record<string, PatronField>> = {
   "patrons.invalid_chinese_name": "chineseName",
   "patrons.invalid_patron_type": "patronTypeId",
   "patrons.invalid_gender": "gender",
-  "patrons.invalid_ic": "ic",
+  "patrons.invalid_id_number": "idNumber",
   "patrons.invalid_mobile": "mobile",
   "patrons.invalid_email": "email",
   "patrons.invalid_address": "addressLine1",

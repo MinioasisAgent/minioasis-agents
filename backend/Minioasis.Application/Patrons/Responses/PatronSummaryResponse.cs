@@ -13,7 +13,7 @@ public sealed record PatronSummaryResponse(
     string? FirstName,
     string? LastName,
     string? ChineseName,
-    string? Ic,
+    string? IdNumber,
     string? Mobile,
     string PatronTypeName,
     PatronGender? Gender,

@@ -11,7 +11,7 @@ const patron: PatronSummary = {
   firstName: "Mei Ling",
   lastName: "Tan",
   chineseName: "陈美玲",
-  ic: "900101-01-1234",
+  idNumber: "900101-01-1234",
   mobile: "012-345 6789",
   patronTypeName: "Adult",
   expiryDate: "2027-12-04",
@@ -35,7 +35,7 @@ describe("a row of the table (step 4)", () => {
     expect(patronRow(patron)).toEqual({
       id: "42",
       name: { link: "/patrons/42", text: "Tan, Mei Ling 陈美玲 (0123)" },
-      genderAndIc: "Female · 900101-01-1234",
+      genderAndIdNumber: "Female · 900101-01-1234",
       mobile: "012-345 6789",
       patronType: "Adult",
       membership: "2026-12-05 to 2027-12-04",
@@ -51,7 +51,7 @@ describe("a row of the table (step 4)", () => {
       firstName: null,
       lastName: "",
       chineseName: null,
-      ic: null,
+      idNumber: null,
       mobile: "",
       gender: null,
       dateEnrolled: null,
@@ -61,7 +61,7 @@ describe("a row of the table (step 4)", () => {
     expect(row).toMatchObject({
       // A dash is never a link (brief 052, rule 2).
       name: { link: undefined, text: dash },
-      genderAndIc: `${dash} · ${dash}`,
+      genderAndIdNumber: `${dash} · ${dash}`,
       mobile: dash,
       membership: `${dash} to ${dash}`,
       note: undefined,

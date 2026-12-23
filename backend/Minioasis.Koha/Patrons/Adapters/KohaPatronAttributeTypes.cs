@@ -5,8 +5,12 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// </summary>
 internal static class KohaPatronAttributeTypes
 {
-    /// <summary>The type that holds the patron's IC. The code is fixed (brief 003, part 4).</summary>
-    public const string Ic = "IC";
+    /// <summary>
+    /// The type that holds the patron's ID (brief 054, part 3). It is unique and not repeatable (<c>koha-config.md</c>).
+    /// It replaced the type <c>IC</c> of brief 003, part 4, which Minioasis no longer reads, and which an edit sends back
+    /// unchanged (brief 054, rule 3).
+    /// </summary>
+    public const string IdNumber = "IDNUMBER";
 
     /// <summary>
     /// The type that holds the patron type booked at a renewal and the day it starts (brief 029, rule 7, and decision

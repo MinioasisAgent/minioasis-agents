@@ -13,7 +13,7 @@ public sealed class PatronSearchTests
     {
         Assert.True(PatronSearch.TryCreate(text, out var search));
         Assert.True(search.MatchesEveryPatron);
-        Assert.Equal((string.Empty, null, null), (search.Text, search.CardNumber, search.Ic));
+        Assert.Equal((string.Empty, null, null), (search.Text, search.CardNumber, search.IdNumber));
         Assert.Empty(search.NameWords);
     }
 
@@ -61,10 +61,10 @@ public sealed class PatronSearchTests
     [InlineData("a\tb　c", "a\tb　c")]
     [InlineData("-", null)]
     [InlineData("- -", null)]
-    public void Rule_006_2_2_the_ic_is_the_text_without_spaces_and_hyphens(string text, string? expected)
+    public void Rule_006_2_2_the_id_number_is_the_text_without_spaces_and_hyphens(string text, string? expected)
     {
         Assert.True(PatronSearch.TryCreate(text, out var search));
-        Assert.Equal(expected, search.Ic);
+        Assert.Equal(expected, search.IdNumber);
     }
 
     [Fact]

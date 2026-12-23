@@ -14,7 +14,8 @@ namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
 /// The checks of brief 003 against the test Koha (TS-013): behaviors 1, 9, 10, 13, 21, 23, and 25; of brief
-/// 009: rules 4, 5, and 7; of brief 017: rule 1; and of brief 028: rules 1, 3, 4, and 5. They run the use cases of Application with the Koha integration, as Api does. They skip themselves when the five
+/// 009: rules 4, 5, and 7; of brief 017: rule 1; of brief 028: rules 1, 3, 4, and 5; and of brief 054: rules 1, 2, 3,
+/// and 5. They run the use cases of Application with the Koha integration, as Api does. They skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent, and each check deletes the patrons it creates. The checks of behaviors
 /// 1, 9, 10, 13, 14, 21, and 25 need what <c>koha-config.md</c> lists. Each demands only what it uses,
 /// and fails with a message that names what is missing when the test Koha does not hold it. Run them alone with
@@ -31,7 +32,7 @@ public sealed partial class PatronTestKohaChecks
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
 
     [Fact]
-    public async Task Behavior_003_01_adds_a_patron_with_every_field_and_koha_holds_each_field_as_the_mapping_says()
+    public async Task Behavior_003_01_and_rule_054_1_adds_a_patron_with_every_field_and_koha_holds_each_field_as_the_mapping_says()
     {
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
@@ -71,10 +72,14 @@ public sealed partial class PatronTestKohaChecks
         Assert.Equal("Prefers a phone call.", patron.GetProperty("staff_notes").GetString());
         Assert.Equal(TestKohaHost.LibraryId, patron.GetProperty("library_id").GetString());
         Assert.Matches(UseridPattern(), patron.GetProperty("userid").GetString()!);
-        var ic = Assert.Single(
+        // Brief 054, rule 1: the ID is the attribute IDNUMBER, and no attribute IC is sent.
+        var idNumber = Assert.Single(
+            patron.GetProperty("extended_attributes").EnumerateArray(),
+            attribute => attribute.GetProperty("type").GetString() == "IDNUMBER");
+        Assert.Equal(NormalizedIdNumber(unique), idNumber.GetProperty("value").GetString());
+        Assert.DoesNotContain(
             patron.GetProperty("extended_attributes").EnumerateArray(),
             attribute => attribute.GetProperty("type").GetString() == "IC");
-        Assert.Equal(NormalizedIc(unique), ic.GetProperty("value").GetString());
 
         var create = Assert.Single(host.Api.Exchanges, exchange => exchange.Method == HttpMethod.Post);
         Assert.Equal("1", create.KohaHeaders["x-confirm-not-duplicate"]);
@@ -83,7 +88,7 @@ public sealed partial class PatronTestKohaChecks
     }
 
     [Fact]
-    public async Task Behavior_003_09_refuses_a_second_patron_with_the_same_ic_and_koha_holds_no_second_patron()
+    public async Task Behavior_003_09_and_rule_054_5_refuse_a_second_patron_with_the_same_id_and_koha_holds_no_second_patron()
     {
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
@@ -96,17 +101,17 @@ public sealed partial class PatronTestKohaChecks
         var second = FullRequest(freeType, unique) with
         {
             LastName = $"MOSECOND{unique}",
-            Ic = $"mo-{unique.ToLowerInvariant()}",
+            IdNumber = $"mo-{unique.ToLowerInvariant()}",
         };
         var result = await AddAsync(host, patrons, second);
 
-        Assert.False(result.IsSuccess, "Koha accepted a second patron with the same IC.");
-        Assert.Equal("patrons.ic_already_registered", result.Error.Definition.Code);
+        Assert.False(result.IsSuccess, "Koha accepted a second patron with the same ID.");
+        Assert.Equal("patrons.id_number_already_registered", result.Error.Definition.Code);
         Assert.Empty(await patrons.FindBySurnameAsync($"MOSECOND{unique}"));
     }
 
     [Fact]
-    public async Task Behavior_003_10_adds_two_patrons_with_the_same_names_of_255_characters_and_different_ics()
+    public async Task Behavior_003_10_adds_two_patrons_with_the_same_names_of_255_characters_and_different_ids()
     {
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
@@ -219,7 +224,7 @@ public sealed partial class PatronTestKohaChecks
                 Date(TestKohaHost.Today.AddDays(364)),
                 freeType,
                 PatronGender.Female,
-                NormalizedIc(unique),
+                NormalizedIdNumber(unique),
                 "012-345 6789",
                 "meiling@example.com",
                 "12 Jalan Example",
@@ -368,11 +373,11 @@ public sealed partial class PatronTestKohaChecks
     /// Brief 028, rule 4: an edit sends Koha the stored category, both dates, and <c>statistics_1</c> as it read them,
     /// and Koha keeps them, also when the request names another patron type. The patron is created directly in Koha,
     /// with dates in the past and the group <c>Family</c>, as a migrated patron has.
-    /// The test Koha has no attribute type other than <c>IC</c>, so this check cannot show that Koha keeps another
-    /// attribute.
+    /// Brief 054, rules 2 and 3: the patron holds an old attribute <c>IC</c> and no <c>IDNUMBER</c>, so Minioasis reads no
+    /// ID; the edit writes the ID as <c>IDNUMBER</c>, and Koha keeps the old <c>IC</c> unchanged.
     /// </summary>
     [Fact]
-    public async Task Rule_028_4_an_edit_keeps_the_stored_type_dates_and_group_and_ignores_a_patron_type_in_the_request()
+    public async Task Rules_028_4_054_2_and_054_3_an_edit_keeps_the_stored_type_dates_group_and_old_ic_and_writes_the_id_as_idnumber()
     {
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
@@ -380,8 +385,9 @@ public sealed partial class PatronTestKohaChecks
         var freeType = await FreeTypeAsync(client);
         var paid = await PaidTypeAsync(client);
         var unique = TestKohaPatrons.Unique();
-        var patronId = await CreatePatronAsync(client, patrons, $"MOKEEP{unique}", freeType, "2020-12-30", "Family");
+        var patronId = await CreatePatronAsync(client, patrons, $"MOKEEP{unique}", freeType, "2020-12-30", "Family", $"MOIC{unique}");
         var before = await patrons.GetAsync(patronId);
+        Assert.Null((await ReadAsync(host, patronId.ToString(CultureInfo.InvariantCulture))).IdNumber);
 
         var result = await UpdateAsync(host, patronId.ToString(CultureInfo.InvariantCulture), EditedRequest(paid.Code, unique));
 
@@ -399,13 +405,16 @@ public sealed partial class PatronTestKohaChecks
         Assert.Equal("Family", after.GetProperty("statistics_1").GetString());
         Assert.Equal(before.GetProperty("cardnumber").GetString(), after.GetProperty("cardnumber").GetString());
         Assert.Equal("Zhi Hao", after.GetProperty("firstname").GetString());
-        var ic = Assert.Single(after.GetProperty("extended_attributes").EnumerateArray());
-        Assert.Equal(("IC", $"MOE{unique}"), (ic.GetProperty("type").GetString(), ic.GetProperty("value").GetString()));
+        Assert.Equal(
+            [("IC", $"MOIC{unique}"), ("IDNUMBER", $"MOE{unique}")],
+            after.GetProperty("extended_attributes").EnumerateArray()
+                .Select(attribute => (attribute.GetProperty("type").GetString(), attribute.GetProperty("value").GetString()))
+                .OrderBy(attribute => attribute.Item1, StringComparer.Ordinal));
         Assert.Equal(0m, await patrons.BalanceAsync(patronId));
     }
 
     [Fact]
-    public async Task Rule_009_7_giving_a_patron_another_patrons_ic_is_refused_and_the_record_is_unchanged()
+    public async Task Rules_009_7_and_054_5_giving_a_patron_another_patrons_id_is_refused_and_the_record_is_unchanged()
     {
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
@@ -426,11 +435,11 @@ public sealed partial class PatronTestKohaChecks
             firstPatron.Value.Id,
             EditedRequest(freeType, first) with
             {
-                Ic = NormalizedIc(second)
+                IdNumber = NormalizedIdNumber(second)
             });
 
-        Assert.False(result.IsSuccess, "Koha accepted a second patron with the same IC.");
-        Assert.Equal("patrons.ic_already_registered", result.Error.Definition.Code);
+        Assert.False(result.IsSuccess, "Koha accepted a second patron with the same ID.");
+        Assert.Equal("patrons.id_number_already_registered", result.Error.Definition.Code);
         Assert.Equal(before, await ReadAsync(host, firstPatron.Value.Id));
         Assert.Equal(
             preferredName,
@@ -559,7 +568,7 @@ public sealed partial class PatronTestKohaChecks
 
     /// <summary>
     /// The edit of rule 5: every field changed, and no optional field. The
-    /// IC is <c>MOE</c> followed by <paramref name="unique"/>.
+    /// ID is <c>MOE</c> followed by <paramref name="unique"/>.
     /// </summary>
     private static AddPatronRequest EditedRequest(string patronType, string unique) => new()
     {
@@ -567,7 +576,7 @@ public sealed partial class PatronTestKohaChecks
         LastName = $"MOEDIT{unique}",
         PatronTypeId = patronType,
         Gender = "male",
-        Ic = $"moe-{unique.ToLowerInvariant()}",
+        IdNumber = $"moe-{unique.ToLowerInvariant()}",
         Mobile = "013-999 0000",
     };
 
@@ -598,7 +607,8 @@ public sealed partial class PatronTestKohaChecks
 
     /// <summary>
     /// Creates a patron of the patron type <paramref name="patronType"/> with <c>addPatron</c>, and records it for the
-    /// clean-up. The check calls Koha directly, so that the patron needs no IC and can have any dates and group.
+    /// clean-up. The check calls Koha directly, so that the patron needs no ID and can have any dates and group, and an
+    /// old attribute <c>IC</c> when <paramref name="oldIc"/> is given.
     /// </summary>
     private static async Task<int> CreatePatronAsync(
         HttpClient client,
@@ -606,18 +616,24 @@ public sealed partial class PatronTestKohaChecks
         string lastName,
         string patronType,
         string expiryDate,
-        string? group = null)
+        string? group = null,
+        string? oldIc = null)
     {
-        var body = new
+        var body = new Dictionary<string, object?>
         {
-            firstname = "Mei Ling",
-            surname = lastName,
-            category_id = patronType,
-            library_id = TestKohaHost.LibraryId,
-            date_enrolled = "2019-01-01",
-            expiry_date = expiryDate,
-            statistics_1 = group,
+            ["firstname"] = "Mei Ling",
+            ["surname"] = lastName,
+            ["category_id"] = patronType,
+            ["library_id"] = TestKohaHost.LibraryId,
+            ["date_enrolled"] = "2019-01-01",
+            ["expiry_date"] = expiryDate,
+            ["statistics_1"] = group,
         };
+        if (oldIc is not null)
+        {
+            body["extended_attributes"] = new[] { new { type = "IC", value = oldIc } };
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, "patrons") { Content = JsonContent.Create(body) };
         request.Headers.Add("x-confirm-not-duplicate", "1");
         using var response = await client.SendAsync(request, Cancellation);
@@ -629,15 +645,15 @@ public sealed partial class PatronTestKohaChecks
 
     private static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    /// <summary>The IC of <see cref="FullRequest"/> as Minioasis normalizes it.</summary>
-    private static string NormalizedIc(string unique) => $"MO{unique}";
+    /// <summary>The ID of <see cref="FullRequest"/> as Minioasis normalizes it.</summary>
+    private static string NormalizedIdNumber(string unique) => $"MO{unique}";
 
     private static AddPatronRequest FullRequest(string patronType, string unique) =>
         RequiredRequest(patronType, unique) with
         {
             LastName = $"MOCHECK{unique}",
             ChineseName = "陈美玲",
-            Ic = $"mo-{unique.ToLowerInvariant()}",
+            IdNumber = $"mo-{unique.ToLowerInvariant()}",
             Email = "meiling@example.com",
             AddressLine1 = "12 Jalan Example",
             AddressLine2 = "Taman Example",
@@ -654,7 +670,7 @@ public sealed partial class PatronTestKohaChecks
         LastName = $"MOCHECK{unique}",
         PatronTypeId = patronType,
         Gender = "female",
-        Ic = $"MO{unique}",
+        IdNumber = $"MO{unique}",
         Mobile = "012-345 6789",
     };
 

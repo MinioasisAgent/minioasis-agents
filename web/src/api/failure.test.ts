@@ -126,12 +126,12 @@ describe("isServerFailureOrNoAnswer", () => {
       true,
     ],
     [
-      "IC already registered",
+      "ID already registered",
       {
         kind: "problem",
         status: 409,
-        title: "IC already registered",
-        code: "patrons.ic_already_registered",
+        title: "ID already registered",
+        code: "patrons.id_number_already_registered",
       },
       false,
     ],
@@ -140,8 +140,8 @@ describe("isServerFailureOrNoAnswer", () => {
       {
         kind: "problem",
         status: 400,
-        title: "Invalid IC",
-        code: "patrons.invalid_ic",
+        title: "Invalid ID",
+        code: "patrons.invalid_id_number",
       },
       false,
     ],

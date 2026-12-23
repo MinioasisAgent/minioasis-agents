@@ -75,7 +75,7 @@ describe("the boxes (step 6)", () => {
       "First name",
       "Last name",
       "Chinese name",
-      "IC",
+      "ID",
       "Mobile",
       "Email",
       "Address 1",

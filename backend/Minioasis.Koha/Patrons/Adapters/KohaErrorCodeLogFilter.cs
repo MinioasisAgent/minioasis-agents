@@ -15,7 +15,7 @@ internal static class KohaErrorCodeLogFilter
 
     /// <summary>
     /// Returns the code when it has only lower-case ASCII letters, digits, and underscores, as Koha's codes do, and
-    /// <c>null</c> otherwise. Anything else could carry text from the request, such as the IC, or forge a log line.
+    /// <c>null</c> otherwise. Anything else could carry text from the request, such as the ID, or forge a log line.
     /// </summary>
     public static string? Filter(string? errorCode) =>
         errorCode is { Length: > 0 and <= MaximumErrorCodeLength } && !errorCode.AsSpan().ContainsAnyExcept(ErrorCodeCharacters)

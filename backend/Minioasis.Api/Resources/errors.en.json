@@ -31,9 +31,9 @@
     "title": "Invalid gender",
     "detail": "Choose Male or Female."
   },
-  "patrons.invalid_ic": {
-    "title": "Invalid IC",
-    "detail": "The IC must have from 1 to 32 letters and digits."
+  "patrons.invalid_id_number": {
+    "title": "Invalid ID",
+    "detail": "The ID must have from 1 to 32 letters and digits."
   },
   "patrons.invalid_mobile": {
     "title": "Invalid mobile number",
@@ -55,9 +55,9 @@
     "title": "No usable membership length",
     "detail": "This patron type has no usable membership length. Tell the maintainer."
   },
-  "patrons.ic_already_registered": {
-    "title": "IC already registered",
-    "detail": "Another patron already has this IC."
+  "patrons.id_number_already_registered": {
+    "title": "ID already registered",
+    "detail": "Another patron already has this ID."
   },
   "patrons.invalid_identifier": {
     "title": "Invalid patron identifier",

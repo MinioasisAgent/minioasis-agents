@@ -148,7 +148,7 @@ export function closeEditAnswer(
 /**
  * The field that a refused save names, with the backend's text, which the
  * page shows below that field (step 7): an invalid field (brief 003, part 2,
- * step 5), or the IC that another patron has (step 6). Any other failure
+ * step 5), or the ID that another patron has (step 6). Any other failure
  * names no field.
  */
 export function fieldMessageOfFailure(
@@ -157,8 +157,8 @@ export function fieldMessageOfFailure(
   const field =
     failure.kind === "problem" &&
     failure.status === 409 &&
-    failure.code === "patrons.ic_already_registered"
-      ? "ic"
+    failure.code === "patrons.id_number_already_registered"
+      ? "idNumber"
       : fieldOfFailure(failure);
   if (field === undefined) {
     return undefined;
@@ -172,7 +172,7 @@ export function fieldMessageOfFailure(
  * - `saved`: the page reads the patron again, the dialog closes, the
  *   summary card shows the values that Koha now holds, and the line under
  *   "Edit" says "Changes saved." (brief 020, part 2, step 3).
- * - `refused`: the backend refused the save, for an invalid field, an IC
+ * - `refused`: the backend refused the save, for an invalid field, an ID
  *   that another patron has, or a patron that no longer exists. The panel
  *   shows the failure, and a field that it names shows the backend's text.
  * - `failed`: a server failure or no answer. The save may have been done, so

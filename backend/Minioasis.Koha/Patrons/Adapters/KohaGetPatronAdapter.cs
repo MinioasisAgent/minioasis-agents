@@ -101,7 +101,7 @@ internal sealed class KohaGetPatronAdapter(
             ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
             PatronTypeId: KohaPatronJson.Text(patron, "category_id"),
             Gender: KohaPatronJson.Gender(patron),
-            Ic: KohaPatronJson.Ic(patron),
+            IdNumber: KohaPatronJson.IdNumber(patron),
             Mobile: KohaPatronJson.Text(patron, "phone"),
             Email: KohaPatronJson.Text(patron, "email"),
             AddressLine1: KohaPatronJson.Text(patron, "address"),

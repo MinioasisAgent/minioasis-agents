@@ -20,7 +20,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// The checks of brief 029 against the test Koha (TS-013). They run the gateway and the use cases of Application with
 /// the Koha integration, as Api does, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// They need the debit type <c>UPGRADE</c> and the patron attribute types <c>NEXT_TYPE</c> (not repeatable) and
-/// <c>IC</c> (<c>koha-config.md</c>), the yearly patron types <c>FREE</c> (fee 0) and <c>SPIKE</c>
+/// <c>IDNUMBER</c> (<c>koha-config.md</c>), the yearly patron types <c>FREE</c> (fee 0) and <c>SPIKE</c>
 /// (fee 30.00), and the monthly patron type <c>MONTHCHECK</c> (fee 10.00), which the check of rule 3 creates when the
 /// test Koha lacks it and keeps for later runs, as the check of brief 023 does with <c>RESCHECK</c>. They create patrons
 /// whose surname starts with CHECK029; the clean-up pays what is left and deletes them.
@@ -146,7 +146,7 @@ public sealed class MembershipTestKohaChecks
         Assert.Equal((Spike, expiry, amount, MembershipPayment.Recorded, (UpgradeStep?)null), (result.Value.PatronTypeId, result.Value.ExpiryDate, result.Value.Amount, result.Value.Payment, result.Value.StoppedAt));
         var record = await patrons.GetAsync(patron);
         Assert.Equal((Spike, Date(expiry)), (Text(record, "category_id"), Text(record, "expiry_date")));
-        Assert.NotNull(AttributeValue(record, "IC"));
+        Assert.NotNull(AttributeValue(record, "IDNUMBER"));
         Assert.Equal([("UPGRADE", amount, 0m)], await DebitsAsync(client, patron));
     }
 
@@ -233,7 +233,7 @@ public sealed class MembershipTestKohaChecks
         var switched = await patrons.GetAsync(patron);
         Assert.Equal((Free, Date(expiry.AddDays(365))), (Text(switched, "category_id"), Text(switched, "expiry_date")));
         Assert.Null(AttributeValue(switched, "NEXT_TYPE"));
-        Assert.NotNull(AttributeValue(switched, "IC"));
+        Assert.NotNull(AttributeValue(switched, "IDNUMBER"));
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class MembershipTestKohaChecks
     }
 
     /// <summary>
-    /// Creates a patron with <c>addPatron</c> from the official contract, with an IC, a phone, an email, and a group, and
+    /// Creates a patron with <c>addPatron</c> from the official contract, with an ID, a phone, an email, and a group, and
     /// records it for the clean-up.
     /// </summary>
     private static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons, string category, DateOnly expiry)
@@ -276,7 +276,7 @@ public sealed class MembershipTestKohaChecks
             phone = "012-345 6789",
             email = "check029@example.com",
             statistics_1 = "G1",
-            extended_attributes = new[] { new { type = "IC", value = $"CHK{unique}" } },
+            extended_attributes = new[] { new { type = "IDNUMBER", value = $"CHK{unique}" } },
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "patrons") { Content = JsonContent.Create(body) };
         request.Headers.Add("x-confirm-not-duplicate", "1");

@@ -16,8 +16,8 @@ public sealed class KohaUpdatePatronAdapterTests
     private const string Library = "BRANCH2";
 
     /// <summary>
-    /// A stored record whose values all differ from those of the request: an old IC, and attributes of the types of
-    /// briefs 029 and 030, one of them repeated.
+    /// A stored record whose values all differ from those of the request: an old ID, an old IC that Minioasis
+    /// no longer reads (brief 054, rule 3), and attributes of the types of briefs 029 and 030, one of them repeated.
     /// </summary>
     private static readonly StoredPatron Stored = new(
         "OLDTYPE",
@@ -28,6 +28,7 @@ public sealed class KohaUpdatePatronAdapterTests
         [
             new PatronAttribute("NEXT_TYPE", "M5 2021-01-01"),
             new PatronAttribute("IC", "OLD900101"),
+            new PatronAttribute("IDNUMBER", "OLD900102"),
             new PatronAttribute("DEFERRED", "17"),
             new PatronAttribute("DEFERRED", "18"),
             new PatronAttribute("TERMINATED", "2026-11-01 rules"),
@@ -40,7 +41,7 @@ public sealed class KohaUpdatePatronAdapterTests
         patron["library_id"] = Library;
         patron["extended_attributes"] = new object[]
         {
-            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IC", ["value"] = "900101011234" },
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IDNUMBER", ["value"] = "900101011234" },
             new Dictionary<string, object?> { ["extended_attribute_id"] = 8, ["type"] = "DEFERRED", ["value"] = "17" },
         };
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
@@ -51,7 +52,7 @@ public sealed class KohaUpdatePatronAdapterTests
         Assert.Equal(
             ("M3", Library, "2026-12-04", "2027-12-04", "FAMILY"),
             (result.CategoryCode, result.LibraryCode, result.DateEnrolled, result.ExpiryDate, result.Group));
-        Assert.Equal([new PatronAttribute("IC", "900101011234"), new PatronAttribute("DEFERRED", "17")], result.Attributes);
+        Assert.Equal([new PatronAttribute("IDNUMBER", "900101011234"), new PatronAttribute("DEFERRED", "17")], result.Attributes);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/patrons/51"), request.Uri);
@@ -82,8 +83,8 @@ public sealed class KohaUpdatePatronAdapterTests
         { "expiry_date a number", "expiry_date", 20271204 },
         { "statistics_1 missing", "statistics_1", Missing },
         { "extended_attributes missing", "extended_attributes", Missing },
-        { "extended_attributes not an array", "extended_attributes", "IC" },
-        { "attribute not an object", "extended_attributes", new object[] { "IC" } },
+        { "extended_attributes not an array", "extended_attributes", "IDNUMBER" },
+        { "attribute not an object", "extended_attributes", new object[] { "IDNUMBER" } },
         { "attribute without a type", "extended_attributes", new object[] { new Dictionary<string, object?> { ["value"] = "1" } } },
         { "attribute value null", "extended_attributes", new object[] { new Dictionary<string, object?> { ["type"] = "DEFERRED", ["value"] = null } } },
     };
@@ -158,7 +159,7 @@ public sealed class KohaUpdatePatronAdapterTests
     }
 
     [Fact]
-    public async Task Rule_009_5_and_028_4_send_the_fields_of_the_request_and_the_stored_values_unchanged()
+    public async Task Rule_009_5_028_4_and_054_3_send_the_fields_of_the_request_and_the_stored_values_unchanged()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(KohaPatrons.FullPatron(51))));
 
@@ -182,10 +183,11 @@ public sealed class KohaUpdatePatronAdapterTests
               "gender": "F",
               "extended_attributes": [
                 { "type": "NEXT_TYPE", "value": "M5 2021-01-01" },
+                { "type": "IC", "value": "OLD900101" },
                 { "type": "DEFERRED", "value": "17" },
                 { "type": "DEFERRED", "value": "18" },
                 { "type": "TERMINATED", "value": "2026-11-01 rules" },
-                { "type": "IC", "value": "900101011234" }
+                { "type": "IDNUMBER", "value": "900101011234" }
               ],
               "phone": "012-345 6789",
               "email": "meiling@example.com",
@@ -229,7 +231,7 @@ public sealed class KohaUpdatePatronAdapterTests
               "category_id": "M3",
               "statistics_1": null,
               "gender": "M",
-              "extended_attributes": [{ "type": "IC", "value": "900101011234" }],
+              "extended_attributes": [{ "type": "IDNUMBER", "value": "900101011234" }],
               "phone": "012-345 6789",
               "email": null,
               "address": null,
@@ -247,13 +249,13 @@ public sealed class KohaUpdatePatronAdapterTests
         Assert.Contains("\"email\":null", body, StringComparison.Ordinal);
     }
 
-    /// <summary>The answers that the change uses: a change, an IC that is already registered, and a patron that Koha does not have.</summary>
+    /// <summary>The answers that the change uses: a change, an ID that is already registered, and a patron that Koha does not have.</summary>
     public static TheoryData<string, Func<HttpResponseMessage>, UpdatePatronOutcome> UpdateAnswers => new()
     {
         { "200", () => KohaPatrons.Patron(KohaPatrons.FullPatron(51)), UpdatePatronOutcome.Updated },
         { "200 unreadable", () => KohaResponses.Json(HttpStatusCode.OK, "<html>ok</html>", "text/html"), UpdatePatronOutcome.Updated },
         { "204", () => KohaResponses.Status(HttpStatusCode.NoContent), UpdatePatronOutcome.Updated },
-        { "400 attribute_not_unique", KohaPatrons.IcNotUnique, UpdatePatronOutcome.IcAlreadyRegistered },
+        { "400 attribute_not_unique", KohaPatrons.IdNumberNotUnique, UpdatePatronOutcome.IdNumberAlreadyRegistered },
         { "404 not_found", KohaPatrons.PatronNotFound, UpdatePatronOutcome.NotFound },
     };
 
@@ -263,7 +265,7 @@ public sealed class KohaUpdatePatronAdapterTests
         { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), "koha.unavailable" },
         { "201", () => KohaResponses.Status(HttpStatusCode.Created), "koha.invalid_response" },
         { "400 without error_code", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Given category_id does not exist"}"""), "koha.invalid_response" },
-        { "400 invalid_attribute_type", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Tried to use an invalid attribute type. type=IC","error_code":"invalid_attribute_type"}"""), "koha.invalid_response" },
+        { "400 invalid_attribute_type", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Tried to use an invalid attribute type. type=IDNUMBER","error_code":"invalid_attribute_type"}"""), "koha.invalid_response" },
         { "400 errors list", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"Expected string - got null.","path":"/body/surname"}],"status":400}"""), "koha.invalid_response" },
         { "400 HTML", () => KohaResponses.Json(HttpStatusCode.BadRequest, "<html></html>", "text/html"), "koha.invalid_response" },
         { "404 without error_code", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), "koha.invalid_response" },
@@ -309,7 +311,7 @@ public sealed class KohaUpdatePatronAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
             HttpStatusCode.BadRequest,
-            """{"error":"Tried to use an invalid attribute type. type=IC","error_code":"invalid_attribute_type"}""")));
+            """{"error":"Tried to use an invalid attribute type. type=IDNUMBER","error_code":"invalid_attribute_type"}""")));
 
         await Assert.ThrowsAsync<KohaFailedException>(() => UpdateAsync(host, KohaPatrons.Details()));
 
@@ -387,11 +389,11 @@ public sealed class KohaUpdatePatronAdapterTests
     /// <summary>
     /// Every value of the request and of the record is one that a log line cannot hold by chance
     /// (<see cref="KohaPatrons.Distinctive"/>), and each error text of Koha holds the marker <c>Zqx18KohaText</c> and
-    /// the IC, as Koha's message about an IC that is not unique does.
+    /// the ID, as Koha's message about an ID that is not unique does.
     /// </summary>
     [Theory]
     [InlineData(HttpStatusCode.OK, """{"patron_id":51}""")]
-    [InlineData(HttpStatusCode.BadRequest, """{"error":"Zqx18KohaText type=IC value=ZQX18IC907315","error_code":"attribute_not_unique"}""")]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":"Zqx18KohaText type=IDNUMBER value=ZQX18IC907315","error_code":"attribute_not_unique"}""")]
     [InlineData(HttpStatusCode.BadRequest, """{"error":"Zqx18KohaText ZQX18IC907315 Zqx18FirstName","error_code":"Zqx18 ZQX18IC907315"}""")]
     [InlineData(HttpStatusCode.NotFound, """{"error":"Zqx18KohaText ZQX18IC907315 not found","error_code":"not_found"}""")]
     [InlineData(HttpStatusCode.InternalServerError, """{"error":"Zqx18KohaText ZQX18IC907315 Zqx18LastName"}""")]

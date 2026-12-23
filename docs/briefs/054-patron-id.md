@@ -3,7 +3,7 @@
 
 # 054 — "ID" in place of "IC" for every patron
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, because the patron's ID moves to a new patron attribute, so it is not small. It is not risky, because every write is still the one Koha call of briefs 003 and 009, and nothing else about adding, editing, or finding a patron changes.
 - **Changes data in Koha:** yes
 - **Related:** It changes texts and API names of briefs 003, 005, 006, 009, 016, 017, and 025, and the attribute that brief 028, rule 4, leaves out. Those briefs keep their words; this brief states the change, as brief 046 did for "Check in".

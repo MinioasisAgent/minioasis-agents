@@ -31,7 +31,7 @@ public sealed class UpdatePatronUseCaseTests
         Assert.Equal(42, patrons.UpdatedPatronId!.Value);
         Assert.Equal("BRANCH2", patrons.UpdatedStored!.LibraryCode);
         Assert.Equal("Mei Ling", patrons.UpdatedDetails!.FirstName);
-        Assert.Equal("900101011234", patrons.UpdatedDetails.Ic);
+        Assert.Equal("900101011234", patrons.UpdatedDetails.IdNumber);
         Assert.Equal(1, categories.Calls);
     }
 
@@ -44,7 +44,7 @@ public sealed class UpdatePatronUseCaseTests
             "2020-01-01",
             "2020-12-31",
             "FAMILY",
-            [new PatronAttribute("IC", "OLD1"), new PatronAttribute("NEXT_TYPE", "M5 2021-01-01")]);
+            [new PatronAttribute("IDNUMBER", "OLD1"), new PatronAttribute("NEXT_TYPE", "M5 2021-01-01")]);
         patrons = Gateway(stored);
 
         var result = await ExecuteAsync("42", PatronRequests.Valid());
@@ -92,9 +92,9 @@ public sealed class UpdatePatronUseCaseTests
     [Fact]
     public async Task Rule_009_2_validates_the_body_as_an_add_request_without_calling_koha()
     {
-        var result = await ExecuteAsync("42", PatronRequests.With(nameof(AddPatronRequest.Ic), null));
+        var result = await ExecuteAsync("42", PatronRequests.With(nameof(AddPatronRequest.IdNumber), null));
 
-        AssertFailure(result, PatronErrorDefinitions.InvalidIc);
+        AssertFailure(result, PatronErrorDefinitions.InvalidIdNumber);
         AssertNoKohaCall();
     }
 
@@ -134,7 +134,7 @@ public sealed class UpdatePatronUseCaseTests
     }
 
     [Theory]
-    [InlineData(UpdatePatronOutcome.IcAlreadyRegistered, "patrons.ic_already_registered")]
+    [InlineData(UpdatePatronOutcome.IdNumberAlreadyRegistered, "patrons.id_number_already_registered")]
     [InlineData(UpdatePatronOutcome.NotFound, "patrons.not_found")]
     public async Task Rule_009_7_each_outcome_of_the_change_gives_its_error(UpdatePatronOutcome outcome, string code)
     {
@@ -147,9 +147,9 @@ public sealed class UpdatePatronUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_009_7_an_ic_already_registered_is_a_conflict()
+    public async Task Rule_009_7_an_id_number_already_registered_is_a_conflict()
     {
-        patrons = Gateway(Stored("M3", "BRANCH2"), UpdatePatronOutcome.IcAlreadyRegistered);
+        patrons = Gateway(Stored("M3", "BRANCH2"), UpdatePatronOutcome.IdNumberAlreadyRegistered);
 
         var result = await ExecuteAsync("42", PatronRequests.Valid());
 
