@@ -14,14 +14,17 @@ namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
 /// The checks of briefs 006 and 016 against the test Koha (TS-013). They run the use case of Application with the Koha
-/// integration, as Api does, create patrons with a unique last name, and delete them. They need a patron type and a
-/// category of the type "Staff" in the test Koha (<c>koha-config.md</c> and the service account's own
-/// category). They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
+/// integration, as Api does, create patrons of the patron type <c>FREE</c> with a unique last name, and delete them. They
+/// need the patron type <c>FREE</c> and a category of the type "Staff" in the test Koha (<c>koha-config.md</c> and the
+/// service account's own category). They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
 [Collection(WholeListCollection.Name)]
 public sealed class PatronSearchTestKohaChecks
 {
+    /// <summary>The patron type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>).</summary>
+    private const string PatronType = "FREE";
+
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);
 
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
@@ -39,11 +42,10 @@ public sealed class PatronSearchTestKohaChecks
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
         var categories = await ListAsync(client, "patron_categories?_per_page=-1");
-        var patronType = categories.FirstOrDefault(category => category.GetProperty("category_type").GetString() != "S");
+        var patronType = categories.FirstOrDefault(category => category.GetProperty("patron_category_id").GetString() == PatronType);
         var staffType = categories.FirstOrDefault(category => category.GetProperty("category_type").GetString() == "S");
-        Assert.True(patronType.ValueKind == JsonValueKind.Object, "The test Koha holds no patron type.");
+        Assert.True(patronType.ValueKind == JsonValueKind.Object, $"The test Koha holds no patron type {PatronType}.");
         Assert.True(staffType.ValueKind == JsonValueKind.Object, "The test Koha holds no patron category of the type Staff.");
-        var patronTypeCode = patronType.GetProperty("patron_category_id").GetString()!;
         var staffTypeCode = staffType.GetProperty("patron_category_id").GetString()!;
 
         var unique = TestKohaPatrons.Unique();
@@ -55,7 +57,7 @@ public sealed class PatronSearchTestKohaChecks
             surname = lastName,
             other_name = $"王志豪{unique}",
             phone = $"+60 12-{digits}",
-            category_id = patronTypeCode,
+            category_id = PatronType,
             expiry_date = "2099-12-31",
             gender = "M",
             date_enrolled = "2026-12-05",
@@ -66,7 +68,7 @@ public sealed class PatronSearchTestKohaChecks
         {
             firstname = "Mei Ling",
             surname = lastName,
-            category_id = patronTypeCode,
+            category_id = PatronType,
             expiry_date = "2020-01-01",
             extended_attributes = new[] { new { type = "IC", value = $"MI{unique}" } },
         });
@@ -160,8 +162,6 @@ public sealed class PatronSearchTestKohaChecks
         var categories = await ListAsync(client, "patron_categories?_per_page=-1");
         var staffCodes = categories.Where(category => category.GetProperty("category_type").GetString() == "S")
             .Select(category => category.GetProperty("patron_category_id").GetString()!).ToHashSet(StringComparer.Ordinal);
-        var patronTypeCode = categories.Select(category => category.GetProperty("patron_category_id").GetString()!)
-            .First(code => !staffCodes.Contains(code));
         Assert.NotEmpty(staffCodes);
 
         var unique = TestKohaPatrons.Unique();
@@ -170,7 +170,7 @@ public sealed class PatronSearchTestKohaChecks
         {
             firstname = "Ann",
             surname = lastName,
-            category_id = patronTypeCode,
+            category_id = PatronType,
             expiry_date = "2099-12-31",
             extended_attributes = new[] { new { type = "IDNUMBER", value = $"MA{unique}" } },
         });
@@ -178,7 +178,7 @@ public sealed class PatronSearchTestKohaChecks
         {
             firstname = "Ben",
             surname = lastName,
-            category_id = patronTypeCode,
+            category_id = PatronType,
             expiry_date = "2099-12-31",
             extended_attributes = new[] { new { type = "IDNUMBER", value = $"MB{unique}" } },
         });
@@ -186,7 +186,7 @@ public sealed class PatronSearchTestKohaChecks
         {
             firstname = "Cai",
             surname = lastName,
-            category_id = patronTypeCode,
+            category_id = PatronType,
             expiry_date = "2099-12-31"
         });
         var staff = await CreateAsync(client, patrons, new
