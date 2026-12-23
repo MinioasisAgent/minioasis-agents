@@ -3,7 +3,7 @@
 
 # 055 — Withdraw a copy
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each action is one Koha call that either records the change or records nothing, and staff can repeat it.
 - **Changes data in Koha:** yes
 - **Related:** It puts the actions of a copy on the title's page (briefs 014, 031, and 044) into one dropdown and adds two actions to it. It also adds two events to the history (briefs 034, 035, and 053), and one refusal to check-in (brief 008).
