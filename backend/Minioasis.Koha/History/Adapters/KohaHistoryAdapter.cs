@@ -288,7 +288,8 @@ internal sealed class KohaHistoryAdapter(
     /// <summary>
     /// The log rows of one choice of the filter (rule 3). A change of an item is a change of its lost status when its
     /// <c>diff</c> holds the column <c>"itemlost"</c>; Koha leaves an unchanged column out of <c>diff</c> (test Koha,
-    /// 26.11, 2026-12-13).
+    /// 26.11, 2026-12-13). It is a withdrawal or a putting back when its <c>diff</c> holds <c>"withdrawn"</c> and not
+    /// also <c>"itemlost"</c>, because a row that changes both is "Marked lost" or "Marked found" (brief 055, rule 4).
     /// </summary>
     private static JsonObject Rows(HistoryEventFilter filter) => filter switch
     {
@@ -303,6 +304,16 @@ internal sealed class KohaHistoryAdapter(
             ["action"] = "MODIFY",
             ["info"] = new JsonObject { ["-like"] = "item%" },
             ["diff"] = new JsonObject { ["-like"] = "%\"itemlost\"%" },
+        },
+        HistoryEventFilter.WithdrawnOrPutBack => new JsonObject
+        {
+            ["module"] = "CATALOGUING",
+            ["action"] = "MODIFY",
+            ["info"] = new JsonObject { ["-like"] = "item%" },
+            ["diff"] = new JsonArray(
+                "-and",
+                new JsonObject { ["-like"] = "%\"withdrawn\"%" },
+                new JsonObject { ["-not_like"] = "%\"itemlost\"%" }),
         },
         HistoryEventFilter.CopyRemoved => Row("CATALOGUING", "DELETE", "item"),
         HistoryEventFilter.TitleRemoved => Row("CATALOGUING", "DELETE", new JsonObject { ["-like"] = "biblio%" }),

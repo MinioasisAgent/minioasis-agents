@@ -55,6 +55,7 @@ public sealed class SearchHistoryUseCaseTests
         { "titleAdded", HistoryEventFilter.TitleAdded },
         { "copyAdded", HistoryEventFilter.CopyAdded },
         { "lostOrFound", HistoryEventFilter.LostOrFound },
+        { "withdrawnOrPutBack", HistoryEventFilter.WithdrawnOrPutBack },
         { "copyRemoved", HistoryEventFilter.CopyRemoved },
         { "titleRemoved", HistoryEventFilter.TitleRemoved },
     };
@@ -71,23 +72,23 @@ public sealed class SearchHistoryUseCaseTests
         Assert.Equal([expected], koha.LastQuery!.Events);
     }
 
-    /// <summary>The eight values of <c>events</c> in the contract.</summary>
+    /// <summary>The nine values of <c>events</c> in the contract.</summary>
     private static readonly string[] AllEvents =
-        ["checkedOut", "returned", "renewed", "titleAdded", "copyAdded", "lostOrFound", "copyRemoved", "titleRemoved"];
+        ["checkedOut", "returned", "renewed", "titleAdded", "copyAdded", "lostOrFound", "withdrawnOrPutBack", "copyRemoved", "titleRemoved"];
 
     [Fact]
-    public async Task Part_035_3_several_events_reach_koha_together_and_all_eight_are_accepted()
+    public async Task Parts_035_3_and_055_3_several_events_reach_koha_together_and_all_nine_are_accepted()
     {
         var two = new FakeHistoryGateway();
-        var eight = new FakeHistoryGateway();
+        var nine = new FakeHistoryGateway();
 
         var twoResult = await ExecuteAsync(two, new SearchHistoryRequest(["returned", "checkedOut"], "newestFirst", null, null, null, 1, 20));
-        var eightResult = await ExecuteAsync(eight, new SearchHistoryRequest(AllEvents, "newestFirst", null, null, null, 1, 20));
+        var nineResult = await ExecuteAsync(nine, new SearchHistoryRequest(AllEvents, "newestFirst", null, null, null, 1, 20));
 
         Assert.True(twoResult.IsSuccess);
         Assert.Equal([HistoryEventFilter.CheckedOut, HistoryEventFilter.Returned], two.LastQuery!.Events);
-        Assert.True(eightResult.IsSuccess);
-        Assert.Equal(Enum.GetValues<HistoryEventFilter>(), eight.LastQuery!.Events);
+        Assert.True(nineResult.IsSuccess);
+        Assert.Equal(Enum.GetValues<HistoryEventFilter>(), nine.LastQuery!.Events);
     }
 
     [Fact]
@@ -226,7 +227,7 @@ public sealed class SearchHistoryUseCaseTests
         { "empty event", new SearchHistoryRequest([string.Empty], "newestFirst", null, null, null, 1, 20) },
         { "unknown event after a known one", new SearchHistoryRequest(["returned", "renewal"], "newestFirst", null, null, null, 1, 20) },
         { "nine events", new SearchHistoryRequest([.. AllEvents, "returned"], "newestFirst", null, null, null, 1, 20) },
-        { "nine times the same event", new SearchHistoryRequest([.. Enumerable.Repeat("returned", 9)], "newestFirst", null, null, null, 1, 20) },
+        { "ten times the same event", new SearchHistoryRequest([.. Enumerable.Repeat("returned", 10)], "newestFirst", null, null, null, 1, 20) },
         { "unknown order", new SearchHistoryRequest([], "newest", null, null, null, 1, 20) },
         { "order in another case", new SearchHistoryRequest([], "OldestFirst", null, null, null, 1, 20) },
         { "empty order", new SearchHistoryRequest([], string.Empty, null, null, null, 1, 20) },

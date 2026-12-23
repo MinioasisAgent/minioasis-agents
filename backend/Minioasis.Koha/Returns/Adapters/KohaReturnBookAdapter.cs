@@ -46,6 +46,7 @@ internal sealed class KohaReturnBookAdapter(
     private const string FindOperation = "listItems in returns.return";
     private const string Embed = "checkout.patron,item.biblio,hold.patron";
     private const string NotIssued = "not_issued";
+    private const string BlockedWithdrawn = "blocked_withdrawn";
     private const string HoldFound = "hold_found";
     private const string HoldAutoFilled = "hold_auto_filled";
     private const string HoldAutoFillFailed = "hold_auto_fill_failed";
@@ -53,8 +54,9 @@ internal sealed class KohaReturnBookAdapter(
     /// <summary>
     /// The table of rule 3. A 200 with a positive <c>checkout_id</c>, a <c>checkout</c>, and an <c>item</c> is the
     /// return. A 412 <c>confirmation_required</c> whose <c>confirms</c> holds only <c>not_issued</c> is "not on loan",
-    /// and one with any other key is a refusal, as is a 403 <c>checkin_blocked</c>. A 404 <c>not_found</c> is "book not
-    /// found". Every other answer is a failure of brief 001.
+    /// and one with any other key is a refusal. A 403 <c>checkin_blocked</c> whose <c>blockers</c> hold
+    /// <c>blocked_withdrawn</c> is "withdrawn" (brief 055, rule 5), and any other <c>checkin_blocked</c> is a refusal. A
+    /// 404 <c>not_found</c> is "book not found". Every other answer is a failure of brief 001.
     /// </summary>
     public async Task<ReturnBookGatewayResult> ReturnBookAsync(Barcode barcode, CancellationToken cancellationToken)
     {
@@ -95,7 +97,10 @@ internal sealed class KohaReturnBookAdapter(
 
                 return Refused(barcode, status, errorCode, confirms);
             case 403 when errorCode == "checkin_blocked":
-                return Refused(barcode, status, errorCode, Keys(root, "blockers") ?? []);
+                var blockers = Keys(root, "blockers") ?? [];
+                return blockers.Contains(BlockedWithdrawn)
+                    ? ReturnBookGatewayResult.Failed(ReturnBookOutcome.Withdrawn)
+                    : Refused(barcode, status, errorCode, blockers);
             case 404 when errorCode == "not_found":
                 return ReturnBookGatewayResult.Failed(ReturnBookOutcome.BookNotFound);
             default:

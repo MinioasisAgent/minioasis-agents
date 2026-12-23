@@ -58,11 +58,7 @@ public sealed class ReservationTestKohaChecks
         await using var holds = new TitleHolds(client);
 
         // Step 10: the patron type allows one reservation and sets the book aside for four days.
-        await EnsureCategoryAsync(client);
-        var limits = await host.Resolve<SetPatronTypeLimitsUseCase>()
-            .ExecuteAsync(new SetPatronTypeLimitsRequest(Category, 5, 14, 1, 14, 0, 1, PickupDays), Cancellation)
-            .WaitAsync(CheckLimit, Cancellation);
-        Assert.True(limits.IsSuccess, $"Expected the limits, got {limits.Error?.Definition.Code}.");
+        await PreparePatronTypeAsync(host, client);
         var types = await host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
         var type = Assert.Single(types.Value!, candidate => candidate.Id == Category);
         Assert.Equal((1, PickupDays), (type.ReservationsAllowed, type.PickupDays));
@@ -195,6 +191,19 @@ public sealed class ReservationTestKohaChecks
     }
 
     /// <summary>
+    /// Makes sure that the test Koha has <see cref="Category"/>, and lets its patrons borrow and reserve one title. The
+    /// check of brief 055, rule 1, uses it too.
+    /// </summary>
+    internal static async Task PreparePatronTypeAsync(TestKohaHost host, HttpClient client)
+    {
+        await EnsureCategoryAsync(client);
+        var limits = await host.Resolve<SetPatronTypeLimitsUseCase>()
+            .ExecuteAsync(new SetPatronTypeLimitsRequest(Category, 5, 14, 1, 14, 0, 1, PickupDays), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(limits.IsSuccess, $"Expected the limits, got {limits.Error?.Definition.Code}.");
+    }
+
+    /// <summary>
     /// Creates <see cref="Category"/> with <c>addPatronCategory</c> from the official contract when the test Koha lacks
     /// it. Koha's REST API cannot delete it again, so it stays for the next run.
     /// </summary>
@@ -225,7 +234,7 @@ public sealed class ReservationTestKohaChecks
     }
 
     /// <summary>Creates a patron of <see cref="Category"/> with <c>addPatron</c>, and records it for the clean-up.</summary>
-    private static async Task<(int Id, string Surname, string? CardNumber)> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
+    internal static async Task<(int Id, string Surname, string? CardNumber)> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
     {
         var surname = $"MORESERVE{TestKohaPatrons.Unique()}";
         var body = new

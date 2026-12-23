@@ -147,6 +147,7 @@ public sealed class ErrorMessageCatalogTests
         { "returns.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { "returns.book_not_found", "Book not found", "No book has the barcode {barcode}." },
         { "returns.not_on_loan", "Not on loan", "The book with barcode {barcode} is not on loan." },
+        { "returns.withdrawn", "Copy withdrawn", "The copy with barcode {barcode} is withdrawn. On the title's page, choose Put back under Action first, then check it in if it is on loan." },
         { "returns.refused", "Check-in refused", "The book with barcode {barcode} was not checked in. Tell the maintainer." },
     };
 
@@ -206,6 +207,7 @@ public sealed class ErrorMessageCatalogTests
         { "titles.invalid_copy_identifier", "Invalid copy identifier", "The copy identifier must be a valid positive identifier." },
         { "titles.copy_not_found", "Copy not found", "No copy was found with identifier {copyId}." },
         { "titles.has_copies", "Title has copies", "Remove its copies first." },
+        { "titles.copy_set_aside", "Copy reserved", "This copy is reserved for a patron. Withdraw it after the reservation is collected or cancelled." },
         { "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Check it in first." },
         { "titles.copy_reserved", "Copy reserved", "This copy has a reservation. Remove it after the reservation is collected or cancelled." },
         { "titles.copy_not_removed", "Copy not removed", "This copy could not be removed. Tell the maintainer." },

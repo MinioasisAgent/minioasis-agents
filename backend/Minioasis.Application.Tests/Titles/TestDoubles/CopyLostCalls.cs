@@ -15,11 +15,11 @@ internal static class CopyLostCalls
     /// <summary>The status codes of a comma-separated list; an empty list has none.</summary>
     public static string[] Codes(string status) => status.Length == 0 ? [] : status.Split(',');
 
-    public static Task<ApplicationResult<CopyChangedResponse>> LostAsync(FakeCopyLostGateway koha, string id, string copyId) =>
+    public static Task<ApplicationResult<CopyChangedResponse>> LostAsync(FakeCopyStatusGateway koha, string id, string copyId) =>
         new MarkCopyLostUseCase(new CopyLostStatusChange(koha))
             .ExecuteAsync(new MarkCopyLostRequest(id, copyId), TestContext.Current.CancellationToken);
 
-    public static Task<ApplicationResult<CopyChangedResponse>> FoundAsync(FakeCopyLostGateway koha, string id, string copyId) =>
+    public static Task<ApplicationResult<CopyChangedResponse>> FoundAsync(FakeCopyStatusGateway koha, string id, string copyId) =>
         new MarkCopyFoundUseCase(new CopyLostStatusChange(koha))
             .ExecuteAsync(new MarkCopyFoundRequest(id, copyId), TestContext.Current.CancellationToken);
 

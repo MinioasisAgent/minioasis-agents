@@ -137,6 +137,8 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(MarkCopyLostUseCase))]
     [InlineData(typeof(MarkCopyFoundUseCase))]
     [InlineData(typeof(MarkCopyRepairedUseCase))]
+    [InlineData(typeof(WithdrawCopyUseCase))]
+    [InlineData(typeof(PutBackCopyUseCase))]
     public void Registers_each_title_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
@@ -191,6 +193,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(PatronStanding))]
     [InlineData(typeof(LoanRenewal))]
     [InlineData(typeof(CopyLostStatusChange))]
+    [InlineData(typeof(CopyWithdrawnStatusChange))]
     [InlineData(typeof(FinesPatronReader))]
     [InlineData(typeof(LostLoanReader))]
     [InlineData(typeof(DeferralCleanup))]

@@ -13,7 +13,7 @@ namespace Minioasis.Application.Titles.UseCases;
 /// copy's status, refuses a copy on loan (rules 2 and 3), writes nothing when the copy already has the requested
 /// status, and otherwise sends the change one time and never again (rule 4).
 /// </summary>
-public sealed class CopyLostStatusChange(ICopyLostGateway copies)
+public sealed class CopyLostStatusChange(ICopyStatusGateway copies)
 {
     private const string CheckedOutStatus = "checked_out";
     private const string LostStatus = "lost";

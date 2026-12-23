@@ -14,7 +14,7 @@ public sealed class MarkCopyLostUseCaseTests
     [InlineData("")]
     public async Task Rule_031_2_marks_a_copy_that_is_not_lost_and_not_on_loan_as_lost_once(string status)
     {
-        var koha = new FakeCopyLostGateway { Status = Codes(status) };
+        var koha = new FakeCopyStatusGateway { Status = Codes(status) };
 
         var result = await LostAsync(koha, "42", "17");
 
@@ -27,7 +27,7 @@ public sealed class MarkCopyLostUseCaseTests
     [InlineData("on_hold,lost")]
     public async Task Rule_031_2_a_copy_that_is_already_lost_succeeds_and_nothing_is_written(string status)
     {
-        var koha = new FakeCopyLostGateway { Status = Codes(status) };
+        var koha = new FakeCopyStatusGateway { Status = Codes(status) };
 
         var result = await LostAsync(koha, "42", "17");
 

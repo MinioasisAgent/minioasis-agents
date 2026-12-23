@@ -41,6 +41,8 @@ public sealed class KohaHistoryAdapterTests
                       { "module": "CATALOGUING", "action": "ADD", "info": { "-like": "biblio%" } },
                       { "module": "CATALOGUING", "action": "ADD", "info": "item" },
                       { "module": "CATALOGUING", "action": "MODIFY", "info": { "-like": "item%" }, "diff": { "-like": "%\"itemlost\"%" } },
+                      { "module": "CATALOGUING", "action": "MODIFY", "info": { "-like": "item%" },
+                        "diff": [ "-and", { "-like": "%\"withdrawn\"%" }, { "-not_like": "%\"itemlost\"%" } ] },
                       { "module": "CATALOGUING", "action": "DELETE", "info": "item" },
                       { "module": "CATALOGUING", "action": "DELETE", "info": { "-like": "biblio%" } } ] } ] }
                     """),
@@ -300,6 +302,33 @@ public sealed class KohaHistoryAdapterTests
         Assert.Equal(HistoryEventKind.MarkedLost, Assert.Single(result.Entries).Kind);
     }
 
+    [Theory]
+    [InlineData("1", HistoryEventKind.Withdrawn)]
+    [InlineData("\"2\"", HistoryEventKind.Withdrawn)]
+    [InlineData("0", HistoryEventKind.PutBack)]
+    [InlineData("\"0\"", HistoryEventKind.PutBack)]
+    public async Task Rule_055_4_a_withdrawn_value_above_0_is_withdrawn_and_0_is_put_back(string newValue, HistoryEventKind expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("1", KohaActionLogs.WithdrawnChanged(245, newValue))));
+
+        var result = await ReadLogAsync(host);
+
+        var at = DateTimeOffset.Parse(KohaActionLogs.At, CultureInfo.InvariantCulture);
+        Assert.Equal(new LoggedEvent(at, expected, CopyNumber: 245), Assert.Single(result.Entries));
+    }
+
+    [Theory]
+    [InlineData("""{"D":{"itemlost":{"O":0,"N":1},"withdrawn":{"O":1,"N":0}}}""", HistoryEventKind.MarkedLost)]
+    [InlineData("""{"D":{"withdrawn":{"O":0,"N":1},"itemlost":{"O":1,"N":0}}}""", HistoryEventKind.MarkedFound)]
+    public async Task Rule_055_4_a_row_that_also_changes_the_lost_status_stays_marked_lost_or_found(string diff, HistoryEventKind expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("1", KohaActionLogs.Row("CATALOGUING", "MODIFY", 245, "item $VAR1", diff))));
+
+        var result = await ReadLogAsync(host);
+
+        Assert.Equal(expected, Assert.Single(result.Entries).Kind);
+    }
+
     [Fact]
     public async Task Rule_034_4_a_removal_whose_diff_cannot_be_read_has_no_barcode_title_or_title_number()
     {
@@ -339,8 +368,9 @@ public sealed class KohaHistoryAdapterTests
         { "not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html>") },
         { "a row that is not an object", () => KohaResponses.Json(HttpStatusCode.OK, "[1]") },
         { "a row of another module", () => KohaActionLogs.Rows("1", KohaActionLogs.Row("MEMBERS", "MODIFY", 1, "{}", null)) },
-        { "an item change without a lost status", () => KohaActionLogs.Rows("1", KohaActionLogs.Row("CATALOGUING", "MODIFY", 1, "item", """{"D":{"timestamp":{"N":"x"}}}""")) },
+        { "an item change without a lost status or a withdrawn status", () => KohaActionLogs.Rows("1", KohaActionLogs.Row("CATALOGUING", "MODIFY", 1, "item", """{"D":{"timestamp":{"N":"x"}}}""")) },
         { "a lost status that is not a number", () => KohaActionLogs.Rows("1", KohaActionLogs.LostStatusChanged(1, "null")) },
+        { "a withdrawn status that is not a number", () => KohaActionLogs.Rows("1", KohaActionLogs.WithdrawnChanged(1, "null")) },
         { "a timestamp without an offset", () => KohaActionLogs.Rows("1", KohaActionLogs.Return(1, 2, "2026-12-14 00:08:00")) },
         { "no total", () => KohaActionLogs.Rows(null) },
         { "a total that is not a number", () => KohaActionLogs.Rows("many") },

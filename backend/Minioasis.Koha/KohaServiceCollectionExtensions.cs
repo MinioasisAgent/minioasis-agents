@@ -109,7 +109,7 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IDeleteTitleGateway, KohaDeleteTitleAdapter>();
         services.AddScoped<IUpdateCopyGateway, KohaUpdateCopyAdapter>();
         services.AddScoped<IDeleteCopyGateway, KohaDeleteCopyAdapter>();
-        services.AddScoped<ICopyLostGateway, KohaCopyLostAdapter>();
+        services.AddScoped<ICopyStatusGateway, KohaCopyStatusAdapter>();
         services.AddScoped<ICopyDamagedGateway, KohaCopyDamagedAdapter>();
         services.AddScoped<ILostLoanGateway, KohaLostLoanAdapter>();
         services.AddScoped<KohaListVendorsAdapter>();

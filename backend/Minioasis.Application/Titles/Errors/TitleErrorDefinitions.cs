@@ -4,7 +4,7 @@ namespace Minioasis.Application.Titles.Errors;
 
 /// <summary>
 /// The errors of the title capability that a client can act on (brief 010, part 3; brief 013, part 3; brief 014, part 3;
-/// brief 026, part 3; brief 031, part 3; brief 032, part 3; brief 048, part 3).
+/// brief 026, part 3; brief 031, part 3; brief 032, part 3; brief 048, part 3; brief 055, part 3).
 /// </summary>
 public static class TitleErrorDefinitions
 {
@@ -95,6 +95,10 @@ public static class TitleErrorDefinitions
 
     public static readonly ApplicationErrorDefinition CopyReserved =
         new("titles.copy_reserved", ApplicationErrorCategory.Conflict);
+
+    /// <summary>A copy that is reserved for a patron and therefore not withdrawn (brief 055, rule 1).</summary>
+    public static readonly ApplicationErrorDefinition CopySetAside =
+        new("titles.copy_set_aside", ApplicationErrorCategory.Conflict);
 
     public static readonly ApplicationErrorDefinition CopyNotRemoved =
         new("titles.copy_not_removed", ApplicationErrorCategory.Conflict);

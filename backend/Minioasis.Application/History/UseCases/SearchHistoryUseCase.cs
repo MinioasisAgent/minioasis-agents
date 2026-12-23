@@ -21,8 +21,8 @@ namespace Minioasis.Application.History.UseCases;
 /// </summary>
 public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalendar calendar) : IUseCase<SearchHistoryRequest, HistoryPageResponse>
 {
-    /// <summary>The most values that <c>events</c> may hold (brief 035, part 3).</summary>
-    private const int MaximumEvents = 8;
+    /// <summary>The most values that <c>events</c> may hold (brief 055, part 3).</summary>
+    private const int MaximumEvents = 9;
 
     /// <summary>The most characters that <c>cardNumber</c> may hold (brief 049, part 3).</summary>
     private const int MaximumCardNumberLength = 20;
@@ -36,7 +36,7 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
     /// <summary>The most copies whose events are read (brief 053, rule 4).</summary>
     private const int MaximumCopies = 50;
 
-    /// <summary>The values of <c>events</c> in the contract, and the events that each chooses (brief 034, step 4).</summary>
+    /// <summary>The values of <c>events</c> in the contract, and the events that each chooses (brief 034, step 4; brief 055, step 5).</summary>
     private static readonly Dictionary<string, HistoryEventFilter> Filters = new(StringComparer.Ordinal)
     {
         ["checkedOut"] = HistoryEventFilter.CheckedOut,
@@ -45,6 +45,7 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
         ["titleAdded"] = HistoryEventFilter.TitleAdded,
         ["copyAdded"] = HistoryEventFilter.CopyAdded,
         ["lostOrFound"] = HistoryEventFilter.LostOrFound,
+        ["withdrawnOrPutBack"] = HistoryEventFilter.WithdrawnOrPutBack,
         ["copyRemoved"] = HistoryEventFilter.CopyRemoved,
         ["titleRemoved"] = HistoryEventFilter.TitleRemoved,
     };
