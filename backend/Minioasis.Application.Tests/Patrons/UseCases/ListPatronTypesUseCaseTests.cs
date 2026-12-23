@@ -146,7 +146,8 @@ public sealed class ListPatronTypesUseCaseTests
     /// <summary>
     /// Brief 051, rule 3: <c>fineCap</c> and <c>fineStopsAtPrice</c> are what Koha holds; <c>fineCapToSet</c> is rule 1
     /// with the deposit and the book limit that Koha holds, null without a deposit above 0 or without a book limit; and
-    /// <c>fineStopsAtPriceToSet</c> is true only when the deposit is not above 0.
+    /// <c>fineStopsAtPriceToSet</c> is true only when the deposit is not above 0 or the book limit that Koha holds is 0. A
+    /// type without a usable book limit and with a deposit above 0 has false, because rule 3 names only those two cases.
     /// </summary>
     [Theory]
     [InlineData(50, 3, "20", "16.67", true, false)]
@@ -158,6 +159,10 @@ public sealed class ListPatronTypesUseCaseTests
     [InlineData(0, 3, null, null, true, true)]
     [InlineData(null, 3, null, null, false, true)]
     [InlineData(50, null, "20", null, false, false)]
+    [InlineData(50, 0, "20", null, false, true)]
+    [InlineData(50, 0, null, null, true, true)]
+    [InlineData(0, 0, null, null, true, true)]
+    [InlineData(0, null, null, null, false, true)]
     public async Task Rule_051_3_gives_the_cap_and_the_price_limit_that_koha_holds_and_that_a_save_would_set(
         int? deposit,
         int? bookLimit,

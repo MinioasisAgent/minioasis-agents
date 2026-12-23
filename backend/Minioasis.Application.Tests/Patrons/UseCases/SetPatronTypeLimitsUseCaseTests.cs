@@ -59,7 +59,7 @@ public sealed class SetPatronTypeLimitsUseCaseTests
     [Fact]
     public async Task Behavior_004_13_names_the_earlier_limit_when_two_are_not_valid()
     {
-        var result = await ExecuteAsync(Koha(), Request("GOLD", "0", "0", "2", "14", "0.5"));
+        var result = await ExecuteAsync(Koha(), Request("GOLD", "100", "0", "2", "14", "0.5"));
 
         Assert.Equal("patron_types.invalid_book_limit", result.Error!.Definition.Code);
     }
@@ -149,7 +149,8 @@ public sealed class SetPatronTypeLimitsUseCaseTests
 
     /// <summary>
     /// Brief 051, rule 2: the deposit of the type's category and the book limit of the request give the cap, and the
-    /// price limit is on only when the deposit is not above 0, whatever Koha holds now.
+    /// price limit is on only when the deposit is not above 0 or the book limit of the request is 0, whatever Koha holds
+    /// now.
     /// </summary>
     [Theory]
     [InlineData(50, "3", "16.67", false)]
@@ -158,6 +159,8 @@ public sealed class SetPatronTypeLimitsUseCaseTests
     [InlineData(1, "3", "0.34", false)]
     [InlineData(0, "3", null, true)]
     [InlineData(null, "3", null, true)]
+    [InlineData(50, "0", null, true)]
+    [InlineData(0, "0", null, true)]
     public async Task Rule_051_2_sets_the_fine_cap_and_the_price_limit_from_the_categorys_deposit_and_the_requests_book_limit(
         int? deposit,
         string bookLimit,

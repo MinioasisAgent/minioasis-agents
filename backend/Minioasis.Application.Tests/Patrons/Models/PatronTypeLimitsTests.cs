@@ -26,7 +26,7 @@ public sealed class PatronTypeLimitsTests
     public void Names_the_first_invalid_limit_of_a_request_to_set_them()
     {
         Assert.False(PatronTypeLimits.TryCreate(
-            new SetPatronTypeLimitsRequest("GOLD", 0, 0, 2, 14, 0.5m, 5, 3),
+            new SetPatronTypeLimitsRequest("GOLD", 100, 0, 2, 14, 0.5m, 5, 3),
             out _,
             out var invalidField));
         Assert.Equal(PatronTypeField.BookLimit, invalidField);
@@ -49,10 +49,10 @@ public sealed class PatronTypeLimitsTests
     [Fact]
     public void Accepts_the_lowest_and_the_highest_value_of_each_limit()
     {
-        Assert.True(TryCreate(["1", "1", "0", "1", "0", "0", "1"], out var lowest, out _));
+        Assert.True(TryCreate(["0", "1", "0", "1", "0", "0", "1"], out var lowest, out _));
         Assert.True(TryCreate(["99", "365", "99", "365", "999.99", "99", "99"], out var highest, out _));
 
-        Assert.Equal((1, 1, 0, 1, 0m), (lowest.BookLimit, lowest.LoanDays, lowest.Renewals, lowest.RenewalDays, lowest.FinePerDay));
+        Assert.Equal((0, 1, 0, 1, 0m), (lowest.BookLimit, lowest.LoanDays, lowest.Renewals, lowest.RenewalDays, lowest.FinePerDay));
         Assert.Equal(
             (99, 365, 99, 365, 999.99m),
             (highest.BookLimit, highest.LoanDays, highest.Renewals, highest.RenewalDays, highest.FinePerDay));
@@ -71,7 +71,7 @@ public sealed class PatronTypeLimitsTests
     {
         { 0, null, PatronTypeField.BookLimit },
         { 0, "1.5", PatronTypeField.BookLimit },
-        { 0, "0", PatronTypeField.BookLimit },
+        { 0, "-1", PatronTypeField.BookLimit },
         { 0, "100", PatronTypeField.BookLimit },
         { 1, null, PatronTypeField.LoanDays },
         { 1, "1.5", PatronTypeField.LoanDays },
@@ -110,7 +110,7 @@ public sealed class PatronTypeLimitsTests
     }
 
     [Theory]
-    [InlineData(new[] { "0", "0", "2", "14", "0.5", "5", "3" }, PatronTypeField.BookLimit)]
+    [InlineData(new[] { "100", "0", "2", "14", "0.5", "5", "3" }, PatronTypeField.BookLimit)]
     [InlineData(new[] { "3", "0", "-1", "14", "0.5", "5", "3" }, PatronTypeField.LoanDays)]
     [InlineData(new[] { "3", "21", "-1", "0", "0.5", "5", "3" }, PatronTypeField.Renewals)]
     [InlineData(new[] { "3", "21", "2", "0", "-1", "5", "3" }, PatronTypeField.RenewalDays)]

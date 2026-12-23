@@ -59,10 +59,14 @@ public sealed class PatronTypeEndpointsTests
             [
                 new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12, Deposit: 50),
                 new PatronCategory("FREE", "Free patron", 0m, IsStaff: false),
+                new PatronCategory("READ", "Reader", 0m, IsStaff: false, MembershipMonths: 12, Deposit: 50),
                 new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
             ],
             Rules =
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineCap: 20m, FineStopsAtPrice: true))],
+            [
+                new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineCap: 20m, FineStopsAtPrice: true)),
+                new PatronTypeRuleEntry("READ", new StoredPatronTypeLimits(0, 21, 2, 14, 0.5m, 0, 3, FineCap: 20m)),
+            ],
         };
         await using var factory = HostWith(koha);
 
@@ -73,7 +77,8 @@ public sealed class PatronTypeEndpointsTests
             """
             [
               {"id":"FREE","name":"Free patron","enrolmentFee":0,"membershipMonths":null,"newMembershipEnd":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"fineCap":null,"fineCapToSet":null,"fineStopsAtPrice":false,"fineStopsAtPriceToSet":true,"reservationsAllowed":null,"pickupDays":null,"deposit":null},
-              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"fineCap":20,"fineCapToSet":16.67,"fineStopsAtPrice":true,"fineStopsAtPriceToSet":false,"reservationsAllowed":5,"pickupDays":3,"deposit":50}
+              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"fineCap":20,"fineCapToSet":16.67,"fineStopsAtPrice":true,"fineStopsAtPriceToSet":false,"reservationsAllowed":5,"pickupDays":3,"deposit":50},
+              {"id":"READ","name":"Reader","enrolmentFee":0,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":0,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"fineCap":20,"fineCapToSet":null,"fineStopsAtPrice":false,"fineStopsAtPriceToSet":true,"reservationsAllowed":0,"pickupDays":3,"deposit":50}
             ]
             """,
             await response.Content.ReadAsStringAsync(Cancellation));
@@ -102,6 +107,28 @@ public sealed class PatronTypeEndpointsTests
         Assert.Equal(50, koha.CreatedType!.Deposit);
         Assert.Equal(16.67m, koha.SetFineCap);
         Assert.False(koha.SetFineStopsAtPrice);
+    }
+
+    [Fact]
+    public async Task Rule_051_1_and_2_the_add_with_a_book_limit_of_0_has_no_fine_cap_and_stops_fines_at_the_price()
+    {
+        var koha = new FakePatronTypeGateways();
+        await using var factory = HostWith(koha);
+        var body = ValidAddBody();
+        body["bookLimit"] = 0;
+
+        using var response = await PostAsync(factory, body);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var answer = JsonNode.Parse(await response.Content.ReadAsStringAsync(Cancellation))!;
+        Assert.Equal(0, (int)answer["bookLimit"]!);
+        Assert.Null(answer["fineCap"]);
+        Assert.Null(answer["fineCapToSet"]);
+        Assert.True((bool)answer["fineStopsAtPrice"]!);
+        Assert.True((bool)answer["fineStopsAtPriceToSet"]!);
+        Assert.Equal(0, koha.SetLimits!.BookLimit);
+        Assert.Null(koha.SetFineCap);
+        Assert.True(koha.SetFineStopsAtPrice);
     }
 
     [Fact]
@@ -175,7 +202,7 @@ public sealed class PatronTypeEndpointsTests
 
     private static readonly (string Property, int Minimum, int Maximum)[] WholeNumbers =
     [
-        ("bookLimit", 1, 99),
+        ("bookLimit", 0, 99),
         ("loanDays", 1, 365),
         ("renewals", 0, 99),
         ("renewalDays", 1, 365),
@@ -265,7 +292,7 @@ public sealed class PatronTypeEndpointsTests
     {
         await using var factory = HostWith(new FakePatronTypeGateways());
         var body = ValidAddBody();
-        body["bookLimit"] = 0;
+        body["bookLimit"] = 100;
         body["loanDays"] = 0;
 
         using var response = await PostAsync(factory, body);
@@ -275,7 +302,7 @@ public sealed class PatronTypeEndpointsTests
             HttpStatusCode.BadRequest,
             "patron_types.invalid_book_limit",
             "Invalid book limit",
-            "The book limit must be a whole number from 1 to 99.");
+            "The book limit must be a whole number from 0 to 99.");
     }
 
     [Theory]
@@ -336,6 +363,24 @@ public sealed class PatronTypeEndpointsTests
         Assert.False(koha.SetFineStopsAtPrice);
     }
 
+    [Fact]
+    public async Task Rule_051_1_and_2_the_change_with_a_book_limit_of_0_removes_the_fine_cap_and_stops_fines_at_the_price()
+    {
+        var koha = new FakePatronTypeGateways
+        {
+            Categories = [new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12, Deposit: 60)],
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await PutAsync(factory, GoldLimitsRoute, JsonBody("""{"bookLimit":0,"loanDays":7,"renewals":1,"renewalDays":5,"finePerDay":1.25,"reservationsAllowed":0,"pickupDays":99}"""));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
+        Assert.Equal(0, koha.SetLimits!.BookLimit);
+        Assert.Null(koha.SetFineCap);
+        Assert.True(koha.SetFineStopsAtPrice);
+    }
+
     public static TheoryData<string, string?> InvalidLimitValues =>
         [.. InvalidValues().Where(value => value.Property is not ("name" or "enrolmentFee" or "membershipMonths" or "deposit"))];
 
@@ -364,6 +409,7 @@ public sealed class PatronTypeEndpointsTests
 
     [Theory]
     [InlineData("bookLimit", "3e0")]
+    [InlineData("bookLimit", "0")]
     [InlineData("loanDays", "2.1e1")]
     [InlineData("renewals", "0")]
     [InlineData("renewalDays", "14.0")]
@@ -385,7 +431,7 @@ public sealed class PatronTypeEndpointsTests
     {
         await using var factory = HostWith(new FakePatronTypeGateways());
         var body = ValidLimitsBody();
-        body["bookLimit"] = 0;
+        body["bookLimit"] = 100;
         body["loanDays"] = 0;
 
         using var response = await PutAsync(factory, GoldLimitsRoute, body);
@@ -395,7 +441,7 @@ public sealed class PatronTypeEndpointsTests
             HttpStatusCode.BadRequest,
             "patron_types.invalid_book_limit",
             "Invalid book limit",
-            "The book limit must be a whole number from 1 to 99.");
+            "The book limit must be a whole number from 0 to 99.");
     }
 
     [Theory]
@@ -566,7 +612,7 @@ public sealed class PatronTypeEndpointsTests
     private static string DetailOf(string code) => code switch
     {
         "patron_types.invalid_name" => "The name must have from 1 to 50 characters.",
-        "patron_types.invalid_book_limit" => "The book limit must be a whole number from 1 to 99.",
+        "patron_types.invalid_book_limit" => "The book limit must be a whole number from 0 to 99.",
         "patron_types.invalid_enrolment_fee" => "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
         "patron_types.invalid_membership_months" => "The membership length must be 1 month or 1 year.",
         "patron_types.invalid_loan_days" => "The loan days must be a whole number from 1 to 365.",

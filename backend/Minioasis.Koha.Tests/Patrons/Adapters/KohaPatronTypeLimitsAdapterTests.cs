@@ -182,6 +182,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
     }
 
     [Theory]
+    [InlineData("0", "1", "0", "1", "0", 0, 1, 0, 1, "0")]
     [InlineData("1", "1", "0", "1", "0", 1, 1, 0, 1, "0")]
     [InlineData("99", "365", "99", "365", "999.99", 99, 365, 99, 365, "999.99")]
     [InlineData("3.0", "21", "2.0", "14", "10.500", 3, 21, 2, 14, "10.5")]

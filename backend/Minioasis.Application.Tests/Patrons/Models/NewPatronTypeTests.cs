@@ -80,10 +80,11 @@ public sealed class NewPatronTypeTests
     }
 
     [Theory]
+    [InlineData("0", 0)]
     [InlineData("1", 1)]
     [InlineData("99", 99)]
     [InlineData("3.0", 3)]
-    public void Accepts_a_book_limit_that_is_a_whole_number_from_1_to_99(string literal, int expected)
+    public void Accepts_a_book_limit_that_is_a_whole_number_from_0_to_99(string literal, int expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(bookLimit: literal), out var patronType, out _));
 
@@ -170,10 +171,10 @@ public sealed class NewPatronTypeTests
     {
         { PatronTypeField.BookLimit, null },
         { PatronTypeField.BookLimit, "1.5" },
-        { PatronTypeField.BookLimit, "0" },
+        { PatronTypeField.BookLimit, "-1" },
         { PatronTypeField.BookLimit, "100" },
         { PatronTypeField.BookLimit, "99.01" },
-        { PatronTypeField.BookLimit, "-1" },
+        { PatronTypeField.BookLimit, "-0.5" },
         { PatronTypeField.MembershipMonths, null },
         { PatronTypeField.MembershipMonths, "1.5" },
         { PatronTypeField.MembershipMonths, "0" },
@@ -241,15 +242,15 @@ public sealed class NewPatronTypeTests
     }
 
     [Fact]
-    public void Names_the_book_limit_when_the_book_limit_and_the_loan_days_are_both_0()
+    public void Names_the_book_limit_when_the_book_limit_is_100_and_the_loan_days_are_0()
     {
-        AssertInvalid(Request(bookLimit: "0", loanDays: "0"), PatronTypeField.BookLimit);
+        AssertInvalid(Request(bookLimit: "100", loanDays: "0"), PatronTypeField.BookLimit);
     }
 
     public static TheoryData<AddPatronTypeRequest, PatronTypeField> TwoInvalidFields => new()
     {
         { Request(name: "", finePerDay: "-1"), PatronTypeField.Name },
-        { Request(bookLimit: "0", enrolmentFee: "-1"), PatronTypeField.BookLimit },
+        { Request(bookLimit: "-1", enrolmentFee: "-1"), PatronTypeField.BookLimit },
         { Request(enrolmentFee: "-1", membershipMonths: "0"), PatronTypeField.EnrolmentFee },
         { Request(enrolmentFee: "-1", loanDays: "0"), PatronTypeField.EnrolmentFee },
         { Request(membershipMonths: "0", loanDays: "0"), PatronTypeField.MembershipMonths },
