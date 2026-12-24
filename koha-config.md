@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-23
+- **Last Updated:** 2026-12-24
 
 # Koha configuration
 
@@ -84,7 +84,7 @@ Optional: a fine grace period, a hard due date, and "No renewal before" in the d
 
 - The library, at `/cgi-bin/koha/admin/branches.pl` → the library that `MINIOASIS_KOHA_LIBRARY_ID` names, which is also the service account's library, with "Pickup location" set to "Yes". New patrons, copies, payments, and pickups all belong to it.
 - Debit types, at `/cgi-bin/koha/admin/debit_types.pl` → add the code `UPGRADE` with the description "Membership upgrade fee". Minioasis charges an upgrade with it.
-- Item types, at `/cgi-bin/koha/admin/itemtypes.pl` → one for each material type, such as Book and Magazine. Staff choose a title's material type from them, and Minioasis cannot add one.
+- Item types, at `/cgi-bin/koha/admin/itemtypes.pl` → one for each material type, such as Book and Magazine. Include the code `JOURNAL` with the description "Journal". Staff choose a title's material type from them, and Minioasis cannot add one.
 - Koha to MARC mapping, at `/cgi-bin/koha/admin/koha2marclinks.pl`, default framework:
   - `biblioitems.collectiontitle` → `690 $a`. Without it, the search by tag finds nothing.
   - `biblioitems.collectionvolume` → `041 $a`. Without it, the search by language finds nothing. A title saved before the mapping is found after it is saved again.
