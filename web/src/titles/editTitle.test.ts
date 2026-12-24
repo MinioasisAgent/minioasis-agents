@@ -19,6 +19,9 @@ import {
 import { deleteCopy, deleteTitle, updateCopy, updateTitle } from "./titleApi";
 import {
   barcodeMessage,
+  invalidIsbnMessage,
+  invalidIssnMessage,
+  isbnRequiredMessage,
   newCopyRequest,
   newTitleRequest,
   priceMessage,
@@ -45,7 +48,7 @@ const record: TitleRecord = {
   id: "42",
   title: "光之書",
   materialType: book,
-  isbn: "9789570812345",
+  isbn: "9789570812343",
   issn: "0376-4583",
   classMark: null,
   author: "羅智成",
@@ -101,7 +104,7 @@ test("the form is filled in with the title's values, and a value that Koha does 
   expect(formValuesOfTitle(record)).toEqual({
     title: "光之書",
     materialTypeId: "BK",
-    isbn: "9789570812345",
+    isbn: "9789570812343",
     issn: "0376-4583",
     classMark: "",
     author: "羅智成",
@@ -245,6 +248,42 @@ test("a title with values that are not in their lists passes the form's checks a
     materialTypeId: "MAP",
     languageIds: ["tib"],
     binding: "Leather",
+  });
+});
+
+test("an ISBN and an ISSN that are not valid show no message until staff change them, and are sent back as they are (rule 2)", () => {
+  const saved = formValuesOfTitle({
+    ...record,
+    isbn: " 978-957-08-1234-5",
+    issn: "0376-4584",
+  });
+
+  expect(titleFormProblems(saved, saved)).toEqual({});
+  expect(newTitleRequest(saved)).toMatchObject({
+    isbn: " 978-957-08-1234-5",
+    issn: "0376-4584",
+  });
+  // Typing the stored value again is not a change, whatever white space is
+  // around it.
+  expect(
+    titleFormProblems(
+      { ...saved, isbn: "978-957-08-1234-5 ", issn: " 0376-4584 " },
+      saved,
+    ),
+  ).toEqual({});
+  // The same digits written in another way are a change, as in the backend.
+  expect(
+    titleFormProblems(
+      { ...saved, isbn: "9789570812345", issn: "03764584" },
+      saved,
+    ),
+  ).toEqual({ isbn: invalidIsbnMessage, issn: invalidIssnMessage });
+});
+
+test("a title without an ISBN still needs one when staff untick 'This book has no ISBN' (brief 032, part 2, step 2)", () => {
+  const saved = formValuesOfTitle({ ...record, isbn: null });
+  expect(titleFormProblems({ ...saved, noIsbn: false }, saved)).toEqual({
+    isbn: isbnRequiredMessage,
   });
 });
 

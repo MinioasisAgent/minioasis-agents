@@ -116,7 +116,7 @@ export function EditTitleForm({
     setFocusRequest({ kind: "after-failure", field });
   }
 
-  const allProblems = titleFormProblems(values);
+  const allProblems = titleFormProblems(values, saved);
   const changed = changedFields(
     titleFieldOrder,
     comparableTitleValues(values),
