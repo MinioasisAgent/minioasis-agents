@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-23
+- **Last Updated:** 2026-12-24
 
 # Roadmap
 
@@ -70,6 +70,7 @@ The order below is a proposal. The maintainer decides it.
 
 The maintainer orders these. None is approved.
 
+- **Renew a late book from a past date** (deferred by the maintainer on 2026-12-24). Staff would renew a late book as if the patron had renewed it on an earlier day, no earlier than the due date, and Minioasis would cancel the fine for the days after that day. The draft brief 057 is in pull request 172, which stays open as a draft. It keeps the test Koha's results. One question is open: whether the patron still owes the fine for the late days before the chosen day. Until this is built, a late book is checked in first (brief 021), and staff can waive its fine on the Fines tab.
 - **Mark a book on loan lost while another patron waits** (found while writing brief 045, 2026-12-20). Brief 039 refuses "Lost" when the title has a waiting reservation, because the return inside "Lost" sets the missing copy aside for that patron. The request that brief 045 uses to put a set-aside reservation back in the queue (`PATCH /holds/{hold_id}`) could undo that setting aside, so that "Lost" works for such a title too.
 - **Overdue books and memberships ending soon on the home page** (left out of brief 043 by the maintainer on 2026-12-19). The home page would list the most overdue books, with each patron's mobile number, and the patrons whose membership ends in the next 7 days. Each list needs a new backend route that reads Koha.
 - **Library holidays managed in Minioasis** (deferred by the maintainer on 2026-12-15). Staff would add and delete holidays under Settings: one-time holidays and holidays that repeat weekly or yearly, each with a unique name and a start and end date, never edited, never overlapping. A due date at check-out or renewal never falls on a holiday, and staff choose whether fines count on holidays. A past holiday cannot be deleted, deleting a repeating holiday removes only its future days, and a new repeating holiday starts from its next date, not from past dates. Koha 26.11's REST API can only read the closed days (`GET /libraries/{library_id}/closed_dates`); it cannot add or delete them (`limitation.md`). The maintainer will plan this feature only when Koha's bug 42311, "REST API CRUD endpoints for library calendar", is resolved and pushed to Koha's main branch. Until then, the maintainer enters holidays in Koha's calendar (`koha-config.md`), and check-out, renewal, the fine at return, and the fine estimate already follow them. Open questions from 2026-12-15 for the brief: whether monthly holidays are needed, whether a holiday may include a weekly closed day, one fine switch or a choice for each holiday, whether a holiday may be added on past days, what happens to books already due on a new holiday, and whether pickup days skip holidays.
