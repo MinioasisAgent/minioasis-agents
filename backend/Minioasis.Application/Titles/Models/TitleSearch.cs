@@ -46,6 +46,7 @@ public sealed class TitleSearch
     /// <summary>
     /// The word that a title's ISSN is compared with (brief 048, rule 5): a word that, without hyphens, is seven digits
     /// followed by a digit, X, or x, in the stored form of an ISSN, such as <c>0376-4583</c>, and any other word as typed.
+    /// The check digit is not tested, so that a stored ISSN with a wrong one is found.
     /// A word holds no white space, so removing spaces and hyphens, as the stored form does, removes only hyphens.
     /// </summary>
     internal static string IssnSearchText(string word) =>

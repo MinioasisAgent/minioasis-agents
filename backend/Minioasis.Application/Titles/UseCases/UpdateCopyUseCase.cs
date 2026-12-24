@@ -50,7 +50,7 @@ public sealed class UpdateCopyUseCase(
                 return Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId));
             }
 
-            if (!TitleRules.IsHeld(sourceId, held.Source))
+            if (!TextFields.IsHeld(sourceId, held.Source))
             {
                 var entries = await TitleRules.ReadCatalogueEntriesAsync(catalogueEntries, [sourceId], cancellationToken);
                 if (!TitleRules.IsEntryOf(entries, CatalogueList.Sources, sourceId, out _))

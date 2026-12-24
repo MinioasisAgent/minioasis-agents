@@ -23,7 +23,7 @@ namespace Minioasis.Api.Tests.Titles.Endpoints;
 public sealed class TitleEndpointsTests
 {
     private const string CompleteTitle = """
-        { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-5", "noIsbn": false, "issn": "0376 458x",
+        { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-3", "noIsbn": false, "issn": "0376 463x",
           "classMark": "851.486", "author": "羅智成", "publisherId": "5", "seriesId": "31", "subject": "現代詩",
           "languageIds": ["chi", "eng"], "tagIds": ["41", "40"], "binding": "paperback" }
         """;
@@ -65,7 +65,7 @@ public sealed class TitleEndpointsTests
         Assert.Equal(["listMaterialTypes", "readEntries 5,31,41,40", "addTitle"], koha.Calls);
         var sent = koha.SentTitle!;
         Assert.Equal(
-            ("光之書", "BK", "9789570812345", "0376-458X", "851.486", "羅智成", "5", "31", "現代詩", "paperback"),
+            ("光之書", "BK", "9789570812343", "0376-463X", "851.486", "羅智成", "5", "31", "現代詩", "paperback"),
             (sent.Title, sent.MaterialTypeId, sent.Isbn, sent.Issn, sent.ClassMark, sent.Author, sent.PublisherId, sent.SeriesId, sent.Subject, sent.Binding));
         Assert.Equal(["chi", "eng"], sent.LanguageIds);
         Assert.Equal(["41", "40"], sent.TagIds);
@@ -90,7 +90,7 @@ public sealed class TitleEndpointsTests
 
     public static TheoryData<string, string?, string?> TitlesWithoutTheNoIsbnMark => new()
     {
-        { "no-ISBN mark missing", """{"title":"x","materialTypeId":"BK","isbn":"9789570812345"}""", "application/json" },
+        { "no-ISBN mark missing", """{"title":"x","materialTypeId":"BK","isbn":"9789570812343"}""", "application/json" },
         { "no-ISBN mark null", """{"title":"x","materialTypeId":"BK","noIsbn":null}""", "application/json" },
     };
 
@@ -112,8 +112,8 @@ public sealed class TitleEndpointsTests
         { """{"title":" ","materialTypeId":"BK","noIsbn":true}""", "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters." },
         { """{"title":"x","noIsbn":true}""", "titles.invalid_material_type", "Invalid material type", "Choose a material type from the list." },
         { """{"title":"x","materialTypeId":"BK","noIsbn":false,"isbn":" "}""", "titles.isbn_required", "ISBN required", "Type the ISBN, or tick \"This book has no ISBN\"." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":false,"isbn":"12345"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"issn":"0376-458"}""", "titles.invalid_issn", "Invalid ISSN", "Type the ISSN as 8 digits, such as 0376-4583. The last may be X." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":false,"isbn":"12345"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN is not valid. Check each digit against the book." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"issn":"0376-458"}""", "titles.invalid_issn", "Invalid ISSN", "The ISSN is not valid. Check each digit against the magazine." },
         { """{"title":"x","materialTypeId":"BK","noIsbn":true,"classMark":"85"}""", "titles.invalid_class_mark", "Invalid class mark", "The class mark must be three digits, optionally followed by a point and up to 8 digits." },
         { $$"""{"title":"x","materialTypeId":"BK","noIsbn":true,"author":"{{new string('a', 256)}}"}""", "titles.invalid_author", "Invalid author", "The author must have at most 255 characters." },
         { $$"""{"title":"x","materialTypeId":"BK","noIsbn":true,"subject":"{{new string('a', 256)}}"}""", "titles.invalid_subject", "Invalid subject", "The subject must have at most 255 characters." },
@@ -198,7 +198,7 @@ public sealed class TitleEndpointsTests
                 {
                     Title = "光之書",
                     MaterialTypeId = "BK",
-                    Isbn = "9789570812345",
+                    Isbn = "9789570812343",
                     Issn = "0376-4583",
                     Publisher = "5",
                     Series = "Old Series",
@@ -227,7 +227,7 @@ public sealed class TitleEndpointsTests
             response,
             HttpStatusCode.OK,
             """
-            { "id": "42", "title": "光之書", "materialType": { "id": "BK", "name": "Book" }, "isbn": "9789570812345",
+            { "id": "42", "title": "光之書", "materialType": { "id": "BK", "name": "Book" }, "isbn": "9789570812343",
               "issn": "0376-4583", "classMark": null, "author": null, "publisher": { "id": "5", "name": "聯經", "inList": true },
               "series": { "id": "Old Series", "name": "Old Series", "inList": false }, "subject": null,
               "languages": [ { "id": "chi", "name": "Chinese" }, { "id": "eng", "name": "English" } ],

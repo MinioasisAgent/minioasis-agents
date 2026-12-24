@@ -25,8 +25,10 @@ public sealed class TitleSearchTests
         Assert.Equal([new TitleSearch.Word("--", "", "--")], search.Words);
     }
 
+    /// <summary>The check digit is not tested: 0376-4584 and 0376-458X have a wrong one, and a record may hold them.</summary>
     [Theory]
     [InlineData("03764583", "0376-4583")]
+    [InlineData("03764584", "0376-4584")]
     [InlineData("0376-4583", "0376-4583")]
     [InlineData("0376458x", "0376-458X")]
     [InlineData("0376-458X", "0376-458X")]

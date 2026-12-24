@@ -15,7 +15,7 @@ public sealed class KohaAddTitleAdapterTests
     private static readonly NewTitle Complete = KohaTitles.Title(
         title: "光之書",
         materialTypeId: "BK",
-        isbn: "978-957-08-1234-5",
+        isbn: "978-957-08-1234-3",
         issn: "0376 4583",
         classMark: "851.486",
         author: "羅智成",
@@ -39,7 +39,7 @@ public sealed class KohaAddTitleAdapterTests
             {
               "leader": "00000nam a22000007a 4500",
               "fields": [
-                { "020": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "9789570812345" }, { "q": "paperback" } ] } },
+                { "020": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "9789570812343" }, { "q": "paperback" } ] } },
                 { "022": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "0376-4583" } ] } },
                 { "041": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "chi" }, { "a": "eng" } ] } },
                 { "084": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "851.486" }, { "2": "ncsclt" } ] } },

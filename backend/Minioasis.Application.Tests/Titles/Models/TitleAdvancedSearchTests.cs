@@ -97,6 +97,7 @@ public sealed class TitleAdvancedSearchTests
         Assert.False(search.IsEmpty);
     }
 
+    /// <summary>The check digit is not tested: 0376-458X has a wrong one, and a record may hold it.</summary>
     [Fact]
     public void Rule_048_5_the_issn_box_writes_each_whole_issn_in_the_stored_form_and_keeps_any_other_word_as_typed()
     {
