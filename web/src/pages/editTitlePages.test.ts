@@ -24,7 +24,7 @@ const record: TitleRecord = {
   id: "42",
   title: "光之書",
   materialType: { id: "MAP", name: "MAP" },
-  isbn: "9789570812345",
+  isbn: "9789570812343",
   issn: "0376-4583",
   classMark: "851.486",
   author: "羅智成",
@@ -138,7 +138,7 @@ test("the edit form holds the title's values, selects a value that is not in its
   expect(html).not.toContain("chi (not in the list)");
   expect(html).toContain('aria-label="Remove classic (not in the list)"');
   // The title has an ISBN, so the tick box is not ticked.
-  expect(html).toMatch(/<input\b[^>]*value="9789570812345"/);
+  expect(html).toMatch(/<input\b[^>]*value="9789570812343"/);
   // The ISSN is filled in from the title (brief 048, part 2, step 1).
   expect(html).toMatch(/<input\b[^>]*value="0376-4583"/);
   expect(html).not.toMatch(/<input\b[^>]*type="checkbox"[^>]*checked/);
@@ -188,7 +188,7 @@ test("after a server failure or no usable answer to Save changes, the failure is
         kind: "problem",
         status: 400,
         title: "Invalid ISBN",
-        detail: "The ISBN must have 13 digits.",
+        detail: "The ISBN is not valid. Check each digit against the book.",
         code: "titles.invalid_isbn",
       },
     }),
