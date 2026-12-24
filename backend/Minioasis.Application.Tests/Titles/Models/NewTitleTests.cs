@@ -226,7 +226,12 @@ public sealed class NewTitleTests
         Assert.Equal(stored, title.Isbn);
     }
 
+    /// <summary>The first four numbers have a correct check digit, so that only their form is wrong.</summary>
     [Theory]
+    [InlineData("978000000020")]
+    [InlineData("97895708123430")]
+    [InlineData("X00000000X")]
+    [InlineData("978957081234Q")]
     [InlineData("978957081234")]
     [InlineData("97895708123433")]
     [InlineData("95708124X6")]
@@ -319,7 +324,10 @@ public sealed class NewTitleTests
         Assert.Equal("0376-4583", title.Issn);
     }
 
+    /// <summary>The first two numbers have a correct check digit, so that only their form is wrong.</summary>
     [Theory]
+    [InlineData("037645838")]
+    [InlineData("0376-458T")]
     [InlineData("0376458")]
     [InlineData("037645831")]
     [InlineData("0376-458Y")]
