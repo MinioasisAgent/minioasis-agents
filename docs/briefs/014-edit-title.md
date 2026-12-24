@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-24
 
 # 014 — Edit a title, and edit or remove a copy
 
@@ -53,7 +53,7 @@ The MARC-in-JSON calls are made as brief 013 describes. No patron data is involv
 **Rules the backend enforces** (each has a test):
 
 1. `{id}` and `copyId` follow the rule of `getItem` (brief 001). Otherwise the backend returns 400 without calling Koha.
-2. The bodies are validated exactly as in `addTitle` and `addCopy` (brief 013, rules 2 to 6), before any write, with one exception: `updateTitle` accepts a material type, language, or binding that is not in its list when it equals the value that the record holds now. A title from the data migration can therefore be saved without losing such a value.
+2. The bodies are validated exactly as in `addTitle` and `addCopy` (brief 013, rules 2 to 6), before any write, with two exceptions. First, `updateTitle` accepts a material type, language, or binding that is not in its list when it equals the value that the record holds now. Second, it accepts an ISBN that fails brief 013, rule 3, or an ISSN that fails brief 048, rule 1, when the text, after trimming, equals the value that the record holds now in the same place, also trimmed; it then writes the trimmed value, without removing its hyphens or changing it in another way (decided on 2026-12-24). A title from the data migration can therefore be saved without losing such a value. The form follows the same exceptions: it shows no message under an ISBN or ISSN that staff have not changed.
 3. `updateTitle` changes only the places that brief 013, rule 7, names, in the record that Koha returned, and sends every other field and subfield back unchanged. For each place, it changes the first occurrence that brief 013, rule 8, reads. A value replaces the subfield, or adds it to the field when the subfield is missing. An empty value removes the subfield, and the field too when no subfield is left. A value for a missing field adds the field with the indicators of brief 013, rule 7. `084 $2 ncsclt` is written and removed together with `084 $a`. A test asserts the record that is sent for a record with unmanaged fields, such as `245 $b` and `500`.
 4. After the title is saved, every copy whose `item_type_id` differs from the title's material type is set to it, one copy after another. A failure stops the remaining copies and is returned as brief 013, rule 10, translates it. Saving the same values again sets the copies that were missed.
 5. `updateCopy` sends only `external_id` and `callnumber` (`null` for an empty shelf mark), so Koha keeps every other value of the copy. Koha's 409 gives 409 `titles.barcode_in_use`. Koha's 404 gives 404 `titles.copy_not_found`, because the copy is not one of the title's.
