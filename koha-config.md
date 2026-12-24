@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-23
+- **Last Updated:** 2026-12-24
 
 # Koha configuration
 
@@ -41,6 +41,7 @@ Search for each name at `/cgi-bin/koha/admin/preferences.pl`.
 - `finesCalendar` → Ignore the calendar. Closed days cost a fine too (decided on 2026-12-20).
 - `MaxFine` → empty (default). Minioasis caps the fine of each book through its patron type instead.
 - `useDefaultReplacementCost` → Don't use (default). Minioasis knows only each copy's own price.
+- `OverduesBlockRenewing` → Allow (default). Otherwise Koha refuses the renewal of a late book from a past date (brief 057).
 - `RenewAccruingItemWhenPaid` → Don't renew (default). Paying a late book's fine must not renew it.
 - `NoRefundOnLostReturnedItemsAge` → empty (default). Otherwise a found book's unpaid charge stays owed.
 

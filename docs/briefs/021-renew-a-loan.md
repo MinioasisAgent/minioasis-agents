@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-24
 
 # 021 — Renew a loan
 
@@ -50,7 +50,7 @@ Staff renew in three ways (tundx, 2026-12-11). All three show their messages abo
 | The membership has expired. | 409 | `renewals.patron_expired` | "Membership expired" / "This patron's membership has expired, so the patron cannot renew." |
 | The loan has been renewed as often as Koha allows. | 409 | `renewals.limit_reached` | "Renewal limit reached" / "This book has been renewed as many times as the patron type allows." |
 | Another patron is waiting for the book. | 409 | `renewals.reserved` | "Reserved" / "Another patron is waiting for this book, so it cannot be renewed." |
-| The book is overdue. | 409 | `renewals.overdue` | "Overdue" / "This book is overdue, so it cannot be renewed. Return it first." |
+| The book is overdue. | 409 | `renewals.overdue` | "Overdue" / "This book is overdue. Press Renew on its row in Books on loan." |
 | Koha refuses because of a restriction on the patron. | 409 | `renewals.patron_blocked` | "Patron cannot renew" / "Koha does not allow this patron to renew now because of a restriction." |
 | The patron owes more than Koha allows for renewing. | 409 | `renewals.patron_owes` | "Patron owes money" / "This patron owes more than Koha allows for renewing." |
 | Koha does not allow a renewal this early. | 409 | `renewals.too_soon` | "Too soon to renew" / "Koha does not allow this book to be renewed yet." |
@@ -69,7 +69,7 @@ Staff renew in three ways (tundx, 2026-12-11). All three show their messages abo
 1. The item id must be valid by brief 001, part 3; otherwise the response is `renewals.invalid_identifier`. The barcode is trimmed and checked by brief 007, rule 1, with the codes `renewals.invalid_barcode` and `invalid_request`. In both cases Koha is not called.
 2. The backend reads the patron first. If Koha has none, the response is `patrons.not_found`. If Koha's `expired` value for the patron is true, the response is `renewals.patron_expired`, and nothing is written.
 3. The barcode is matched exactly, as in brief 007, rule 3. If no item has it, the response is `renewals.book_not_found`.
-4. The backend refuses an overdue loan (brief 007, rule 8) with `renewals.overdue`, and nothing is written.
+4. The backend refuses an overdue loan (brief 007, rule 8) with `renewals.overdue`, and nothing is written. Only the routes of brief 057 renew an overdue loan.
 5. The backend renews only a current loan of this patron. It finds the loan among the patron's current checkouts by the item number, and otherwise responds with `renewals.not_on_loan`. If Koha's renewal responds with 404, because the book was returned in the meantime, the response is also `renewals.not_on_loan`.
 6. When Koha refuses the renewal, it responds with 403 and an `error_code`. The response is the row below that names the code. A 403 without an `error_code` is handled as in brief 001.
 
@@ -95,7 +95,7 @@ The test Koha check (`TS-013`) creates and deletes its own patron and items. It 
 
 1. **Three ways to renew** (tundx, 2026-12-11): a button on each row, "Renew all", and a "Renew" tab with a barcode field. Reason: a button suits a patron who telephones, the tab suits a patron who brings the book to the desk, and "Renew all" suits a patron who wants everything renewed.
 2. **"Renew all" is a sequence of single renewals that the page sends,** not a route of its own. Reason: each renewal is independent and has its own outcome, so the page can list each refusal with its reason, and the backend needs no second write path. Consequence: leaving the page during "Renew all" stops it, and the books renewed so far stay renewed.
-3. **An overdue book cannot be renewed; the patron returns it first** (tundx, 2026-12-11, rule 4). The patron's other books can still be renewed. Minioasis enforces this itself, instead of Koha's preference `OverduesBlockRenewing` ("blockitem"). Reason: Koha's default is "allow", so a preference left unchanged in one Koha would renew an overdue book without any message, and the backend already holds the due date from the read of rule 5. Consequence: Koha's setting does not matter for this rule.
+3. **The three ways to renew refuse an overdue book** (tundx, 2026-12-11, rule 4). Staff renew it from a past date in the dialog of brief 057 (tundx, 2026-12-24). The patron's other books can still be renewed here. Minioasis enforces this itself, instead of Koha's preference `OverduesBlockRenewing` ("blockitem"). Reason: Koha's default is "allow", so a preference left unchanged in one Koha would renew an overdue book without any message, and the backend already holds the due date from the read of rule 5. Consequence: Koha's setting does not matter for this rule; brief 057 needs it to be "allow".
 4. **A patron with an expired membership cannot renew** (tundx, 2026-12-11, rule 2). Reason: it matches check-out. Koha refuses an expired patron only for automatic renewals (`CanBookBeRenewed`, `auto_account_expired`), so Minioasis enforces this rule.
 5. **The renewal limit comes from the patron type** (tundx, 2026-12-11: "Total renewal time should be governed by patron types."). The number of renewals and the length of each renewal are the patron type's values, which staff set on the patron types page (brief 004). The column shows Koha's effective rule, because Koha applies that value when it refuses (rule 10). Consequence: `listPatronLoans` makes two more reads, and a type that is "Not set" in Minioasis shows the limit of Koha's default rule.
 6. **The row route names the item, not Koha's checkout number.** Reason: the `Loan` schema already holds the item number, and Koha's renewal checks only the checkout's own patron, not the patron on staff's screen. Rule 5 therefore makes sure that an out-of-date page never renews another patron's loan.

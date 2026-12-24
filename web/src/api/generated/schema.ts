@@ -132,6 +132,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/patrons/{id}/loans/{itemId}/late-renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The dates from which a patron's late book can be renewed
+         * @description Brief 057. Reads the patron, the loan, the patron type's rules, the library's closed days, and the loan's fine, and works out each date that staff may choose, with its new due date and the fine that stays owed. Writes nothing.
+         */
+        get: operations["getLateRenewal"];
+        put?: never;
+        /**
+         * Renew a patron's late book from a past date
+         * @description Brief 057. Checks the request as getLateRenewal does, renews the loan in Koha with the new due date (write A), and cancels the part of the loan's fine that rule 4 does not keep (write B). Each write is sent one time and never repeated. After a lost answer, a repeat cannot renew the loan twice, because the loan is no longer overdue.
+         */
+        post: operations["renewLateLoan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/patrons/{id}/loans/{itemId}/lost": {
         parameters: {
             query?: never;
@@ -1631,6 +1655,49 @@ export interface components {
             lost: boolean;
             /** @description What the patron owes when staff mark this loan lost (brief 039, part 3): the copy's price (Koha's replacement_price, brief 031, rule 1) times the server setting MINIOASIS_LOST_BOOK_PRICE_MULTIPLE, rounded to two decimals; null when the copy has no price. A late fine of the loan is owed on top of it. */
             lostCharge: number | null;
+        };
+        /** @description The dates from which a late book can be renewed (brief 057, part 3). */
+        LateRenewalOptions: {
+            /**
+             * Format: date
+             * @description The loan's due date now, as in Loan.
+             */
+            dueDate: string;
+            /** @description The amount of the loan's growing fine in Koha, or 0 when Koha holds none yet. */
+            fineSoFar: number;
+            /** @description The dates of rule 2, earliest first. The first is the due date, unless a renewal from the due date would already be late again. */
+            options: components["schemas"]["LateRenewalOption"][];
+        };
+        /** @description One date from which the late book can be renewed (brief 057, rules 2 to 4). */
+        LateRenewalOption: {
+            /**
+             * Format: date
+             * @description The day from which the renewal counts.
+             */
+            renewFrom: string;
+            /**
+             * Format: date
+             * @description The due date after the renewal, on a day when the library is open.
+             */
+            newDueDate: string;
+            /** @description The part of the fine that stays owed (rule 4), worked out from the fine that Koha holds now. */
+            fineOwed: number;
+        };
+        /** @description A renewal of a late book from a past date (brief 057, part 3). */
+        LateRenewal: {
+            /**
+             * Format: date
+             * @description One of the dates that getLateRenewal answers.
+             */
+            renewFrom: string;
+        };
+        /** @description A renewed late book (brief 057, part 3). */
+        LateRenewalResult: {
+            loan: components["schemas"]["Loan"];
+            /** @description The part of the loan's fine that was cancelled; null when the cancellation failed or was not confirmed. */
+            fineCancelled: number | null;
+            /** @description The part of the loan's fine that is still owed; null when fineCancelled is null. */
+            fineOwed: number | null;
         };
         /** @description A patron's current loans (brief 007, part 3). */
         PatronLoans: {
@@ -3243,6 +3310,267 @@ export interface operations {
                         status: 409;
                         /** @enum {unknown} */
                         code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    getLateRenewal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha item number of the loan (Loan.itemId), valid under the rule for getItem's id. Otherwise the answer is 400 with the code renewals.invalid_identifier, without a call to Koha.
+                 * @example 232
+                 */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dates that staff may choose. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "dueDate": "2026-12-01",
+                     *       "fineSoFar": 4.5,
+                     *       "options": [
+                     *         {
+                     *           "renewFrom": "2026-12-01",
+                     *           "newDueDate": "2026-12-15",
+                     *           "fineOwed": 0
+                     *         },
+                     *         {
+                     *           "renewFrom": "2026-12-02",
+                     *           "newDueDate": "2026-12-16",
+                     *           "fineOwed": 0.5
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LateRenewalOptions"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. renewals.invalid_identifier: the itemId is not a valid Koha item number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid item identifier",
+                     *       "detail": "The item identifier must be a valid positive identifier.",
+                     *       "code": "renewals.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "renewals.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. renewals.not_on_loan: the patron has no current loan of this item. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Not on loan",
+                     *       "detail": "This book is not on loan to this patron.",
+                     *       "code": "renewals.not_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "renewals.not_on_loan";
+                    };
+                };
+            };
+            /** @description The late book cannot be renewed. renewals.patron_expired: the membership has expired. renewals.not_overdue: the loan is not overdue. renewals.refused with the reason no_renewal_days: Koha holds no usable renewal days for the patron type (rule 3). patrons.terminated: the patron is terminated. patrons.owes_deposit: the patron owes at least the deposit, not counting the fines of books still at home (rule 1). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Not overdue",
+                     *       "detail": "This book is not overdue. Check its due date in Books on loan.",
+                     *       "code": "renewals.not_overdue",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "renewals.patron_expired" | "renewals.not_overdue" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    renewLateLoan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha item number of the loan (Loan.itemId), valid under the rule for getItem's id. Otherwise the answer is 400 with the code renewals.invalid_identifier, without a call to Koha.
+                 * @example 232
+                 */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "renewFrom": "2026-12-01"
+                 *     }
+                 */
+                "application/json": components["schemas"]["LateRenewal"];
+            };
+        };
+        responses: {
+            /** @description The loan is renewed. When fineCancelled and fineOwed are null, the renewal succeeded and the fine could not be cancelled, or no usable answer confirmed it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "loan": {
+                     *         "itemId": "232",
+                     *         "bibliographicRecordId": "233",
+                     *         "barcode": "MO-0001",
+                     *         "title": "The Little Prince",
+                     *         "checkoutDate": "2026-12-09T10:15:00+08:00",
+                     *         "dueDate": "2026-12-15",
+                     *         "overdue": false,
+                     *         "renewals": 1,
+                     *         "lost": false,
+                     *         "lostCharge": 50
+                     *       },
+                     *       "fineCancelled": 4.5,
+                     *       "fineOwed": 0
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LateRenewalResult"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. renewals.invalid_identifier: the itemId is not a valid Koha item number. invalid_request: the content type is not application/json, or the body is not a JSON object with a renewFrom that is a date in the form YYYY-MM-DD. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid item identifier",
+                     *       "detail": "The item identifier must be a valid positive identifier.",
+                     *       "code": "renewals.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "renewals.invalid_identifier" | "invalid_request";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. renewals.not_on_loan: the patron has no current loan of this item, or Koha no longer holds the loan when it is renewed (brief 021, rule 5). Nothing is renewed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Not on loan",
+                     *       "detail": "This book is not on loan to this patron.",
+                     *       "code": "renewals.not_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "renewals.not_on_loan";
+                    };
+                };
+            };
+            /** @description The late book is not renewed, and nothing is written. renewals.patron_expired: the membership has expired. renewals.not_overdue: the loan is not overdue. renewals.refused with the reason no_renewal_days: Koha holds no usable renewal days for the patron type (rule 3). patrons.terminated: the patron is terminated. patrons.owes_deposit: the patron owes at least the deposit, not counting the fines of books still at home (rule 1). renewals.date_not_allowed: renewFrom is not one of the dates that getLateRenewal answers (rule 2). The other codes come from Koha's error_code, as for renewLoan, except that Koha's overdue gives renewals.refused. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Date not allowed",
+                     *       "detail": "This book cannot be renewed from 2026-11-20. Open Renew again and choose a date from the list.",
+                     *       "code": "renewals.date_not_allowed",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "renewals.patron_expired" | "renewals.not_overdue" | "renewals.date_not_allowed" | "renewals.limit_reached" | "renewals.reserved" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
                     };
                 };
             };
