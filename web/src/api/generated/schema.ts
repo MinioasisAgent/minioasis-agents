@@ -1680,7 +1680,7 @@ export interface components {
              * @description The due date after the renewal, on a day when the library is open.
              */
             newDueDate: string;
-            /** @description The part of the fine that stays owed (rule 4). */
+            /** @description The part of the fine that stays owed (rule 4), worked out from the fine that Koha holds now. */
             fineOwed: number;
         };
         /** @description A renewal of a late book from a past date (brief 057, part 3). */
@@ -3551,7 +3551,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The late book is not renewed, and nothing is written. renewals.patron_expired: the membership has expired. renewals.not_overdue: the loan is not overdue. renewals.refused with the reason no_renewal_days: Koha holds no usable renewal days for the patron type (rule 3). patrons.terminated: the patron is terminated. patrons.owes_deposit: the patron owes at least the deposit, not counting the fines of books still at home (rule 1). renewals.date_not_allowed: renewFrom is not one of the dates that getLateRenewal answers (rule 2). The other codes come from Koha's error_code, as for renewLoan. */
+            /** @description The late book is not renewed, and nothing is written. renewals.patron_expired: the membership has expired. renewals.not_overdue: the loan is not overdue. renewals.refused with the reason no_renewal_days: Koha holds no usable renewal days for the patron type (rule 3). patrons.terminated: the patron is terminated. patrons.owes_deposit: the patron owes at least the deposit, not counting the fines of books still at home (rule 1). renewals.date_not_allowed: renewFrom is not one of the dates that getLateRenewal answers (rule 2). The other codes come from Koha's error_code, as for renewLoan, except that Koha's overdue gives renewals.refused. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3570,7 +3570,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "renewals.patron_expired" | "renewals.not_overdue" | "renewals.date_not_allowed" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
+                        code: "renewals.patron_expired" | "renewals.not_overdue" | "renewals.date_not_allowed" | "renewals.limit_reached" | "renewals.reserved" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
                     };
                 };
             };
