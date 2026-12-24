@@ -66,7 +66,8 @@ The form checks of step 5 show these details under their fields, and "This field
 | --- | --- |
 | Fails rule 3, check 1 | "The ISBN must have 13 digits, or 10 characters of which the last may be X." |
 | Fails rule 3, check 2 | "This is not a book's ISBN. An ISBN of 13 digits starts with 978 or 979, but not with 9790." |
-| Fails rule 3, check 3 or 4 | "The ISBN is not valid. Check each digit against the book." |
+| Fails rule 3, check 3 or 5 | "The ISBN is not valid. Check each digit against the book." |
+| Fails rule 3, check 4 | "No country or language has the prefix of this ISBN. Check each digit against the book." |
 
 **Koha calls,** each with the deadline of brief 001. Every list call sends `_per_page=-1`, because Koha otherwise returns only 20 entries (test Koha). "The two lists" are `GET /item_types` and `GET /authorised_value_categories/LANG/authorised_values`.
 
@@ -84,11 +85,14 @@ No patron data is involved. Logs may contain a title's id and a barcode.
 
 1. `{id}` follows the rule of `getItem` (brief 001). Otherwise the backend returns 400 without calling Koha.
 2. The backend trims white space, as brief 003, part 3, defines it, from every text field. Title must then have 1 to 255 characters. Author, publisher, and subject are optional, with at most 255 characters each. An empty optional field is not sent to Koha.
-3. Brief 032, rule 1, says when an ISBN is required. The backend removes spaces and hyphens, turns a final `x` into `X`, and stores what remains if it passes all four checks (decided on 2026-12-24):
+3. Brief 032, rule 1, says when an ISBN is required. The backend removes spaces and hyphens, turns a final `x` into `X`, and stores what remains if it passes all five checks (decided on 2026-12-24):
    1. It is 13 ASCII digits, or 9 ASCII digits followed by an ASCII digit or `X`.
    2. If it has 13 digits, it starts with `978` or `979`, but not with `9790`, which belongs to printed music. The barcode of a magazine, which starts with `977`, is therefore refused.
    3. Its check digit is correct. For 13 digits, multiply the digits by 1, 3, 1, 3, and so on, from the left; the sum must be divisible by 10. For 10 characters, multiply them by 10, 9, 8, and so on down to 1, from the left, where `X` counts as 10; the sum must be divisible by 11.
-   4. It is not `0000000000` or its 13-digit form `9780000000002`. Both pass check 3 but are only placeholders. Another repeated digit, such as `7777777777`, is accepted, because it lies in a number range that the International ISBN Agency has issued.
+   4. Its country or language prefix has been issued. For 10 characters, that prefix is at the start; for 13 digits, it follows `978` or `979`. An ISBN of 10 characters uses the prefixes of `978`. The issued prefixes, from the list of the International ISBN Agency of 2026-12-24, are:
+      - after `978`: 0 to 5, 7, 65, 66, 80 to 94, 600 to 609, 611 to 635, 950 to 989, 9905 to 9989, 69990, 99901 to 99906, and 99908 to 99998;
+      - after `979`: 8 and 10 to 13.
+   5. It is not `0000000000` or its 13-digit form `9780000000002`. Both pass check 3 but are only placeholders. Another repeated digit is not refused for that reason: `7777777777` starts with the prefix of China and is accepted.
 4. Class mark is optional. When given, it is three ASCII digits, optionally followed by a point and 1 to 8 ASCII digits, such as `857` or `851.486`. This is the syntax of the New Classification Scheme for Chinese Libraries. The backend does not check that the class exists.
 5. Material type is required and must be a code in `GET /item_types`. The backend checks this, because test Koha accepted a copy with the unknown item type `NOPE`. Language is optional and must be a code in Koha's category `LANG`. Binding is optional and is one of `paperback`, `hardcover`, `thread-bound`, and `spiral`.
 6. A barcode has 1 to 32 characters after trimming. A shelf mark is optional, with at most 255 characters. The backend leaves the letter case of a barcode to Koha, as brief 008 does.
@@ -121,7 +125,8 @@ Evidence marked "test Koha" is from Koha 26.11 on 2026-12-09. Source references 
 | The fields are written as rule 7 states and read back as MARC-in-JSON. | Koha's JSON form of a title. | Test Koha stored and returned every field of rule 7, Chinese included, but its JSON form omits the class mark, subject, language, and binding. `ncsclt` is the scheme's code in the Library of Congress list of classification scheme source codes. Brief 014 will edit the same fields. |
 | The add page lists the 10 most recently added titles. | No list. | After a lost response, staff must see whether the title was saved, and "Find a book" does not exist yet. |
 | The backend refuses an ISBN with a wrong check digit (tundx asked on 2026-12-24 for a comprehensive check of the ISBN and the ISSN). | Accepting it, as Minioasis did before, or only warning staff. | The check digit exists to find typing mistakes: it finds every single wrong digit, and most swaps of two neighbouring digits. A wrong ISBN makes the title hard to find. Consequence: for a book that is printed with a wrong ISBN, staff tick "This book has no ISBN" (brief 032), and the printed number is not recorded. |
-| The backend does not check that the number range of the publisher has been issued. | Checking it against the list of the International ISBN Agency. | The agency changes the list regularly, so an outdated copy in Minioasis would refuse the ISBNs of new books. Even the list of 2026-12-24 would refuse about 100 of the 268,700 ISBNs with a correct check digit that a public catalogue holds for a sample of titles in Chinese, although the check digit gives no reason to doubt them. |
+| The backend checks the country or language prefix against the issued prefixes, and holds them as the fixed ranges of rule 3 (tundx asked on 2026-12-24 for a reasonably exhaustive check). | Checking only `978` and `979`. | The check digit misses about one in nine mistakes with two wrong digits, and the prefix finds some of these. The form repeats the check, as it repeats the others. Consequence: when the agency issues a new prefix, Minioasis refuses its ISBNs until the ranges in the code are extended, and staff tick "This book has no ISBN" until then. The list also refuses 39 of the 268,700 ISBNs with a correct check digit that a public catalogue holds for a sample of titles in Chinese, for example those that start with 99900. |
+| The backend does not check that the number range of the publisher has been issued. | Checking it against the same list. | The agency issues publisher ranges in each of the 287 prefixes and extends them as they fill up, so an outdated copy would refuse the ISBNs of new books from countries whose books the library already holds. |
 | The title's page completes brief 012, part 2, steps 1 to 6. | Waiting for "Find a book". | Brief 012 set those steps aside only because no title's page existed. Its routes are built. |
 
 **Not included:** editing or removing a title or a copy (brief 014); searching titles (brief 010); copy status or loans on the title's page; year, price, and other fields; checking a barcode before the title is saved. No new package and no new setting.
