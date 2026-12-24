@@ -10,7 +10,6 @@ import {
   emptyCopyRow,
   isEmptyCopyRow,
   emptyTitleForm,
-  isbnMessage,
   isbnRequiredMessage,
   issnMessage,
   comparableTitleValues,
@@ -36,7 +35,7 @@ const valid: TitleFormValues = {
   ...emptyTitleForm(),
   title: "光之書",
   materialTypeId: "BK",
-  isbn: "9789570812345",
+  isbn: "9789570812343",
 };
 
 const linking = { id: "7", name: "聯經", inList: true };
@@ -65,23 +64,61 @@ test("a title longer than 255 characters after trimming is refused", () => {
 });
 
 test.each([
-  "9789570812345",
-  "978-957-08-1234-5",
-  " 957 08 1234 x ",
-  "957081234X",
+  "9789570812343",
+  "978-957-08-1234-3",
+  "9791090636071",
+  " 0 8044 2957 x ",
+  "080442957X",
   "0306406152",
+  // A repeated digit can belong to a real book.
+  "7777777777",
 ])("the ISBN %s is accepted (rule 3)", (isbn) => {
   expect(titleFormProblems({ ...valid, isbn })).toEqual({});
 });
 
 test.each([
   "978957081234",
-  "97895708123456",
+  "97895708123436",
   "95708123Y4",
   "X570812345",
   "978957081234５",
-])("the ISBN %s is refused (rule 3)", (isbn) => {
-  expect(titleFormProblems({ ...valid, isbn })).toEqual({ isbn: isbnMessage });
+])(
+  "the ISBN %s does not have the form of an ISBN (rule 3, check 1)",
+  (isbn) => {
+    expect(titleFormProblems({ ...valid, isbn })).toEqual({
+      isbn: "The ISBN must have 13 digits, or 10 characters of which the last may be X.",
+    });
+  },
+);
+
+test.each([
+  // The barcode of a magazine.
+  "9770376458009",
+  // Printed music.
+  "979-0-060-11561-5",
+  // The first message that applies is shown, although the check digit is wrong too.
+  "1234567890123",
+])("the ISBN %s is not a book's (rule 3, check 2)", (isbn) => {
+  expect(titleFormProblems({ ...valid, isbn })).toEqual({
+    isbn: "This is not a book's ISBN. An ISBN of 13 digits starts with 978 or 979, but not with 9790.",
+  });
+});
+
+test.each([
+  // One wrong digit.
+  "978-957-08-1234-5",
+  "0306406153",
+  "0804429570",
+  "030640615x",
+  // Two neighbouring digits swapped.
+  "0306401652",
+  // Placeholders whose check digit is correct.
+  "0000000000",
+  "978-0-00-000000-2",
+])("the ISBN %s is not valid (rule 3, checks 3 and 4)", (isbn) => {
+  expect(titleFormProblems({ ...valid, isbn })).toEqual({
+    isbn: "The ISBN is not valid. Check each digit against the book.",
+  });
 });
 
 test("the ISBN is required unless the book has none, and then it is not checked at all (brief 032, part 2, step 2)", () => {
@@ -95,7 +132,7 @@ test("the ISBN is required unless the book has none, and then it is not checked 
   expect(titleFormProblems({ ...valid, isbn: "12", noIsbn: true })).toEqual({});
 });
 
-test.each(["", "   ", "0376-4583", "03764583", " 0317 847x ", "2049-363X"])(
+test.each(["", "   ", "0376-4583", "03764583", " 2434 561x ", "1050-124X"])(
   "the ISSN %j is accepted (brief 048, rule 1)",
   (issn) => {
     expect(titleFormProblems({ ...valid, issn })).toEqual({});
@@ -112,6 +149,20 @@ test.each([
 ])("the ISSN %j is refused (brief 048, rule 1)", (issn) => {
   expect(titleFormProblems({ ...valid, issn })).toEqual({
     issn: issnMessage,
+  });
+});
+
+test.each([
+  // One wrong digit.
+  "0376-4584",
+  "0376-458x",
+  // Two neighbouring digits swapped.
+  "0367-4583",
+  // A placeholder whose check digit is correct.
+  "0000-0000",
+])("the ISSN %j is not valid (brief 048, rule 1)", (issn) => {
+  expect(titleFormProblems({ ...valid, issn })).toEqual({
+    issn: "The ISSN is not valid. Check each digit against the magazine.",
   });
 });
 
@@ -275,7 +326,7 @@ test("the request leaves out the optional fields that are empty", () => {
   ).toEqual({
     title: "光之書",
     materialTypeId: "BK",
-    isbn: "9789570812345",
+    isbn: "9789570812343",
     noIsbn: false,
     languageIds: [],
     tagIds: [],
@@ -283,7 +334,7 @@ test("the request leaves out the optional fields that are empty", () => {
   expect(
     newTitleRequest({
       ...valid,
-      isbn: "978-957-08-1234-5",
+      isbn: "978-957-08-1234-3",
       issn: "0376 4583",
       classMark: "851.486",
       author: "羅智成",
@@ -297,7 +348,7 @@ test("the request leaves out the optional fields that are empty", () => {
   ).toEqual({
     title: "光之書",
     materialTypeId: "BK",
-    isbn: "978-957-08-1234-5",
+    isbn: "978-957-08-1234-3",
     noIsbn: false,
     issn: "0376 4583",
     classMark: "851.486",

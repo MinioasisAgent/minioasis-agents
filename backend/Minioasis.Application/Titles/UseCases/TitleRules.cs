@@ -105,11 +105,11 @@ internal static class TitleRules
         StoredTitle? current,
         CancellationToken cancellationToken)
     {
-        var publisher = title.PublisherId is { } publisherId && !IsHeld(publisherId, current?.Publisher) ? publisherId : null;
-        var series = title.SeriesId is { } seriesId && !IsHeld(seriesId, current?.Series) ? seriesId : null;
+        var publisher = title.PublisherId is { } publisherId && !TextFields.IsHeld(publisherId, current?.Publisher) ? publisherId : null;
+        var series = title.SeriesId is { } seriesId && !TextFields.IsHeld(seriesId, current?.Series) ? seriesId : null;
         string[] tags =
         [
-            .. title.TagIds.Where(tag => current is null || !current.Tags.Any(held => IsHeld(tag, held))),
+            .. title.TagIds.Where(tag => current is null || !current.Tags.Any(held => TextFields.IsHeld(tag, held))),
         ];
         var entries = await ReadCatalogueEntriesAsync(gateway, [publisher, series, .. tags], cancellationToken);
         if (publisher is not null && !IsEntryOf(entries, CatalogueList.Publishers, publisher, out _))
@@ -124,14 +124,6 @@ internal static class TitleRules
 
         return tags.All(tag => IsEntryOf(entries, CatalogueList.Tags, tag, out _)) ? null : TitleErrorDefinitions.InvalidTag;
     }
-
-    /// <summary>
-    /// Whether <paramref name="value"/> is the value that the record holds now, which an edit accepts even when it is
-    /// not an entry of its list (brief 032, rule 3). The held value is trimmed, as the value is, and the two must be
-    /// equal exactly.
-    /// </summary>
-    public static bool IsHeld(string value, string? held) =>
-        string.Equals(value, held?.Trim(), StringComparison.Ordinal);
 
     /// <summary>The value for the placeholder <c>{id}</c> of <c>titles.not_found</c>.</summary>
     public static Dictionary<string, string> IdentifierMetadata(TitleId titleId) =>

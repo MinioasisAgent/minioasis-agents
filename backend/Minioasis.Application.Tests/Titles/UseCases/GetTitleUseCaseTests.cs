@@ -29,7 +29,7 @@ public sealed class GetTitleUseCaseTests
     {
         Title = "光之書",
         MaterialTypeId = "BK",
-        Isbn = "9789570812345",
+        Isbn = "9789570812343",
         Issn = "0376-4583",
         ClassMark = "851.486",
         Author = "羅智成",
@@ -56,7 +56,7 @@ public sealed class GetTitleUseCaseTests
 
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Equal(
-            ("42", "光之書", new MaterialTypeResponse("BK", "Book"), "9789570812345", "0376-4583", "851.486", "羅智成", "現代詩", "paperback"),
+            ("42", "光之書", new MaterialTypeResponse("BK", "Book"), "9789570812343", "0376-4583", "851.486", "羅智成", "現代詩", "paperback"),
             (title.Id, title.Title, title.MaterialType, title.Isbn, title.Issn, title.ClassMark, title.Author, title.Subject, title.Binding));
         Assert.Equal(new ListValueResponse("6", "聯經", InList: true), title.Publisher);
         Assert.Equal(new ListValueResponse("31", "現代詩叢", InList: true), title.Series);

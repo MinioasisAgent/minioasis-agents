@@ -32,10 +32,12 @@ public sealed class UpdateTitleUseCase(
             return Failure(TitleErrorDefinitions.InvalidIdentifier);
         }
 
-        // Rule 2 and brief 050, rule 2: a binding or a language that is not in its list is still accepted when the
-        // record holds it now. Only the record can show that, so these two refusals wait for the record, and the fields
-        // are then checked again with the values that it holds.
+        // Rule 2 and brief 050, rule 2: a binding or a language that is not in its list, and an ISBN or an ISSN that is
+        // not valid, is still accepted when the record holds it now. Only the record can show that, so these four
+        // refusals wait for the record, and the fields are then checked again with the values that it holds.
         if (!NewTitle.TryCreate(request.Fields, out var title, out var invalid)
+            && invalid != TitleErrorDefinitions.InvalidIsbn
+            && invalid != TitleErrorDefinitions.InvalidIssn
             && invalid != TitleErrorDefinitions.InvalidBinding
             && invalid != TitleErrorDefinitions.InvalidLanguage)
         {
@@ -50,7 +52,7 @@ public sealed class UpdateTitleUseCase(
         }
 
         var current = record.Fields;
-        if (title is null && !NewTitle.TryCreate(request.Fields, current.Binding, current.LanguageIds, out title, out invalid))
+        if (title is null && !NewTitle.TryCreate(request.Fields, current, out title, out invalid))
         {
             return Failure(invalid);
         }
@@ -89,7 +91,7 @@ public sealed class UpdateTitleUseCase(
     /// written.
     /// </summary>
     private static bool IsListedOrKept(IEnumerable<CatalogueValue> values, string code, IEnumerable<string?> kept) =>
-        kept.Any(held => TitleRules.IsHeld(code, held))
+        kept.Any(held => TextFields.IsHeld(code, held))
         || values.Any(value => string.Equals(value.Code, code, StringComparison.Ordinal));
 
     private static ApplicationResult<TitleChangedResponse> Failure(ApplicationErrorDefinition definition) =>

@@ -22,7 +22,7 @@ public sealed class AddTitleUseCaseTests
         Assert.Equal(new TitleCreatedResponse("42"), result.Value);
         Assert.Equal(["listMaterialTypes", "readEntries 6,31,41,40", "addTitle"], koha.Calls);
         var sent = koha.SentTitle!;
-        Assert.Equal(("9789570812345", "0376-4583", "6", "31"), (sent.Isbn, sent.Issn, sent.PublisherId, sent.SeriesId));
+        Assert.Equal(("9789570812343", "0376-4583", "6", "31"), (sent.Isbn, sent.Issn, sent.PublisherId, sent.SeriesId));
         Assert.Equal(["chi", "eng"], sent.LanguageIds);
         Assert.Equal(["41", "40"], sent.TagIds);
     }

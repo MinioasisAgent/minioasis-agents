@@ -36,7 +36,7 @@ public sealed class UpdateTitleUseCaseTests
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Same(record, koha.UpdatedRecord);
         Assert.Equal(
-            ("光之書", "9789570812345", "0376-4583", "paperback"),
+            ("光之書", "9789570812343", "0376-4583", "paperback"),
             (koha.SentTitle!.Title, koha.SentTitle.Isbn, koha.SentTitle.Issn, koha.SentTitle.Binding));
     }
 
@@ -190,6 +190,93 @@ public sealed class UpdateTitleUseCaseTests
         Assert.Equal("softcover", kept.SentTitle!.Binding);
         AssertError(refused, "titles.invalid_binding");
         Assert.DoesNotContain("updateTitle", other.Calls);
+    }
+
+    [Theory]
+    [InlineData("9789570812345", "9789570812345")]
+    [InlineData(" 978-957-08-1234-5 ", "978-957-08-1234-5")]
+    [InlineData("957-08-1234-x", " 957-08-1234-x")]
+    [InlineData("0000000000", "0000000000")]
+    [InlineData("9789570812343 (pbk.)", "9789570812343 (pbk.)")]
+    public async Task Rule_2_an_isbn_that_is_not_valid_is_kept_as_held_and_only_trimmed(string held, string sent)
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Isbn = held }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            Isbn = sent,
+            NoIsbn = false,
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal(held.Trim(), koha.SentTitle!.Isbn);
+    }
+
+    [Theory]
+    [InlineData("03764584", "03764584")]
+    [InlineData(" 0376-458x ", "0376-458x")]
+    [InlineData("0000-0000", " 0000-0000")]
+    [InlineData("0376-4583 (print)", "0376-4583 (print)")]
+    public async Task Rule_2_an_issn_that_is_not_valid_is_kept_as_held_and_only_trimmed(string held, string sent)
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Issn = held }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            Issn = sent
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal(held.Trim(), koha.SentTitle!.Issn);
+    }
+
+    public static TheoryData<string, AddTitleRequest, string> NumbersThatAreNotHeld => new()
+    {
+        { "another ISBN", TitleRequests.Minimal with { Isbn = "9789570812346", NoIsbn = false }, "titles.invalid_isbn" },
+        { "the held ISBN with hyphens", TitleRequests.Minimal with { Isbn = "978-957-08-1234-5", NoIsbn = false }, "titles.invalid_isbn" },
+        { "the held ISSN as the ISBN", TitleRequests.Minimal with { Isbn = "0376-4584", NoIsbn = false }, "titles.invalid_isbn" },
+        { "another ISSN", TitleRequests.Minimal with { Issn = "0376-4585" }, "titles.invalid_issn" },
+        { "the held ISSN without its hyphen", TitleRequests.Minimal with { Issn = "03764584" }, "titles.invalid_issn" },
+        { "the held ISBN as the ISSN", TitleRequests.Minimal with { Issn = "9789570812345" }, "titles.invalid_issn" },
+        { "the held ISBN with another ISSN", TitleRequests.Minimal with { Isbn = "9789570812345", NoIsbn = false, Issn = "0376-4585" }, "titles.invalid_issn" },
+        { "the held ISBN with an invalid class mark", TitleRequests.Minimal with { Isbn = "9789570812345", NoIsbn = false, ClassMark = "85" }, "titles.invalid_class_mark" },
+    };
+
+    [Theory]
+    [MemberData(nameof(NumbersThatAreNotHeld))]
+    public async Task Rule_2_an_isbn_or_an_issn_that_is_not_valid_is_refused_when_the_record_does_not_hold_it_in_its_place(
+        string name,
+        AddTitleRequest request,
+        string code)
+    {
+        var koha = new FakeTitleKoha
+        {
+            TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Isbn = "9789570812345", Issn = "0376-4584" }),
+        };
+
+        var result = await UpdateAsync(koha, "42", request);
+
+        Assert.True(result.Error?.Definition.Code == code, name);
+        Assert.DoesNotContain("updateTitle", koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_2_a_valid_isbn_and_issn_are_written_in_their_stored_form_whatever_form_the_record_holds()
+    {
+        var koha = new FakeTitleKoha
+        {
+            TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Isbn = "978-957-08-1234-3", Issn = "03764583" }),
+        };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            Isbn = "978-957-08-1234-3",
+            NoIsbn = false,
+            Issn = "03764583",
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal(("9789570812343", "0376-4583"), (koha.SentTitle!.Isbn, koha.SentTitle.Issn));
     }
 
     [Fact]

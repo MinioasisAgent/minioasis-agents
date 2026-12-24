@@ -145,8 +145,14 @@ export const isbnRequiredMessage =
   'Type the ISBN, or tick "This book has no ISBN".';
 export const isbnMessage =
   "The ISBN must have 13 digits, or 10 characters of which the last may be X.";
+export const notABookIsbnMessage =
+  "This is not a book's ISBN. An ISBN of 13 digits starts with 978 or 979, but not with 9790.";
+export const invalidIsbnMessage =
+  "The ISBN is not valid. Check each digit against the book.";
 export const issnMessage =
   "Type the ISSN as 8 digits, such as 0376-4583. The last may be X.";
+export const invalidIssnMessage =
+  "The ISSN is not valid. Check each digit against the magazine.";
 export const classMarkMessage =
   "The class mark must be three digits, optionally followed by a point and up to 8 digits.";
 export const authorMessage = "The author must have at most 255 characters.";
@@ -256,9 +262,70 @@ function isValidPrice(price: string): boolean {
   return cents !== undefined && cents >= 1n && cents <= 99999999n;
 }
 
-/** Every problem of the add title form at once (part 3, rules 2 to 6, and brief 032, part 3, rule 1). */
+/**
+ * The message of an ISBN without spaces and hyphens, or `undefined` when it
+ * is valid (rule 3 and the table of messages below the errors of part 3).
+ */
+function isbnProblem(isbn: string): string | undefined {
+  if (!/^(?:[0-9]{13}|[0-9]{9}[0-9Xx])$/.test(isbn)) {
+    return isbnMessage;
+  }
+  // 9790 belongs to printed music.
+  if (isbn.length === 13 && !/^97(?:8|9(?!0))/.test(isbn)) {
+    return notABookIsbnMessage;
+  }
+  const checkDigitIsCorrect =
+    isbn.length === 13 ? hasEan13CheckDigit(isbn) : hasModulo11CheckDigit(isbn);
+  // Both placeholders have a correct check digit.
+  const isPlaceholder = isbn === "0000000000" || isbn === "9780000000002";
+  return checkDigitIsCorrect && !isPlaceholder ? undefined : invalidIsbnMessage;
+}
+
+/** The message of an ISSN without spaces and hyphens, or `undefined` when it is valid (brief 048, rule 1). */
+function issnProblem(issn: string): string | undefined {
+  if (!/^[0-9]{7}[0-9Xx]$/.test(issn)) {
+    return issnMessage;
+  }
+  // The placeholder has a correct check digit.
+  return hasModulo11CheckDigit(issn) && issn !== "00000000"
+    ? undefined
+    : invalidIssnMessage;
+}
+
+/** Whether a 13-digit ISBN's check digit is correct: the digits, multiplied by 1, 3, 1, 3, and so on, add up to a multiple of 10. */
+function hasEan13CheckDigit(digits: string): boolean {
+  const sum = Array.from(digits).reduce(
+    (total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 1 : 3),
+    0,
+  );
+  return sum % 10 === 0;
+}
+
+/**
+ * Whether the check digit of a 10-character ISBN or of an ISSN is correct: the
+ * characters, multiplied by 10 (ISBN) or 8 (ISSN) and so on down to 1, add up
+ * to a multiple of 11. An X counts as 10.
+ */
+function hasModulo11CheckDigit(text: string): boolean {
+  const sum = Array.from(text).reduce(
+    (total, character, index) =>
+      total +
+      (/[Xx]/.test(character) ? 10 : Number(character)) * (text.length - index),
+    0,
+  );
+  return sum % 11 === 0;
+}
+
+/**
+ * Every problem of the title form at once (part 3, rules 2 to 6, and brief
+ * 032, part 3, rule 1). The edit form passes `saved`, the values that the
+ * title holds: an ISBN or an ISSN that equals its saved value, apart from
+ * white space around it, is not checked, so that a title from the data
+ * migration can be saved (brief 014, rule 2).
+ */
 export function titleFormProblems(
   values: TitleFormValues,
+  saved?: Pick<TitleFormValues, "isbn" | "issn">,
 ): Problems<TitleFormField> {
   const problems: Problems<TitleFormField> = {};
 
@@ -273,23 +340,30 @@ export function titleFormProblems(
     problems.materialTypeId = requiredMessage;
   }
 
-  // Rule 3: spaces and hyphens are removed. The check digit is not tested.
-  // The ISBN is required unless the book has none (brief 032, step 2).
-  const isbn = values.isbn.trim().replace(/[ -]/g, "");
+  // Rule 3: spaces and hyphens are removed. The ISBN is required unless the
+  // book has none (brief 032, step 2).
+  const isbn = values.isbn.trim();
   if (!values.noIsbn) {
-    if (isbn === "") {
+    const compactIsbn = isbn.replace(/[ -]/g, "");
+    if (compactIsbn === "") {
       problems.isbn = isbnRequiredMessage;
-    } else if (!/^(?:[0-9]{13}|[0-9]{9}[0-9Xx])$/.test(isbn)) {
-      problems.isbn = isbnMessage;
+    } else if (isbn !== saved?.isbn.trim()) {
+      const problem = isbnProblem(compactIsbn);
+      if (problem !== undefined) {
+        problems.isbn = problem;
+      }
     }
   }
 
   // Brief 048, rule 1: the ISSN is optional, so a field that is empty after
   // trimming is valid. Otherwise spaces and hyphens are removed, as in the
-  // backend, so a lone hyphen is refused. The check digit is not tested.
+  // backend, so a lone hyphen is refused.
   const issn = values.issn.trim();
-  if (issn !== "" && !/^[0-9]{7}[0-9Xx]$/.test(issn.replace(/[ -]/g, ""))) {
-    problems.issn = issnMessage;
+  if (issn !== "" && issn !== saved?.issn.trim()) {
+    const problem = issnProblem(issn.replace(/[ -]/g, ""));
+    if (problem !== undefined) {
+      problems.issn = problem;
+    }
   }
 
   // Rule 4: the syntax of the New Classification Scheme for Chinese Libraries.

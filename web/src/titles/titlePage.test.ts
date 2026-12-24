@@ -17,7 +17,7 @@ const record: TitleRecord = {
   id: "42",
   title: "光之書",
   materialType: { id: "BK", name: "Book" },
-  isbn: "9789570812345",
+  isbn: "9789570812343",
   issn: "0376-4583",
   classMark: "851.486",
   author: "羅智成",
@@ -65,7 +65,7 @@ test("shows the fields with names, and a dash where Koha holds no value", () => 
   expect(titleRows(record)).toEqual([
     { label: "Title", value: "光之書" },
     { label: "Material type", value: "Book" },
-    { label: "ISBN", value: "9789570812345" },
+    { label: "ISBN", value: "9789570812343" },
     { label: "ISSN", value: "0376-4583" },
     { label: "Class mark", value: "851.486" },
     { label: "Author", value: "羅智成" },

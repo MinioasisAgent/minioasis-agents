@@ -13,7 +13,7 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The five checks of brief 014, part 3, against the test Koha (TS-013). They run the use cases of Application with
+/// The five checks of brief 014, part 3, and one of its rule 2, against the test Koha (TS-013). They run the use cases of Application with
 /// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it checked out, and
 /// deletes them all. They need the item type <c>TEST</c> and the patron type
 /// <c>FREE</c> (<c>koha-config.md</c>), and skip themselves when the five
@@ -45,7 +45,7 @@ public sealed class TitleEditTestKohaChecks
         var unique = TestKohaTitles.UniqueBarcode();
         var titleId = await titles.CreateRecordAsync($$$"""
             [
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"paperback"}]}},
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"851.486"},{"2":"ncsclt"}]}},
               {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"羅智成"}]}},
@@ -61,7 +61,7 @@ public sealed class TitleEditTestKohaChecks
         {
             Title = $"光之書：新版 {unique}",
             MaterialTypeId = MaterialType,
-            Isbn = "957-08-1234-x",
+            Isbn = "957-08-1246-x",
             NoIsbn = false,
             Author = "羅智成 編",
             Subject = "詩",
@@ -73,7 +73,7 @@ public sealed class TitleEditTestKohaChecks
         Assert.Equal("詩集", Subfield(record, "245", "b"));
         Assert.Equal("A note that Minioasis does not manage.", Subfield(record, "500", "a"));
         Assert.Equal(
-            ($"光之書：新版 {unique}", "957081234X", null, "eng", null, null, "羅智成 編", null, "詩", MaterialType),
+            ($"光之書：新版 {unique}", "957081246X", null, "eng", null, null, "羅智成 編", null, "詩", MaterialType),
             (Subfield(record, "245", "a"), Subfield(record, "020", "a"), Subfield(record, "020", "q"), Subfield(record, "041", "a"),
                 Subfield(record, "084", "a"), Subfield(record, "084", "2"), Subfield(record, "100", "a"), Subfield(record, "264", "b"),
                 Subfield(record, "653", "a"), Subfield(record, "942", "c")));
@@ -82,8 +82,42 @@ public sealed class TitleEditTestKohaChecks
 
         var title = await GetTitleAsync(host, titleId);
         Assert.Equal(
-            ($"光之書：新版 {unique}", "957081234X", null, "羅智成 編", null, "詩", "eng", null),
+            ($"光之書：新版 {unique}", "957081246X", null, "羅智成 編", null, "詩", "eng", null),
             (title.Title, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, Assert.Single(title.Languages).Id, title.Binding));
+    }
+
+    [Fact]
+    public async Task Rule_2_koha_keeps_an_unchanged_isbn_and_issn_that_are_not_valid_as_the_record_held_them()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        var unique = TestKohaTitles.UniqueBarcode();
+        var titleId = await titles.CreateRecordAsync($$$"""
+            [
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"978-957-08-1234-5"}]}},
+              {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"03764584"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Minioasis test Koha check of brief 014, rule 2, {{{unique}}}"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"{{{MaterialType}}}"}]}}
+            ]
+            """);
+        var held = await GetTitleAsync(host, titleId);
+
+        var updated = await UpdateTitleAsync(host, titleId, new AddTitleRequest
+        {
+            Title = $"光之書：新版 {unique}",
+            MaterialTypeId = MaterialType,
+            Isbn = held.Isbn,
+            NoIsbn = false,
+            Issn = held.Issn,
+        });
+
+        Assert.True(updated.IsSuccess, updated.Error?.Definition.Code);
+        var record = await titles.RecordAsync(titleId);
+        Assert.Equal(
+            ($"光之書：新版 {unique}", "978-957-08-1234-5", "03764584"),
+            (Subfield(record, "245", "a"), Subfield(record, "020", "a"), Subfield(record, "022", "a")));
     }
 
     [Fact]
