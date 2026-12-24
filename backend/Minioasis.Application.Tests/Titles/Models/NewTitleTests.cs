@@ -19,7 +19,7 @@ public sealed class NewTitleTests
         {
             Title = "　 光之書 \t",
             MaterialTypeId = " BK ",
-            Isbn = " 978-957-08-1234-5 ",
+            Isbn = " 978-957-08-1234-3 ",
             NoIsbn = false,
             ClassMark = " 851.486 ",
             Author = " 羅智成 ",
@@ -34,7 +34,7 @@ public sealed class NewTitleTests
         var title = Valid(request);
 
         Assert.Equal(
-            ("光之書", "BK", "9789570812345", "851.486", "羅智成", "6", "31", "現代詩", "thread-bound"),
+            ("光之書", "BK", "9789570812343", "851.486", "羅智成", "6", "31", "現代詩", "thread-bound"),
             (title.Title, title.MaterialTypeId, title.Isbn, title.ClassMark, title.Author, title.PublisherId, title.SeriesId, title.Subject, title.Binding));
         Assert.Equal(["chi", "eng"], title.LanguageIds);
         Assert.Equal(["41", "40"], title.TagIds);
@@ -100,8 +100,7 @@ public sealed class NewTitleTests
                     LanguageIds = held,
                     TagIds = [.. Enumerable.Range(1, 20).Select(number => $"{number}")],
                 },
-                keptBinding: null,
-                keptLanguageIds: held,
+                new StoredTitle { LanguageIds = held },
                 out var title,
                 out var error),
             error?.Code);
@@ -208,14 +207,15 @@ public sealed class NewTitleTests
     }
 
     [Theory]
-    [InlineData("9789570812345", "9789570812345")]
-    [InlineData("978-957-08-1234-5", "9789570812345")]
-    [InlineData("978 957 08 1234 5", "9789570812345")]
-    [InlineData("957-08-1234-X", "957081234X")]
-    [InlineData("957081234x", "957081234X")]
-    [InlineData("9570812349", "9570812349")]
-    [InlineData("9789570812346", "9789570812346")]
-    public void Rule_013_3_removes_spaces_and_hyphens_makes_x_upper_case_and_does_not_test_the_check_digit(string isbn, string stored)
+    [InlineData("9789570812343", "9789570812343")]
+    [InlineData("978-957-08-1234-3", "9789570812343")]
+    [InlineData("978 957 08 1234 3", "9789570812343")]
+    [InlineData("9791199999992", "9791199999992")]
+    [InlineData("9570812346", "9570812346")]
+    [InlineData("957-08-1246-X", "957081246X")]
+    [InlineData("957081246x", "957081246X")]
+    [InlineData("7777777777", "7777777777")]
+    public void Rule_013_3_removes_spaces_and_hyphens_and_makes_x_upper_case(string isbn, string stored)
     {
         var title = Valid(TitleRequests.Minimal with
         {
@@ -228,22 +228,53 @@ public sealed class NewTitleTests
 
     [Theory]
     [InlineData("978957081234")]
-    [InlineData("97895708123456")]
-    [InlineData("95708123X4")]
-    [InlineData("X570812345")]
+    [InlineData("97895708123433")]
+    [InlineData("95708124X6")]
+    [InlineData("X570812346")]
     [InlineData("978957081234X")]
-    [InlineData("957081234Y")]
-    [InlineData("957.081234X")]
-    [InlineData("957081234١")]
-    [InlineData("978\t9570812345")]
+    [InlineData("957081246Y")]
+    [InlineData("957.081246X")]
+    [InlineData("957081234٦")]
+    [InlineData("978\t9570812343")]
     [InlineData("--")]
-    public void Rule_013_3_refuses_any_other_isbn(string isbn)
+    public void Rule_013_3_check_1_refuses_an_isbn_of_another_form(string isbn)
     {
-        Assert.Same(TitleErrorDefinitions.InvalidIsbn, ErrorOf(TitleRequests.Minimal with
-        {
-            Isbn = isbn,
-            NoIsbn = false,
-        }));
+        AssertIsbnRefused(isbn);
+    }
+
+    /// <summary>Each number has a correct check digit, so that only its first digits are wrong.</summary>
+    [Theory]
+    [InlineData("9779570812344")]
+    [InlineData("9790570812349")]
+    [InlineData("979-0-5708-1234-9")]
+    [InlineData("4006381333931")]
+    public void Rule_013_3_check_2_refuses_13_digits_that_do_not_start_as_the_isbn_of_a_book(string isbn)
+    {
+        AssertIsbnRefused(isbn);
+    }
+
+    /// <summary>A wrong last digit, one wrong digit elsewhere, and two neighbouring digits swapped.</summary>
+    [Theory]
+    [InlineData("9789570812345")]
+    [InlineData("9789510812343")]
+    [InlineData("9789578012343")]
+    [InlineData("9570812349")]
+    [InlineData("957081234X")]
+    [InlineData("9570812460")]
+    [InlineData("9510812346")]
+    [InlineData("9750812346")]
+    public void Rule_013_3_check_3_refuses_a_wrong_check_digit(string isbn)
+    {
+        AssertIsbnRefused(isbn);
+    }
+
+    [Theory]
+    [InlineData("0000000000")]
+    [InlineData("0-00-000000-0")]
+    [InlineData("9780000000002")]
+    public void Rule_013_3_check_4_refuses_the_placeholder(string isbn)
+    {
+        AssertIsbnRefused(isbn);
     }
 
     [Theory]
@@ -251,11 +282,9 @@ public sealed class NewTitleTests
     [InlineData("03764583", "0376-4583")]
     [InlineData(" 0376 4583 ", "0376-4583")]
     [InlineData("0-3-7-6-4-5-8-3", "0376-4583")]
-    [InlineData("0376-458x", "0376-458X")]
-    [InlineData("0376458X", "0376-458X")]
-    [InlineData("00000000", "0000-0000")]
-    [InlineData("0376-4584", "0376-4584")]
-    public void Rule_048_1_stores_the_issn_as_four_characters_a_hyphen_and_four_and_does_not_test_the_check_digit(string issn, string stored)
+    [InlineData("0376-463x", "0376-463X")]
+    [InlineData("0376463X", "0376-463X")]
+    public void Rule_048_1_stores_the_issn_as_four_characters_a_hyphen_and_four(string issn, string stored)
     {
         Assert.Equal(stored, Valid(TitleRequests.Minimal with
         {
@@ -282,7 +311,7 @@ public sealed class NewTitleTests
     {
         var title = Valid(TitleRequests.Minimal with
         {
-            Isbn = "9789570812345",
+            Isbn = "9789570812343",
             NoIsbn = noIsbn,
             Issn = "0376-4583",
         });
@@ -301,12 +330,29 @@ public sealed class NewTitleTests
     [InlineData("0376-458١")]
     [InlineData("9789570812345")]
     [InlineData("--")]
-    public void Rule_048_1_refuses_any_other_issn(string issn)
+    public void Rule_048_1_refuses_an_issn_of_another_form(string issn)
     {
-        Assert.Same(TitleErrorDefinitions.InvalidIssn, ErrorOf(TitleRequests.Minimal with
-        {
-            Issn = issn
-        }));
+        AssertIssnRefused(issn);
+    }
+
+    /// <summary>A wrong last character, one wrong digit elsewhere, and two neighbouring digits swapped.</summary>
+    [Theory]
+    [InlineData("0376-4584")]
+    [InlineData("0376-458X")]
+    [InlineData("0376-4630")]
+    [InlineData("0316-4583")]
+    [InlineData("0736-4583")]
+    public void Rule_048_1_refuses_a_wrong_check_digit(string issn)
+    {
+        AssertIssnRefused(issn);
+    }
+
+    [Theory]
+    [InlineData("00000000")]
+    [InlineData("0000-0000")]
+    public void Rule_048_1_refuses_the_placeholder(string issn)
+    {
+        AssertIssnRefused(issn);
     }
 
     [Theory]
@@ -398,13 +444,13 @@ public sealed class NewTitleTests
             NewTitle.TryCreate(TitleRequests.Minimal with
             {
                 LanguageIds = ["tib", "chi"]
-            }, null, [" tib "], out var title, out var error),
+            }, new StoredTitle { LanguageIds = [" tib "] }, out var title, out var error),
             error?.Code);
         Assert.Equal(["tib", "chi"], title.LanguageIds);
         Assert.False(NewTitle.TryCreate(TitleRequests.Minimal with
         {
             LanguageIds = ["TIB"]
-        }, null, ["tib"], out _, out error));
+        }, new StoredTitle { LanguageIds = ["tib"] }, out _, out error));
         Assert.Same(TitleErrorDefinitions.InvalidLanguage, error);
     }
 
@@ -418,15 +464,32 @@ public sealed class NewTitleTests
             NewTitle.TryCreate(TitleRequests.Minimal with
             {
                 LanguageIds = [.. held, "chi"]
-            }, null, held, out var title, out var error),
+            }, new StoredTitle { LanguageIds = held }, out var title, out var error),
             error?.Code);
         Assert.Equal(10, title.LanguageIds.Count);
 
         Assert.False(NewTitle.TryCreate(TitleRequests.Minimal with
         {
             LanguageIds = [.. held, "chi", "eng"]
-        }, null, held, out _, out error));
+        }, new StoredTitle { LanguageIds = held }, out _, out error));
         Assert.Same(TitleErrorDefinitions.InvalidLanguage, error);
+    }
+
+    private static void AssertIsbnRefused(string isbn)
+    {
+        Assert.Same(TitleErrorDefinitions.InvalidIsbn, ErrorOf(TitleRequests.Minimal with
+        {
+            Isbn = isbn,
+            NoIsbn = false,
+        }));
+    }
+
+    private static void AssertIssnRefused(string issn)
+    {
+        Assert.Same(TitleErrorDefinitions.InvalidIssn, ErrorOf(TitleRequests.Minimal with
+        {
+            Issn = issn
+        }));
     }
 
     private static NewTitle Valid(AddTitleRequest request)

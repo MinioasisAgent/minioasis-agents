@@ -51,7 +51,7 @@ public sealed class TitleTestKohaChecks
         {
             Title = $" 光之書：測試 {unique} ",
             MaterialTypeId = MaterialType,
-            Isbn = "957-08-1234-x",
+            Isbn = "957-08-1246-x",
             NoIsbn = false,
             ClassMark = "851.486",
             Author = "羅智成",
@@ -63,7 +63,7 @@ public sealed class TitleTestKohaChecks
 
         var title = await GetTitleAsync(host, added);
         Assert.Equal(
-            (added, $"光之書：測試 {unique}", MaterialType, "957081234X", "851.486", "羅智成", "現代詩", "thread-bound"),
+            (added, $"光之書：測試 {unique}", MaterialType, "957081246X", "851.486", "羅智成", "現代詩", "thread-bound"),
             (title.Id, title.Title, title.MaterialType?.Id, title.Isbn, title.ClassMark, title.Author, title.Subject, title.Binding));
         Assert.Equal(new ListValueResponse(publisherId, publisher, InList: true), title.Publisher);
         Assert.Equal([new LanguageResponse("chi", "Chinese")], title.Languages);
@@ -75,7 +75,7 @@ public sealed class TitleTestKohaChecks
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(found.IsSuccess, found.Error?.Definition.Code);
         var entry = Assert.Single(found.Value.Titles);
-        Assert.Equal((added, title.Title, "羅智成", "957081234X", 0), (entry.Id, entry.Title, entry.Author, entry.Isbn, entry.CopyCount));
+        Assert.Equal((added, title.Title, "羅智成", "957081246X", 0), (entry.Id, entry.Title, entry.Author, entry.Isbn, entry.CopyCount));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class TitleTestKohaChecks
         {
             Title = $"Minioasis test Koha check of brief 032, {unique}",
             MaterialTypeId = MaterialType,
-            Isbn = "9789570812345",
+            Isbn = "9789570812343",
             NoIsbn = true,
             PublisherId = publisherId,
             SeriesId = seriesId,

@@ -20,7 +20,7 @@ internal static class TitleRequests
     {
         Title = "光之書",
         MaterialTypeId = "BK",
-        Isbn = "978-957-08-1234-5",
+        Isbn = "978-957-08-1234-3",
         NoIsbn = false,
         Issn = "0376 4583",
         ClassMark = "851.486",

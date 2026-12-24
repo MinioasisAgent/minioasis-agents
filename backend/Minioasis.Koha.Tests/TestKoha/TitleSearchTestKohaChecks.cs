@@ -39,7 +39,7 @@ public sealed class TitleSearchTestKohaChecks
         Assert.Equal([prince], Ids(await SearchAsync(host, $"check010 {marker} prince SAINT", 1, 20)));
         // The ISBN is stored without hyphens; the hyphens of a word are ignored for it, and its letter case too.
         Assert.Equal([prince], Ids(await SearchAsync(host, $"{marker} 978-0-15601", 1, 20)));
-        Assert.Equal([kopi], Ids(await SearchAsync(host, $"{marker} 957-08-1234-x", 1, 20)));
+        Assert.Equal([kopi], Ids(await SearchAsync(host, $"{marker} 957-08-1246-x", 1, 20)));
         Assert.Equal([poems], Ids(await SearchAsync(host, $"{marker} 智成", 1, 20)));
         // Every word must match: "prince" is in one title and "lat" is the author of another.
         Assert.Empty(Ids(await SearchAsync(host, $"{marker} prince lat", 1, 20)));
@@ -121,7 +121,7 @@ public sealed class TitleSearchTestKohaChecks
         var prince = await titles.CreateRecordAsync(Fields($"CHECK010 {unique} The Little Prince", "Saint-Exupéry", "9780156012195"));
         await titles.CreateItemAsync(prince, MaterialType);
         await titles.CreateItemAsync(prince, MaterialType);
-        var kopi = await titles.CreateRecordAsync(Fields($"CHECK010 {unique} Kopi Book", "Lat", "957081234X"));
+        var kopi = await titles.CreateRecordAsync(Fields($"CHECK010 {unique} Kopi Book", "Lat", "957081246X"));
         var poems = await titles.CreateRecordAsync(Fields($"CHECK010 {unique} 光之書", "羅智成", isbn: null));
         return (unique, prince, kopi, poems);
     }

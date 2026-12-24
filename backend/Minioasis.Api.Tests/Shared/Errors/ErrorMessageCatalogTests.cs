@@ -190,8 +190,8 @@ public sealed class ErrorMessageCatalogTests
     {
         { "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters." },
         { "titles.invalid_material_type", "Invalid material type", "Choose a material type from the list." },
-        { "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X." },
-        { "titles.invalid_issn", "Invalid ISSN", "Type the ISSN as 8 digits, such as 0376-4583. The last may be X." },
+        { "titles.invalid_isbn", "Invalid ISBN", "The ISBN is not valid. Check each digit against the book." },
+        { "titles.invalid_issn", "Invalid ISSN", "The ISSN is not valid. Check each digit against the magazine." },
         { "titles.invalid_class_mark", "Invalid class mark", "The class mark must be three digits, optionally followed by a point and up to 8 digits." },
         { "titles.invalid_author", "Invalid author", "The author must have at most 255 characters." },
         { "titles.invalid_publisher", "Invalid publisher", "Choose a publisher from the list." },

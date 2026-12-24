@@ -17,7 +17,7 @@ public sealed class KohaUpdateTitleAdapterTests
         {"leader":"00301nam a22001457a 4500","fields":[
           {"001":"42"},
           {"005":"20261209161721.0"},
-          {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"paperback"},{"c":"NT$300"}]}},
+          {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"paperback"},{"c":"NT$300"}]}},
           {"041":{"ind1":"0","ind2":" ","subfields":[{"a":"chi"}]}},
           {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"851.486"},{"2":"ncsclt"}]}},
           {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"羅智成"},{"d":"1955-"}]}},
@@ -38,7 +38,7 @@ public sealed class KohaUpdateTitleAdapterTests
         await UpdateAsync(host, MigratedRecord, KohaTitles.Title(
             title: "光之書（新版）",
             materialTypeId: "MAG",
-            isbn: "957-08-1234-x",
+            isbn: "957-08-1246-x",
             publisherId: "12",
             languageIds: ["eng"]));
 
@@ -51,7 +51,7 @@ public sealed class KohaUpdateTitleAdapterTests
             {"leader":"00301nam a22001457a 4500","fields":[
               {"001":"42"},
               {"005":"20261209161721.0"},
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"957081234X"},{"c":"NT$300"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"957081246X"},{"c":"NT$300"}]}},
               {"041":{"ind1":"0","ind2":" ","subfields":[{"a":"eng"}]}},
               {"100":{"ind1":"1","ind2":" ","subfields":[{"d":"1955-"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"光之書（新版）"},{"b":"詩集"},{"c":"羅智成著"}]}},
@@ -81,8 +81,8 @@ public sealed class KohaUpdateTitleAdapterTests
         await UpdateAsync(host, Bare, KohaTitles.Title(
             title: "光之書",
             materialTypeId: "BK",
-            isbn: "9789570812345",
-            issn: "0376458x",
+            isbn: "9789570812343",
+            issn: "0376463x",
             classMark: "851.486",
             author: "羅智成",
             publisherId: "12",
@@ -96,8 +96,8 @@ public sealed class KohaUpdateTitleAdapterTests
             """
             {"leader":"00301nam a22001457a 4500","fields":[
               {"001":"42"},
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"hardcover"}]}},
-              {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"0376-458X"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"hardcover"}]}},
+              {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"0376-463X"}]}},
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"851.486"},{"2":"ncsclt"}]}},
               {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"羅智成"}]}},
@@ -131,14 +131,14 @@ public sealed class KohaUpdateTitleAdapterTests
 
         await UpdateAsync(host, Repeated, KohaTitles.Title(
             title: "New",
-            isbn: "9789570812345",
+            isbn: "9789570812343",
             classMark: "857",
             binding: "spiral"));
 
         AssertRecord(
             """
             {"leader":"00301nam a22001457a 4500","fields":[
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"}]}},
               {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"222"},{"q":"spiral"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"857"},{"2":"ncsclt"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"New"}]}},
@@ -161,12 +161,12 @@ public sealed class KohaUpdateTitleAdapterTests
             ]}
             """;
 
-        await UpdateAsync(host, WithExtras, KohaTitles.Title(title: "Old", isbn: "9789570812345"));
+        await UpdateAsync(host, WithExtras, KohaTitles.Title(title: "Old", isbn: "9789570812343"));
 
         AssertRecord(
             """
             {"leader":"00301nam a22001457a 4500","fields":[
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"b":"8563"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
@@ -250,7 +250,7 @@ public sealed class KohaUpdateTitleAdapterTests
 
         await UpdateAsync(host, WithLists, KohaTitles.Title(
             title: "Old",
-            isbn: "9789570812345",
+            isbn: "9789570812343",
             seriesId: "31",
             languageIds: ["eng", "chi"],
             tagIds: ["41", "40"]));
@@ -258,7 +258,7 @@ public sealed class KohaUpdateTitleAdapterTests
         AssertRecord(
             """
             {"leader":"00301nam a22001457a 4500","fields":[
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"}]}},
               {"041":{"ind1":"1","ind2":" ","subfields":[{"h":"fre"},{"a":"eng"},{"a":"chi"},{"b":"eng"}]}},
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"ger"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
@@ -278,7 +278,7 @@ public sealed class KohaUpdateTitleAdapterTests
         using var host = new KohaTestHost(api: Answer(Saved));
         const string WithLists = """
             {"leader":"00301nam a22001457a 4500","fields":[
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"paperback"}]}},
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"},{"a":"eng"}]}},
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"ger"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},

@@ -20,8 +20,6 @@ public sealed class NewTitle
     public const int MaximumTags = 20;
 
     private const int MaximumTextLength = 255;
-    private const int ShortIsbnPrefixLength = 9;
-    private const int LongIsbnLength = 13;
     private const int ClassMarkDigits = 3;
     private const int MaximumClassMarkDecimals = 8;
 
@@ -37,14 +35,18 @@ public sealed class NewTitle
     public string MaterialTypeId { get; private init; } = string.Empty;
 
     /// <summary>
-    /// The ISBN without spaces and hyphens, with an upper-case X, or null when the book has none (brief 032, rule 1).
+    /// The ISBN without spaces and hyphens, with an upper-case X, or null when the book has none (brief 032, rule 1). For
+    /// an edit it may instead be the value held now, only trimmed (brief 014, rule 2).
     /// </summary>
     public string? Isbn
     {
         get; private init;
     }
 
-    /// <summary>The ISSN in its stored form, such as <c>0376-4583</c>, or null when the title has none (brief 048, rule 1).</summary>
+    /// <summary>
+    /// The ISSN in its stored form, such as <c>0376-4583</c>, or null when the title has none (brief 048, rule 1). For an
+    /// edit it may instead be the value held now, only trimmed (brief 014, rule 2).
+    /// </summary>
     public string? Issn
     {
         get; private init;
@@ -102,20 +104,19 @@ public sealed class NewTitle
         AddTitleRequest request,
         [NotNullWhen(true)] out NewTitle? title,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error) =>
-        TryCreate(request, keptBinding: null, keptLanguageIds: [], out title, out error);
+        TryCreate(request, current: null, out title, out error);
 
     /// <summary>
     /// Checks the body as <see cref="TryCreate(AddTitleRequest, out NewTitle?, out ApplicationErrorDefinition?)"/>
-    /// does, and also accepts <paramref name="keptBinding"/>, the binding that the record holds now, when it is not in
-    /// the list (brief 014, rule 2), and each of <paramref name="keptLanguageIds"/>, the language codes that the record
-    /// holds now, when it is not one of the three languages (brief 050, rule 2). A kept value is trimmed before the
-    /// comparison, so that a value from the data migration with outer white space can be saved; the trimmed value is
-    /// written. The binding is the last field checked.
+    /// does, and also accepts four values that <paramref name="current"/>, the fields that the record holds now, has in
+    /// the same place: a binding that is not in the list, an ISBN or an ISSN that is not valid (brief 014, rule 2), and a
+    /// language that is not one of the three (brief 050, rule 2). A held value is trimmed before the comparison, so that
+    /// a value from the data migration with outer white space can be saved; the trimmed value is written, and an ISBN or
+    /// an ISSN is not changed in another way. The binding is the last field checked.
     /// </summary>
     public static bool TryCreate(
         AddTitleRequest request,
-        string? keptBinding,
-        IReadOnlyList<string> keptLanguageIds,
+        StoredTitle? current,
         [NotNullWhen(true)] out NewTitle? title,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
@@ -147,19 +148,29 @@ public sealed class NewTitle
                 return false;
             }
 
-            if (!TryIsbn(typedIsbn, out isbn))
+            if (!IsbnFormat.TryValid(typedIsbn, out isbn))
             {
-                error = TitleErrorDefinitions.InvalidIsbn;
-                return false;
+                if (!TextFields.IsHeld(typedIsbn, current?.Isbn))
+                {
+                    error = TitleErrorDefinitions.InvalidIsbn;
+                    return false;
+                }
+
+                isbn = typedIsbn;
             }
         }
 
         // Brief 048, rule 1: the ISSN is optional and does not depend on noIsbn.
         string? issn = null;
-        if (TextFields.Optional(request.Issn) is { } typedIssn && !IssnFormat.TryStoredForm(typedIssn, out issn))
+        if (TextFields.Optional(request.Issn) is { } typedIssn && !IssnFormat.TryValid(typedIssn, out issn))
         {
-            error = TitleErrorDefinitions.InvalidIssn;
-            return false;
+            if (!TextFields.IsHeld(typedIssn, current?.Issn))
+            {
+                error = TitleErrorDefinitions.InvalidIssn;
+                return false;
+            }
+
+            issn = typedIssn;
         }
 
         var classMark = TextFields.Optional(request.ClassMark);
@@ -186,7 +197,7 @@ public sealed class NewTitle
         if (!TryDistinct(request.LanguageIds, MaximumLanguages, out var languageIds)
             || languageIds.Any(languageId =>
                 !TitleLanguage.IsKnown(languageId)
-                && !keptLanguageIds.Any(held => string.Equals(languageId, held.Trim(), StringComparison.Ordinal))))
+                && !(current?.LanguageIds.Any(held => TextFields.IsHeld(languageId, held)) ?? false)))
         {
             error = TitleErrorDefinitions.InvalidLanguage;
             return false;
@@ -201,7 +212,7 @@ public sealed class NewTitle
         var binding = TextFields.Optional(request.Binding);
         if (binding is not null
             && !Bindings.Contains(binding, StringComparer.Ordinal)
-            && !string.Equals(binding, keptBinding?.Trim(), StringComparison.Ordinal))
+            && !TextFields.IsHeld(binding, current?.Binding))
         {
             error = TitleErrorDefinitions.InvalidBinding;
             return false;
@@ -254,27 +265,6 @@ public sealed class NewTitle
     {
         value = TextFields.Optional(text);
         return value is null || value.Length <= MaximumTextLength;
-    }
-
-    /// <summary>
-    /// Once every space and hyphen is removed, 13 ASCII digits, or 9 ASCII digits followed by an ASCII digit or X. A
-    /// lower-case x becomes X. The check digit is not tested (brief 013, rule 3).
-    /// </summary>
-    private static bool TryIsbn(string trimmed, [NotNullWhen(true)] out string? value)
-    {
-        var compact = string.Concat(trimmed.Where(character => character is not (' ' or '-')));
-        if (compact.Length == ShortIsbnPrefixLength + 1 && compact[^1] == 'x')
-        {
-            compact = compact[..^1] + "X";
-        }
-
-        var valid = compact.Length == LongIsbnLength
-            ? compact.All(char.IsAsciiDigit)
-            : compact.Length == ShortIsbnPrefixLength + 1
-                && compact[..ShortIsbnPrefixLength].All(char.IsAsciiDigit)
-                && (char.IsAsciiDigit(compact[^1]) || compact[^1] == 'X');
-        value = valid ? compact : null;
-        return valid;
     }
 
     /// <summary>

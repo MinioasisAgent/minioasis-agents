@@ -22,4 +22,12 @@ internal static class TextFields
         var trimmed = text?.Trim();
         return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
+
+    /// <summary>
+    /// Whether <paramref name="value"/>, which is trimmed, is the value that the record holds now, which an edit accepts
+    /// even when it is not in its list or is not a valid number (brief 014, rule 2; brief 032, rule 3; brief 050,
+    /// rule 2). The held value is trimmed too, and the two must be equal exactly.
+    /// </summary>
+    public static bool IsHeld(string value, string? held) =>
+        string.Equals(value, held?.Trim(), StringComparison.Ordinal);
 }
