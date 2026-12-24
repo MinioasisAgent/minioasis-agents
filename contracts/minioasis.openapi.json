@@ -11327,7 +11327,7 @@
               "string",
               "null"
             ],
-            "description": "Required when noIsbn is false. The backend removes spaces and hyphens and turns a final lower-case x into X. What remains must be 13 digits that start with 978 or 979, but not with 9790, or 9 digits followed by a digit or X; its check digit must be correct; and it must not be one digit repeated ten times. Otherwise the backend returns 400 with the code titles.invalid_isbn (brief 013, rule 3). updateTitle also accepts, and writes unchanged, the value that the record holds now (brief 014, rule 2). When noIsbn is false and the ISBN is missing, null, or empty after trimming, the backend returns 400 with the code titles.isbn_required. When noIsbn is true, the backend ignores this property and writes no ISBN, and updateTitle removes 020 $a (brief 032, rule 1)."
+            "description": "Required when noIsbn is false. The backend removes spaces and hyphens and turns a final lower-case x into X. What remains must be 13 digits that start with 978 or 979, but not with 9790, or 9 digits followed by a digit or X; its check digit must be correct; and it must not be the placeholder 0000000000 or 9780000000002. Otherwise the backend returns 400 with the code titles.invalid_isbn (brief 013, rule 3). updateTitle also accepts, and writes unchanged, the value that the record holds now (brief 014, rule 2). When noIsbn is false and the ISBN is missing, null, or empty after trimming, the backend returns 400 with the code titles.isbn_required. When noIsbn is true, the backend ignores this property and writes no ISBN, and updateTitle removes 020 $a (brief 032, rule 1)."
           },
           "noIsbn": {
             "type": "boolean",
