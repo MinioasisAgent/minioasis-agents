@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-21
+- **Last Updated:** 2026-12-25
 
 # 050 — Three languages, and finding a title by its language
 
@@ -38,7 +38,7 @@ No route changes. In the first commit of the build, the contract changes as brie
 **Rules the backend enforces** (each has a test):
 
 1. The languages are fixed in Minioasis: `chi` "Chinese", `eng` "English", and `may` "Malay", in this order. `listLanguages` returns them without a call to Koha.
-2. Brief 032, rule 2, changes: each code of `languageIds` is one of the three of rule 1 or, for `updateTitle`, one that the title holds now. The limit of 10 codes and the rule "no code twice" stay. A code that breaks the rule is refused with `titles.invalid_language`.
+2. Brief 032, rule 2, changes: each code of `languageIds` is one of the three of rule 1 or, for `updateTitle`, one that the title holds now. Brief 032, rule 2, also says how many codes are allowed: at least one since 2026-12-25, and at most 10, with no code twice. A code that breaks the rule is refused with `titles.invalid_language`.
 3. `getTitle` names a language by rule 1. A code outside the three keeps its code as its name, as brief 013 does now for a code without a name.
 4. **The advanced search.** `languageId`, when it is filled, is one of the three codes of rule 1, or the search is refused with `titles.invalid_search`. A title matches when `collection_volume` contains that code.
 
