@@ -54,7 +54,7 @@ public sealed class IssnTestKohaChecks
 
         var updated = await host.Resolve<UpdateTitleUseCase>()
             .ExecuteAsync(
-                new UpdateTitleRequest(titleId, new AddTitleRequest { Title = name, MaterialTypeId = MaterialType, NoIsbn = true, Issn = " " }),
+                new UpdateTitleRequest(titleId, new AddTitleRequest { Title = name, MaterialTypeId = MaterialType, NoIsbn = true, NoAuthor = true, LanguageIds = ["chi"], Issn = " " }),
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -87,7 +87,7 @@ public sealed class IssnTestKohaChecks
     private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, string name, string issn)
     {
         var result = await host.Resolve<AddTitleUseCase>()
-            .ExecuteAsync(new AddTitleRequest { Title = name, MaterialTypeId = MaterialType, NoIsbn = true, Issn = issn }, Cancellation)
+            .ExecuteAsync(new AddTitleRequest { Title = name, MaterialTypeId = MaterialType, NoIsbn = true, NoAuthor = true, LanguageIds = ["chi"], Issn = issn }, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected a title, got {result.Error?.Definition.Code}.");
         titles.Created(result.Value.Id);

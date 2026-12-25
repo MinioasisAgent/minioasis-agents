@@ -37,6 +37,12 @@ public sealed record AddTitleRequest
         get; init;
     }
 
+    /// <summary>Whether the title has no author (brief 032, rule 7). The contract requires it.</summary>
+    public bool? NoAuthor
+    {
+        get; init;
+    }
+
     public string? Author
     {
         get; init;

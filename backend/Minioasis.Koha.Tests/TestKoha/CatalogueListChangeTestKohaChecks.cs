@@ -165,6 +165,8 @@ public sealed class CatalogueListChangeTestKohaChecks
             Title = title,
             MaterialTypeId = MaterialType,
             NoIsbn = true,
+            NoAuthor = true,
+            LanguageIds = ["chi"],
             PublisherId = publisherId is null ? null : publisherId,
             SeriesId = seriesId is null ? null : seriesId,
             TagIds = tagIds ?? [],

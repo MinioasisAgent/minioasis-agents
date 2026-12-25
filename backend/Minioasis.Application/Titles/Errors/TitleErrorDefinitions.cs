@@ -38,6 +38,10 @@ public static class TitleErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidClassMark =
         new("titles.invalid_class_mark", ApplicationErrorCategory.Validation);
 
+    /// <summary>The author is missing although the title is not marked as having none (brief 032, rule 7).</summary>
+    public static readonly ApplicationErrorDefinition AuthorRequired =
+        new("titles.author_required", ApplicationErrorCategory.Validation);
+
     public static readonly ApplicationErrorDefinition InvalidAuthor =
         new("titles.invalid_author", ApplicationErrorCategory.Validation);
 

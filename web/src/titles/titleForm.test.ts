@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
+import { changedFields } from "@/lib/saveButton";
 import { requiredMessage } from "@/patrons/addPatronForm";
 import {
+  authorRequiredMessage,
   barcodeMessage,
   classMarkMessage,
   copyField,
@@ -22,6 +24,7 @@ import {
   sameBarcodeMessage,
   shelfMarkMessage,
   titleFieldOfFailure,
+  titleFieldOrder,
   titleFormProblems,
   titleListsState,
   titleMessage,
@@ -36,17 +39,21 @@ const valid: TitleFormValues = {
   title: "光之書",
   materialTypeId: "BK",
   isbn: "9789570812343",
+  author: "羅智成",
+  languageIds: ["chi"],
 };
 
 const linking = { id: "7", name: "聯經", inList: true };
 const poetry = { id: "12", name: "Poetry", inList: true };
 const oldTag = { id: "old", name: "old", inList: false };
 
-test("an empty form needs a title, a material type, and an ISBN, and its empty copy row is ignored", () => {
+test("an empty form needs a title, a material type, an ISBN, an author, and a language, and its empty copy row is ignored", () => {
   expect(titleFormProblems(emptyTitleForm())).toEqual({
     title: requiredMessage,
     materialTypeId: requiredMessage,
     isbn: isbnRequiredMessage,
+    author: authorRequiredMessage,
+    languageIds: requiredMessage,
   });
   expect(titleFormProblems({ ...valid, title: "   " })).toEqual({
     title: requiredMessage,
@@ -130,6 +137,24 @@ test("the ISBN is required unless the book has none, and then it is not checked 
   );
   expect(titleFormProblems({ ...valid, isbn: "", noIsbn: true })).toEqual({});
   expect(titleFormProblems({ ...valid, isbn: "12", noIsbn: true })).toEqual({});
+});
+
+test("the author is required unless the title has none, and then it is not checked at all (brief 032, part 2, step 9)", () => {
+  expect(titleFormProblems({ ...valid, author: "  " })).toEqual({
+    author: authorRequiredMessage,
+  });
+  expect(authorRequiredMessage).toBe(
+    'Type the author, or tick "This title has no author".',
+  );
+  expect(titleFormProblems({ ...valid, author: "", noAuthor: true })).toEqual(
+    {},
+  );
+});
+
+test("at least one language is required (brief 032, part 2, step 3)", () => {
+  expect(titleFormProblems({ ...valid, languageIds: [] })).toEqual({
+    languageIds: "This field is required.",
+  });
 });
 
 test.each(["", "   ", "0376-4583", "03764583", " 2434 561x ", "1050-124X"])(
@@ -322,13 +347,15 @@ test("a row that holds only a source is ignored, and is neither checked nor sent
 
 test("the request leaves out the optional fields that are empty", () => {
   expect(
-    newTitleRequest({ ...valid, issn: " ", author: " ", binding: "" }),
+    newTitleRequest({ ...valid, issn: " ", subject: " ", binding: "" }),
   ).toEqual({
     title: "光之書",
     materialTypeId: "BK",
     isbn: "9789570812343",
     noIsbn: false,
-    languageIds: [],
+    noAuthor: false,
+    author: "羅智成",
+    languageIds: ["chi"],
     tagIds: [],
   });
   expect(
@@ -352,6 +379,7 @@ test("the request leaves out the optional fields that are empty", () => {
     noIsbn: false,
     issn: "0376 4583",
     classMark: "851.486",
+    noAuthor: false,
     author: "羅智成",
     publisherId: "7",
     seriesId: "9",
@@ -366,6 +394,12 @@ test("with no ISBN ticked, the request sends noIsbn and no ISBN (brief 032, part
   const request = newTitleRequest({ ...valid, isbn: "", noIsbn: true });
   expect(request.noIsbn).toBe(true);
   expect(request).not.toHaveProperty("isbn");
+});
+
+test("with no author ticked, the request sends noAuthor and no author (brief 032, part 2, step 9)", () => {
+  const request = newTitleRequest({ ...valid, author: "", noAuthor: true });
+  expect(request.noAuthor).toBe(true);
+  expect(request).not.toHaveProperty("author");
 });
 
 test("with no ISBN ticked, the request still sends the ISSN (brief 048, part 2, step 1)", () => {
@@ -396,6 +430,16 @@ test("a field of a list counts as changed by its ids, so that an edit that choos
   ).not.toBe(comparableTitleValues(values).tags);
 });
 
+test("ticking 'This title has no author' counts as a change (FE-007)", () => {
+  expect(
+    changedFields(
+      titleFieldOrder,
+      comparableTitleValues({ ...valid, noAuthor: true }),
+      comparableTitleValues(valid),
+    ),
+  ).toEqual(new Set(["noAuthor"]));
+});
+
 const problem = (status: number, code: string): Failure => ({
   kind: "problem",
   status,
@@ -411,6 +455,9 @@ test("a refused field takes the focus, and other failures leave it to the panel 
   );
   expect(titleFieldOfFailure(problem(400, "titles.isbn_required"))).toBe(
     "isbn",
+  );
+  expect(titleFieldOfFailure(problem(400, "titles.author_required"))).toBe(
+    "author",
   );
   expect(titleFieldOfFailure(problem(400, "titles.invalid_series"))).toBe(
     "series",
@@ -434,7 +481,7 @@ test("a refused field takes the focus, and other failures leave it to the panel 
   );
 });
 
-test("the lists: a failure comes first, then no material types; no languages is fine (step 4)", () => {
+test("the lists: a failure comes first, then no material types; an empty list of languages still shows the form (step 4)", () => {
   const bk = { id: "BK", name: "Book" };
   const chi = { id: "chi", name: "Chinese" };
 
@@ -488,10 +535,7 @@ test("a copy request carries the price as a number, and leaves it out when Price
 
 test("a copy row with only a price needs its barcode, and a wrong price in a row is marked on that row (brief 031, part 2, step 1)", () => {
   const values: TitleFormValues = {
-    ...emptyTitleForm(),
-    title: "光之書",
-    materialTypeId: "BK",
-    noIsbn: true,
+    ...valid,
     copies: [
       { ...emptyCopyRow(0), price: "45.90" },
       { ...emptyCopyRow(1), barcode: "B2", price: "0" },

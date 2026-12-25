@@ -13,8 +13,8 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The five checks of brief 014, part 3, and one of its rule 2, against the test Koha (TS-013). They run the use cases of Application with
-/// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it checked out, and
+/// The five checks of brief 014, part 3, the first of them with the check of brief 032, rule 7, and one of brief 014,
+/// rule 2, against the test Koha (TS-013). They run the use cases of Application with the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it checked out, and
 /// deletes them all. They need the item type <c>TEST</c> and the patron type
 /// <c>FREE</c> (<c>koha-config.md</c>), and skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent.
@@ -63,6 +63,7 @@ public sealed class TitleEditTestKohaChecks
             MaterialTypeId = MaterialType,
             Isbn = "957-08-1246-x",
             NoIsbn = false,
+            NoAuthor = false,
             Author = "羅智成 編",
             Subject = "詩",
             LanguageIds = ["eng"],
@@ -84,6 +85,21 @@ public sealed class TitleEditTestKohaChecks
         Assert.Equal(
             ($"光之書：新版 {unique}", "957081246X", null, "羅智成 編", null, "詩", "eng", null),
             (title.Title, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, Assert.Single(title.Languages).Id, title.Binding));
+
+        // Brief 032, rule 7: an edit marked as having no author removes it, whatever the author holds.
+        var withoutAuthor = await UpdateTitleAsync(host, titleId, new AddTitleRequest
+        {
+            Title = $"光之書：新版 {unique}",
+            MaterialTypeId = MaterialType,
+            Isbn = "957-08-1246-x",
+            NoIsbn = false,
+            NoAuthor = true,
+            Author = "羅智成 編",
+            LanguageIds = ["eng"],
+        });
+        Assert.True(withoutAuthor.IsSuccess, withoutAuthor.Error?.Definition.Code);
+        Assert.Empty(Fields(await titles.RecordAsync(titleId), "100"));
+        Assert.Null((await GetTitleAsync(host, titleId)).Author);
     }
 
     [Fact]
@@ -110,6 +126,8 @@ public sealed class TitleEditTestKohaChecks
             MaterialTypeId = MaterialType,
             Isbn = held.Isbn,
             NoIsbn = false,
+            NoAuthor = true,
+            LanguageIds = ["chi"],
             Issn = held.Issn,
         });
 
@@ -143,6 +161,8 @@ public sealed class TitleEditTestKohaChecks
             Title = $"Minioasis test Koha check of brief 014, item types, {unique}",
             MaterialTypeId = MaterialType,
             NoIsbn = true,
+            NoAuthor = true,
+            LanguageIds = ["chi"],
         });
 
         Assert.True(updated.IsSuccess, updated.Error?.Definition.Code);
@@ -263,6 +283,8 @@ public sealed class TitleEditTestKohaChecks
                     Title = $"Minioasis test Koha check of brief 014, {name}, {TestKohaTitles.UniqueBarcode()}",
                     MaterialTypeId = MaterialType,
                     NoIsbn = true,
+                    NoAuthor = true,
+                    LanguageIds = ["chi"],
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

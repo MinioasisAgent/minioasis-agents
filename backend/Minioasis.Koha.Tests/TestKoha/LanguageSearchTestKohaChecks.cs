@@ -61,6 +61,7 @@ public sealed class LanguageSearchTestKohaChecks
                     Title = title,
                     MaterialTypeId = MaterialType,
                     NoIsbn = true,
+                    NoAuthor = true,
                     LanguageIds = languageIds,
                 },
                 Cancellation)

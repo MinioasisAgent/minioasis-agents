@@ -34,6 +34,7 @@ export function ChoicesBox({
   values,
   onChange,
   readOnly = false,
+  required = false,
   input,
   placeholder,
   noChoicesText,
@@ -44,6 +45,8 @@ export function ChoicesBox({
   values: readonly string[];
   onChange: (values: string[]) => void;
   readOnly?: boolean;
+  /** Whether screen readers say that a value is required. The form checks it. */
+  required?: boolean;
   input: BoxInputMarks;
   placeholder?: string;
   /** What the open list shows when `choices` is empty, if it can be. */
@@ -83,6 +86,7 @@ export function ChoicesBox({
           ))}
           <Combobox.Input
             {...input}
+            aria-required={required || undefined}
             autoComplete="off"
             placeholder={placeholder}
             className={chipsInputClassName}

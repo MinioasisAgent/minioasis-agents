@@ -69,6 +69,7 @@ public sealed class KohaAddTitleAdapterTests
             {
               "leader": "00000nam a22000007a 4500",
               "fields": [
+                { "041": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "chi" } ] } },
                 { "245": { "ind1": "1", "ind2": "0", "subfields": [ { "a": "Plain" } ] } },
                 { "942": { "ind1": " ", "ind2": " ", "subfields": [ { "c": "MAG" } ] } }
               ]
