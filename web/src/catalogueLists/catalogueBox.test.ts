@@ -13,8 +13,11 @@ import {
   noMatchText,
   notInListLabel,
   sameChoice,
+  searchNearEnd,
   showsNotInListMark,
   valueChoice,
+  withNextPage,
+  type BoxSearch,
   type BoxView,
 } from "./catalogueBox";
 import { keepsChosenOnEscape } from "./CatalogueBox";
@@ -42,19 +45,92 @@ const oldPress: ListValue = {
 const view = (text: string, shown: CatalogueEntry[] = entries): BoxView =>
   boxView("series", text, ok({ total: shown.length, entries: shown }));
 
-test("the box shows the entries in the backend's order, and says to type more when more entries match (brief 026, step 5)", () => {
-  expect(boxView("publishers", "", ok({ total: 2, entries }))).toEqual({
+/** The entries numbered `from` to `to`, as one answer of a list with `total` entries. */
+const page = (from: number, to: number, total: number) =>
+  ok<CatalogueListPage>({
+    total,
+    entries: Array.from({ length: to - from + 1 }, (_, index) => ({
+      id: String(from + index),
+      name: `Entry ${String(from + index)}`,
+    })),
+  });
+const ids = (shown: BoxView) =>
+  shown.kind === "entries" ? shown.entries.map((entry) => entry.id) : [];
+const numbers = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) => String(from + index));
+
+test("the box shows the entries in the backend's order, and knows whether a next page follows (brief 026, step 5)", () => {
+  expect(boxView("publishers", "", ok({ total: 50, entries }))).toEqual({
     kind: "entries",
     text: "",
     entries,
-    more: false,
+    nextPage: undefined,
   });
   expect(boxView("publishers", "", ok({ total: 51, entries }))).toEqual({
     kind: "entries",
     text: "",
     entries,
-    more: true,
+    nextPage: 2,
   });
+});
+
+test("the next pages follow the entries shown until every matching entry is loaded (brief 026, step 5)", () => {
+  const first = boxView("tags", "e", page(1, 50, 101));
+  const second = withNextPage(first, 2, page(51, 100, 101));
+  expect(ids(second)).toEqual(numbers(1, 100));
+  expect(second).toMatchObject({ text: "e", nextPage: 3 });
+  const third = withNextPage(second, 3, page(101, 101, 101));
+  expect(ids(third)).toEqual(numbers(1, 101));
+  expect(third).toMatchObject({ nextPage: undefined });
+});
+
+test("a list that changes between two pages repeats no entry, and an empty page ends the loading", () => {
+  const first = boxView("tags", "", page(1, 50, 120));
+  const second = withNextPage(first, 2, page(50, 99, 121));
+  expect(ids(second)).toEqual(numbers(1, 99));
+  expect(second).toMatchObject({ nextPage: 3 });
+  expect(withNextPage(first, 2, ok({ total: 120, entries: [] }))).toEqual({
+    ...first,
+    nextPage: undefined,
+  });
+  expect(withNextPage(first, 2, page(51, 60, 60))).toMatchObject({
+    nextPage: undefined,
+  });
+});
+
+test("a failed next page keeps the entries, and its next answer replaces the failure (brief 026, step 5)", () => {
+  const first = boxView("tags", "", page(1, 50, 60));
+  const broken = withNextPage(first, 2, failed(noAnswer));
+  expect(broken).toEqual({
+    ...first,
+    nextFailed: { kind: "failed", failure: noAnswer, canRetry: true },
+  });
+  const loaded = withNextPage(broken, 2, page(51, 60, 60));
+  expect(ids(loaded)).toEqual(numbers(1, 60));
+  expect(loaded).not.toHaveProperty("nextFailed");
+});
+
+test("nearing the end asks for the next page once, and never for an older text, after a failure, or after the last page (brief 026, step 5)", () => {
+  const search = (text: string, number: number): BoxSearch => ({
+    text,
+    page: number,
+    delay: 300,
+  });
+  const first = boxView("tags", "e", page(1, 50, 120));
+  expect(searchNearEnd(search("e", 1), first)).toEqual({
+    text: "e",
+    page: 2,
+    delay: 0,
+  });
+  // The same object is no new request.
+  const unchanged = (current: BoxSearch, shown: BoxView) => {
+    expect(searchNearEnd(current, shown)).toBe(current);
+  };
+  unchanged(search("e", 2), first);
+  unchanged(search("e", 2), withNextPage(first, 2, failed(noAnswer)));
+  unchanged(search("en", 1), first);
+  unchanged(search("e", 1), boxView("tags", "e", page(1, 50, 50)));
+  unchanged(search("", 1), { kind: "waiting" });
 });
 
 test("an empty list says to type a name to add one, each with its own word, and a search without a match says so (brief 032, step 4)", () => {
@@ -117,6 +193,17 @@ test("Add is offered only once the answer for the typed text has arrived, and ne
   expect(
     nameToAdd({ kind: "failed", failure: noAnswer, canRetry: true }, "Link"),
   ).toBeUndefined();
+});
+
+test("Add is offered only once every matching entry is loaded, because a later page may hold the name (brief 032, step 4)", () => {
+  const first = boxView("tags", "Entry", page(1, 50, 60));
+  expect(nameToAdd(first, "Entry")).toBeUndefined();
+  expect(
+    nameToAdd(withNextPage(first, 2, failed(noAnswer)), "Entry"),
+  ).toBeUndefined();
+  expect(nameToAdd(withNextPage(first, 2, page(51, 60, 60)), "Entry")).toBe(
+    "Entry",
+  );
 });
 
 test("a value that is not in the list is marked, and is the first choice until staff type (brief 032, step 7)", () => {
