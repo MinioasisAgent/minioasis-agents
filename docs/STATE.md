@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-25
 
 # State
 
@@ -9,6 +9,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Current work
 
+- Loading the rest of a list box on scrolling (brief 026, step 5, and brief 032, step 4, changed on 2026-12-25) is `built` (2026-12-25). Transfer `ready/026-scroll-list` right after the `ready/` branch that was cut from `master` before it; it holds every capability before it on `master`. It changes no data in Koha, so the maintainer may skip manual acceptance. It also corrects a bug: typing one character into a closed box opened the whole list and did not search for the text. Not proven: browsers other than Chromium, and lists of thousands of entries.
 - The complete check of the ISBN and the ISSN (briefs 013, 014, and 048, changed on 2026-12-24) is `built` (2026-12-24). Transfer `ready/013-isbn-issn-check` right after `ready/055-withdraw-a-copy`; it holds every capability before it on `master`. It changes which titles Minioasis writes to Koha, so manual acceptance is required. Staff who hold a book that is printed with a wrong ISBN tick "This book has no ISBN". The data migration may write an ISBN or ISSN with a wrong check digit: Edit title keeps it until staff change it. Not proven: how many titles in the production Koha hold such a number.
 - The multiline note in the Patrons list (brief 016, part 2, step 4, changed on 2026-12-23) is built (2026-12-23, PR 169). The maintainer decided on 2026-12-23 not to create a `ready/016` branch for it, so it reaches production with the next `ready/` branch that is cut from `master`. It changes no data in Koha. Not proven: the row height with other fonts and in browsers other than Chrome.
 - Brief 055, withdrawing a copy and the "Action" dropdown of each copy (`docs/briefs/055-withdraw-a-copy.md`), is `built` (2026-12-23). Transfer `ready/055-withdraw-a-copy` right after `ready/054-patron-id`; it holds every capability before it on `master`. It changes data in Koha, so manual acceptance is required. The brief's rule 4 finds a withdrawal in Koha's log by the text `"withdrawn"`; the code looks for `"withdrawn":{`, because a copy whose shelf mark is "Withdrawn" otherwise made the History page fail. Not proven: a real Koha timeout during the change, the check-in of a withdrawn copy with `BlockReturnOfWithdrawnItems` off, and the value of that setting on the production Koha. Two older test Koha checks, one of the history and one of returns, fail on `master` as well, because of the test Koha's data.
