@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-25
 
 # 032 — ISBN, series, tags, several languages, and list entries
 
@@ -17,7 +17,7 @@ Staff give every title an ISBN or say that it has none, give a title a series, s
 1. **The title fields** on Add title and Edit title become, in this order: Title, Material type, ISBN with the tick box "This book has no ISBN" beside it, Class mark, Author, Publisher, Series, Subject, Languages, Tags, and Binding.
 2. **ISBN** is required unless the box is ticked. Ticking the box empties the ISBN field and disables it. With the field empty and the box not ticked, the field shows "Type the ISBN, or tick "This book has no ISBN"." and the save button stays disabled (`FE-007`). Edit title of a title without an ISBN opens with the box ticked.
 3. **Languages** is a box like Material type that lets staff choose several languages, or none. Each chosen language appears as a small label with a "×" that removes it, in the order chosen.
-4. **Publisher, Series, and a copy's Source** are boxes as brief 026, step 5, describes, with one addition: when the typed text, without regard to letter case, is not the name of an entry, the list ends with the choice "Add "{text}"". Choosing it adds the text to its list at once, shows "Adding…" meanwhile, and selects the new entry. A name that the list already holds shows "{name} is already in the list." under the box, so that staff choose it from the list. A failure shows "{name} could not be added. Try again." under the box. The empty list says "No series yet. Type a name to add one." for Series, and the same for the other lists with their own word.
+4. **Publisher, Series, and a copy's Source** are boxes as brief 026, step 5, describes, with one addition: when the typed text, without regard to letter case, is not the name of an entry, the list ends with the choice "Add "{text}"". It appears once every matching entry is loaded (brief 026, step 5), because only then is it certain that no entry has that name. Choosing it adds the text to its list at once, shows "Adding…" meanwhile, and selects the new entry. A name that the list already holds shows "{name} is already in the list." under the box, so that staff choose it from the list. A failure shows "{name} could not be added. Try again." under the box. The empty list says "No series yet. Type a name to add one." for Series, and the same for the other lists with their own word.
 5. **Tags** is the same box, but staff may choose several entries, which appear as labels with "×", as Languages do.
 6. **The title's page** shows Series, Tags, and Languages, with tags and languages joined with ", ".
 7. **A value that is not in the list.** A title or copy that holds a value that is not an entry of its list, such as a publisher's name saved before this brief, shows "{value} (not in the list)" as brief 026, step 6, describes, and Edit keeps it while staff do not change it.
