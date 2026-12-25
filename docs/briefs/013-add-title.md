@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-25
 
 # 013 — Add a title and its copies
 
@@ -83,14 +83,14 @@ No patron data is involved. Logs may contain a title's id and a barcode.
 **Rules the backend enforces** (each has a test):
 
 1. `{id}` follows the rule of `getItem` (brief 001). Otherwise the backend returns 400 without calling Koha.
-2. The backend trims white space, as brief 003, part 3, defines it, from every text field. Title must then have 1 to 255 characters. Author, publisher, and subject are optional, with at most 255 characters each. An empty optional field is not sent to Koha.
+2. The backend trims white space, as brief 003, part 3, defines it, from every text field. Title must then have 1 to 255 characters. Author, publisher, and subject have at most 255 characters each. Publisher and subject are optional, and brief 032, rule 7, says when an author is required. An empty optional field is not sent to Koha.
 3. Brief 032, rule 1, says when an ISBN is required. The backend removes spaces and hyphens, turns a final `x` into `X`, and stores what remains if it passes all four checks (decided on 2026-12-24):
    1. It is 13 ASCII digits, or 9 ASCII digits followed by an ASCII digit or `X`.
    2. If it has 13 digits, it starts with `978` or `979`, but not with `9790`, which belongs to printed music. The barcode of a magazine, which starts with `977`, is therefore refused.
    3. Its check digit is correct. For 13 digits, multiply the digits by 1, 3, 1, 3, and so on, from the left; the sum must be divisible by 10. For 10 characters, multiply them by 10, 9, 8, and so on down to 1, from the left, where `X` counts as 10; the sum must be divisible by 11.
    4. It is not `0000000000` or its 13-digit form `9780000000002`. Both pass check 3 but are only placeholders. Another repeated digit, such as `7777777777`, is accepted, because it can belong to a real book.
 4. Class mark is optional. When given, it is three ASCII digits, optionally followed by a point and 1 to 8 ASCII digits, such as `857` or `851.486`. This is the syntax of the New Classification Scheme for Chinese Libraries. The backend does not check that the class exists.
-5. Material type is required and must be a code in `GET /item_types`. The backend checks this, because test Koha accepted a copy with the unknown item type `NOPE`. Language is optional and must be a code in Koha's category `LANG`. Binding is optional and is one of `paperback`, `hardcover`, `thread-bound`, and `spiral`.
+5. Material type is required and must be a code in `GET /item_types`. The backend checks this, because test Koha accepted a copy with the unknown item type `NOPE`. Brief 032, rule 2, gives the rule for the languages, of which at least one is required. Binding is optional and is one of `paperback`, `hardcover`, `thread-bound`, and `spiral`.
 6. A barcode has 1 to 32 characters after trimming. A shelf mark is optional, with at most 255 characters. The backend leaves the letter case of a barcode to Koha, as brief 008 does.
 7. `addTitle` sends a MARC 21 record with the leader `00000nam a22000007a 4500` and only these fields, each present only when it has a value: `020 __ $a` ISBN and `$q` binding, in one field; `041 __ $a` language; `084 __ $a` class mark and `$2 ncsclt`; `100 1_ $a` author; `245 10 $a` title; `264 _1 $b` publisher; `653 __ $a` subject; `942 __ $c` material type. A test asserts the exact record.
 8. `getTitle` reads each field from the first occurrence of the place where rule 7 writes it, and returns `null` where the record has no value. A record catalogued elsewhere, for example with the publisher in `260 $b`, therefore shows no value for that field. It returns the copies in the order of their Koha number, oldest first.
