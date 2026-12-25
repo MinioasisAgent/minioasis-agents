@@ -74,12 +74,12 @@ An entry's number is Koha's vendor number, written in decimal. A series is a Koh
 **Rules the backend enforces** (each has a test):
 
 1. When `noIsbn` is `false`, the ISBN is required and follows brief 013, rule 3. When `noIsbn` is `true`, no ISBN is written, whatever `isbn` holds, and `updateTitle` removes `020 $a`.
-2. `languageIds` holds 1 to 10 codes, each one of the three languages of brief 050, rule 1, or, for `updateTitle`, one that the title holds now (brief 014, rule 2), with no code twice. A missing value, `null`, an empty array, or a code that breaks this is refused.
+2. `languageIds` holds 1 to 10 codes, each one of the three languages of brief 050, rule 1, or, for `updateTitle`, one that the title holds now (brief 014, rule 2), with no code twice. A missing value, `null`, an empty array, or a code that breaks this is refused with `titles.invalid_language`.
 3. `publisherId`, `seriesId`, and each of `tagIds` must be the number of an entry of its own list, or, for `updateTitle`, the value that the title holds now in that place. `sourceId` follows the same rule for the copy. `tagIds` holds 0 to 20 values with no value twice. `null`, a missing value, and an empty string mean none.
 4. `updateTitle` writes the places of the table above as brief 014, rule 3, says for single places, with two differences: every `690` field is replaced by the tags, in order, and the `$a` subfields of the first `041` field are replaced by the languages, in order. Other fields and subfields are kept.
 5. `getTitle` gives a `ListValue` with `inList` `true` when the held value is the number of an entry of the place's own list, and with `inList` `false` otherwise, such as for a name saved before this brief.
 6. Each write is sent once and never retried (`EX-010`).
-7. When `noAuthor` is `false`, the author is required, with 1 to 255 characters after trimming: an empty one gives `titles.author_required`, and a longer one gives `titles.invalid_author` as before. When `noAuthor` is `true`, no author is written, whatever `author` holds, and `updateTitle` removes `100 $a`. A request without `noAuthor` is refused with `invalid_request`, as one without `noIsbn` is.
+7. When `noAuthor` is `false`, the author is required, with 1 to 255 characters after trimming: an empty one gives `titles.author_required`, and a longer one gives `titles.invalid_author` as before. When `noAuthor` is `true`, no author is written, whatever `author` holds, and `updateTitle` removes `100 $a`. A request without `noAuthor` is refused with `invalid_request` before any field is checked, as one without `noIsbn` is.
 
 **Test Koha checks (`TS-013`),** each deleting what it creates: a title added with a publisher, a series, two tags, two languages, and `noIsbn` `true` is read back with the same entries, names, and order, and without `020`; a copy added with a source is read back with its name; an advanced search by a tag's name finds the title once `collection_title` is mapped (decision 4), and the check says "not proven" while it is not. For rule 7, `updateTitle` with `noAuthor` `true` removes the author of a title, and the title is read back without one.
 
@@ -87,7 +87,7 @@ An entry's number is Koha's vendor number, written in decimal. A series is a Koh
 
 tundx decided on 2026-12-13, by decision cards and in the thread: the ISBN is required, with a tick box for a book without one, also for older titles; a title has a series and tags; Language is repeatable; staff choose an existing publisher, source, series, or tag or add a new one directly in the field, and change the list on its own page; a rename shows on every title at once, and an entry that titles use cannot be removed (brief 033).
 
-tundx asked on 2026-12-25 that the author and the language be compulsory. The agent decided decisions 9 and 10.
+tundx asked on 2026-12-25 that the author and the language be compulsory. By a decision card on the same day, tundx chose the tick box of decision 8. The agent decided decisions 9 and 10.
 
 Evidence marked "test Koha" is from Koha 26.11 on 2026-12-13. Source references are to Koha `v26.11.00`.
 
