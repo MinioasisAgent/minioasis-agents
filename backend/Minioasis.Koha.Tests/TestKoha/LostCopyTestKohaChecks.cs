@@ -142,6 +142,8 @@ public sealed class LostCopyTestKohaChecks
                     Title = $"Minioasis test Koha check of brief 031, {TestKohaTitles.UniqueBarcode()}",
                     MaterialTypeId = MaterialType,
                     NoIsbn = true,
+                    NoAuthor = true,
+                    LanguageIds = ["chi"],
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

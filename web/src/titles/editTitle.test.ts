@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { requiredMessage } from "@/patrons/addPatronForm";
 import type { Language, MaterialType, TitleRecord } from "./answers";
 import { copyEditEnter } from "./CopyListRow";
 import {
@@ -18,6 +19,7 @@ import {
 } from "./editTitle";
 import { deleteCopy, deleteTitle, updateCopy, updateTitle } from "./titleApi";
 import {
+  authorRequiredMessage,
   barcodeMessage,
   invalidIsbnMessage,
   invalidIssnMessage,
@@ -108,6 +110,7 @@ test("the form is filled in with the title's values, and a value that Koha does 
     issn: "0376-4583",
     classMark: "",
     author: "羅智成",
+    noAuthor: false,
     publisher: null,
     series: null,
     subject: "",
@@ -142,6 +145,25 @@ test("a title without an ISBN opens with 'This book has no ISBN' ticked, and its
     expect(titleFormProblems(values)).toEqual({});
     expect(newTitleRequest(values)).toMatchObject({ noIsbn: true });
   }
+});
+
+test("a title without an author opens with 'This title has no author' ticked, and needs one when staff untick it (brief 032, part 2, step 9)", () => {
+  for (const author of [null, ""]) {
+    const values = formValuesOfTitle({ ...record, author });
+    expect(values).toMatchObject({ author: "", noAuthor: true });
+    expect(titleFormProblems(values, values)).toEqual({});
+    expect(newTitleRequest(values)).toMatchObject({ noAuthor: true });
+    expect(titleFormProblems({ ...values, noAuthor: false }, values)).toEqual({
+      author: authorRequiredMessage,
+    });
+  }
+});
+
+test("an older title without a language needs one before it can be saved (brief 032, part 2, step 3)", () => {
+  const saved = formValuesOfTitle({ ...record, languages: [] });
+  expect(titleFormProblems(saved, saved)).toEqual({
+    languageIds: requiredMessage,
+  });
 });
 
 test("a title with an ISSN and no ISBN keeps its ISSN, and saving sends it back (brief 048, part 2, step 1)", () => {
@@ -289,7 +311,7 @@ test("a title without an ISBN still needs one when staff untick 'This book has n
 
 test("Save changes sends the form to PUT /api/v1/titles/{id}; an emptied field is left out, which removes it (step 2)", async () => {
   client.PUT.mockResolvedValue(noContent());
-  const values = { ...formValuesOfTitle(record), author: "  " };
+  const values = { ...formValuesOfTitle(record), issn: "  " };
 
   expect(await updateTitle("42", newTitleRequest(values))).toEqual({
     ok: true,
@@ -302,7 +324,7 @@ test("Save changes sends the form to PUT /api/v1/titles/{id}; an emptied field i
   ];
   expect(route).toBe("/api/v1/titles/{id}");
   expect(options.params).toEqual({ path: { id: "42" } });
-  expect(options.body).not.toHaveProperty("author");
+  expect(options.body).not.toHaveProperty("issn");
   expect(options.body).toMatchObject({
     title: "光之書",
     binding: "thread-bound",

@@ -56,6 +56,34 @@ public sealed class AddTitleUseCaseTests
     }
 
     [Fact]
+    public async Task Rule_032_7_a_title_without_an_author_is_sent_without_one()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await AddAsync(koha, TitleRequests.Complete with
+        {
+            NoAuthor = true
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Null(koha.SentTitle!.Author);
+    }
+
+    [Fact]
+    public async Task Rule_032_7_a_missing_author_is_refused_without_calling_koha()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await AddAsync(koha, TitleRequests.Complete with
+        {
+            Author = null
+        });
+
+        AssertError(result, TitleErrorDefinitions.AuthorRequired);
+        Assert.Empty(koha.Calls);
+    }
+
+    [Fact]
     public async Task Rule_032_3_a_title_without_a_publisher_a_series_or_tags_reads_no_entries()
     {
         var koha = new FakeTitleKoha();
@@ -165,14 +193,17 @@ public sealed class AddTitleUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_013_5_a_title_without_a_language_is_sent_without_one()
+    public async Task Rule_032_2_a_title_without_a_language_is_refused_without_calling_koha()
     {
         var koha = new FakeTitleKoha();
 
-        var result = await AddAsync(koha, TitleRequests.Minimal);
+        var result = await AddAsync(koha, TitleRequests.Minimal with
+        {
+            LanguageIds = []
+        });
 
-        Assert.True(result.IsSuccess);
-        Assert.Empty(koha.SentTitle!.LanguageIds);
+        AssertError(result, TitleErrorDefinitions.InvalidLanguage);
+        Assert.Empty(koha.Calls);
     }
 
     private static Task<ApplicationResult<TitleCreatedResponse>> AddAsync(FakeTitleKoha koha, AddTitleRequest request) =>

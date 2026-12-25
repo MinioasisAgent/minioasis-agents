@@ -394,6 +394,10 @@
     "title": "Invalid class mark",
     "detail": "The class mark must be three digits, optionally followed by a point and up to 8 digits."
   },
+  "titles.author_required": {
+    "title": "Author required",
+    "detail": "Type the author, or tick \"This title has no author\"."
+  },
   "titles.invalid_author": {
     "title": "Invalid author",
     "detail": "The author must have at most 255 characters."

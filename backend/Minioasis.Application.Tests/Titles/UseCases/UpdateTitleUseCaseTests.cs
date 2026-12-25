@@ -156,6 +156,64 @@ public sealed class UpdateTitleUseCaseTests
         Assert.DoesNotContain("updateTitle", other.Calls);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Rule_032_2_an_edit_without_a_language_is_refused_without_a_write_also_when_the_record_holds_none(bool recordHoldsOne)
+    {
+        var held = new StoredTitle { MaterialTypeId = "BK", LanguageIds = recordHoldsOne ? ["chi"] : [] };
+        var missing = new FakeTitleKoha { TitleRecordResult = Record(held) };
+        var empty = new FakeTitleKoha { TitleRecordResult = Record(held) };
+
+        AssertError(await UpdateAsync(missing, "42", TitleRequests.Minimal with
+        {
+            LanguageIds = null
+        }), "titles.invalid_language");
+        AssertError(await UpdateAsync(empty, "42", TitleRequests.Minimal with
+        {
+            LanguageIds = []
+        }), "titles.invalid_language");
+
+        Assert.DoesNotContain("updateTitle", missing.Calls);
+        Assert.DoesNotContain("updateTitle", empty.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_032_7_an_edit_marked_as_having_no_author_is_sent_without_one()
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Author = "羅智成" }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Complete with
+        {
+            NoAuthor = true
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Null(koha.SentTitle!.Author);
+    }
+
+    public static TheoryData<string, AddTitleRequest, string> RefusedAuthors => new()
+    {
+        { "no mark", TitleRequests.Complete with { NoAuthor = null }, "invalid_request" },
+        { "no author", TitleRequests.Complete with { Author = " " }, "titles.author_required" },
+        { "author of 256", TitleRequests.Complete with { Author = new string('字', 256) }, "titles.invalid_author" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedAuthors))]
+    public async Task Rule_032_7_an_edit_without_the_mark_or_a_usable_author_is_refused_without_calling_koha(
+        string name,
+        AddTitleRequest request,
+        string code)
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await UpdateAsync(koha, "42", request);
+
+        Assert.True(result.Error?.Definition.Code == code, name);
+        Assert.Empty(koha.Calls);
+    }
+
     [Fact]
     public async Task Rule_050_2_a_held_language_does_not_hide_a_later_field_that_is_not_valid()
     {

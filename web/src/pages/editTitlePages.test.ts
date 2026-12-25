@@ -137,7 +137,7 @@ test("the edit form holds the title's values, selects a value that is not in its
   expect(html).toContain('aria-label="Remove Chinese"');
   expect(html).not.toContain("chi (not in the list)");
   expect(html).toContain('aria-label="Remove classic (not in the list)"');
-  // The title has an ISBN, so the tick box is not ticked.
+  // The title has an ISBN and an author, so neither tick box is ticked.
   expect(html).toMatch(/<input\b[^>]*value="9789570812343"/);
   // The ISSN is filled in from the title (brief 048, part 2, step 1).
   expect(html).toMatch(/<input\b[^>]*value="0376-4583"/);
@@ -151,25 +151,35 @@ test("the edit form holds the title's values, selects a value that is not in its
   expectOnlySaveDisabled(html, "Save changes", noChangesReason);
 });
 
-test("Edit title of a title without an ISBN opens with This book has no ISBN ticked and the ISBN field disabled (brief 032, part 2, step 2)", () => {
-  const html = edit({
-    kind: "ready",
-    title: { ...record, isbn: null },
-    choices: editTitleChoices(record, [{ id: "BK", name: "Book" }], []),
-  });
+test.each([
+  ["isbn", "This book has no ISBN"],
+  ["author", "This title has no author"],
+])(
+  "Edit title of a title without its %s opens with '%s' ticked and the field disabled (brief 032, part 2, steps 2 and 9)",
+  (field, tickLabel) => {
+    const html = edit({
+      kind: "ready",
+      title: { ...record, [field]: null },
+      choices: editTitleChoices(record, [{ id: "BK", name: "Book" }], []),
+    });
 
-  expect(html).toMatch(
-    /<input\b[^>]*type="checkbox"[^>]*checked=""[^>]*>This book has no ISBN/,
-  );
-  const isbnField = /<input\b[^>]*id="[^"]*-isbn"[^>]*>/.exec(html)?.[0];
-  expect(isbnField).toMatch(/\sdisabled=""/);
-  // The disabled ISBN field is the only other disabled element.
-  expectOnlySaveDisabled(
-    html.replace(isbnField ?? "", ""),
-    "Save changes",
-    noChangesReason,
-  );
-});
+    expect(html).toMatch(
+      new RegExp(
+        `<input\\b[^>]*type="checkbox"[^>]*checked=""[^>]*>${tickLabel}`,
+      ),
+    );
+    const emptyField = new RegExp(
+      `<input\\b[^>]*id="[^"]*-${field}"[^>]*>`,
+    ).exec(html)?.[0];
+    expect(emptyField).toMatch(/\sdisabled=""/);
+    // The disabled text field is the only other disabled element.
+    expectOnlySaveDisabled(
+      html.replace(emptyField ?? "", ""),
+      "Save changes",
+      noChangesReason,
+    );
+  },
+);
 
 test("after a server failure or no usable answer to Save changes, the failure is followed by the line about saving again (step 3)", () => {
   for (const [failure, shown] of serverFailures) {

@@ -53,6 +53,7 @@ public sealed class TitleTestKohaChecks
             MaterialTypeId = MaterialType,
             Isbn = "957-08-1246-x",
             NoIsbn = false,
+            NoAuthor = false,
             ClassMark = "851.486",
             Author = "羅智成",
             PublisherId = publisherId,
@@ -107,6 +108,7 @@ public sealed class TitleTestKohaChecks
             MaterialTypeId = MaterialType,
             Isbn = "9789570812343",
             NoIsbn = true,
+            NoAuthor = true,
             PublisherId = publisherId,
             SeriesId = seriesId,
             LanguageIds = [.. languages.Select(language => language.Id)],
@@ -222,6 +224,8 @@ public sealed class TitleTestKohaChecks
         Title = $"Minioasis test Koha check of brief 013, {name}, {TestKohaTitles.UniqueBarcode()}",
         MaterialTypeId = MaterialType,
         NoIsbn = true,
+        NoAuthor = true,
+        LanguageIds = ["chi"],
     };
 
     private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, AddTitleRequest request)

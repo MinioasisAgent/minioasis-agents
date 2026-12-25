@@ -22,6 +22,7 @@ public sealed class NewTitleTests
             Isbn = " 978-957-08-1234-3 ",
             NoIsbn = false,
             ClassMark = " 851.486 ",
+            NoAuthor = false,
             Author = " 羅智成 ",
             PublisherId = " 6 ",
             SeriesId = " 31 ",
@@ -46,11 +47,9 @@ public sealed class NewTitleTests
         var request = TitleRequests.Minimal with
         {
             ClassMark = "",
-            Author = null,
             PublisherId = " \t ",
             SeriesId = "",
             Subject = "　",
-            LanguageIds = null,
             TagIds = null,
             Binding = " ",
         };
@@ -58,9 +57,8 @@ public sealed class NewTitleTests
         var title = Valid(request);
 
         Assert.Equal(
-            (null, null, null, null, null, null),
-            (title.ClassMark, title.Author, title.PublisherId, title.SeriesId, title.Subject, title.Binding));
-        Assert.Empty(title.LanguageIds);
+            (null, null, null, null, null),
+            (title.ClassMark, title.PublisherId, title.SeriesId, title.Subject, title.Binding));
         Assert.Empty(title.TagIds);
     }
 
@@ -86,6 +84,31 @@ public sealed class NewTitleTests
         {
             Isbn = isbn is null ? null : isbn,
             NoIsbn = false,
+        }));
+    }
+
+    [Fact]
+    public void Rule_032_7_without_an_author_writes_none_whatever_the_author_holds()
+    {
+        var title = Valid(TitleRequests.Minimal with
+        {
+            NoAuthor = true,
+            Author = Long,
+        });
+
+        Assert.Null(title.Author);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \t ")]
+    public void Rule_032_7_requires_the_author_when_the_title_is_not_marked_as_having_none(string? author)
+    {
+        Assert.Same(TitleErrorDefinitions.AuthorRequired, ErrorOf(TitleRequests.Minimal with
+        {
+            NoAuthor = false,
+            Author = author is null ? null : author,
         }));
     }
 
@@ -127,6 +150,7 @@ public sealed class NewTitleTests
         var title = Valid(TitleRequests.Minimal with
         {
             Title = Longest,
+            NoAuthor = false,
             Author = Longest,
             Subject = Longest,
         });
@@ -137,13 +161,17 @@ public sealed class NewTitleTests
     public static TheoryData<string, AddTitleRequest, ApplicationErrorDefinition> InvalidRequests => new()
     {
         { "no-ISBN mark missing", TitleRequests.Minimal with { NoIsbn = null }, RequestErrorDefinitions.InvalidRequest },
+        { "no-author mark missing", TitleRequests.Minimal with { NoAuthor = null }, RequestErrorDefinitions.InvalidRequest },
+        { "no-author mark missing with an invalid title", TitleRequests.Minimal with { NoAuthor = null, Title = null }, RequestErrorDefinitions.InvalidRequest },
         { "title missing", TitleRequests.Minimal with { Title = null }, TitleErrorDefinitions.InvalidTitle },
         { "title only white space", TitleRequests.Minimal with { Title = " 　 " }, TitleErrorDefinitions.InvalidTitle },
         { "title of 256", TitleRequests.Minimal with { Title = Long }, TitleErrorDefinitions.InvalidTitle },
         { "material type missing", TitleRequests.Minimal with { MaterialTypeId = null }, TitleErrorDefinitions.InvalidMaterialType },
         { "material type empty", TitleRequests.Minimal with { MaterialTypeId = "  " }, TitleErrorDefinitions.InvalidMaterialType },
-        { "author of 256", TitleRequests.Minimal with { Author = Long }, TitleErrorDefinitions.InvalidAuthor },
+        { "author of 256", TitleRequests.Minimal with { NoAuthor = false, Author = Long }, TitleErrorDefinitions.InvalidAuthor },
         { "subject of 256", TitleRequests.Minimal with { Subject = Long }, TitleErrorDefinitions.InvalidSubject },
+        { "languages missing", TitleRequests.Minimal with { LanguageIds = null }, TitleErrorDefinitions.InvalidLanguage },
+        { "no language", TitleRequests.Minimal with { LanguageIds = [] }, TitleErrorDefinitions.InvalidLanguage },
         { "a language twice", TitleRequests.Minimal with { LanguageIds = ["chi", " chi "] }, TitleErrorDefinitions.InvalidLanguage },
         { "an empty language", TitleRequests.Minimal with { LanguageIds = ["chi", " "] }, TitleErrorDefinitions.InvalidLanguage },
         { "21 tags", TitleRequests.Minimal with { TagIds = [.. Enumerable.Range(1, 21).Select(number => $"{number}")] }, TitleErrorDefinitions.InvalidTag },
@@ -156,7 +184,7 @@ public sealed class NewTitleTests
 
     [Theory]
     [MemberData(nameof(InvalidRequests))]
-    public void Rules_013_2_and_5_and_032_1_to_3_refuse_each_invalid_field_with_its_code(string name, AddTitleRequest request, ApplicationErrorDefinition expected)
+    public void Rules_013_2_and_5_and_032_1_to_3_and_7_refuse_each_invalid_field_with_its_code(string name, AddTitleRequest request, ApplicationErrorDefinition expected)
     {
         Assert.False(NewTitle.TryCreate(request, out var title, out var error), name);
         Assert.Null(title);
@@ -173,6 +201,7 @@ public sealed class NewTitleTests
             NoIsbn = false,
             Issn = "1234",
             ClassMark = "85",
+            NoAuthor = false,
             Author = Long,
             PublisherId = "not a number",
             SeriesId = "not a number",
@@ -191,8 +220,9 @@ public sealed class NewTitleTests
             (TitleErrorDefinitions.InvalidIssn, request => request with { Issn = null }),
             (TitleErrorDefinitions.InvalidClassMark, request => request with { ClassMark = null }),
             (TitleErrorDefinitions.InvalidAuthor, request => request with { Author = null }),
+            (TitleErrorDefinitions.AuthorRequired, request => request with { NoAuthor = true }),
             (TitleErrorDefinitions.InvalidSubject, request => request with { Subject = null }),
-            (TitleErrorDefinitions.InvalidLanguage, request => request with { LanguageIds = null }),
+            (TitleErrorDefinitions.InvalidLanguage, request => request with { LanguageIds = ["chi"] }),
             (TitleErrorDefinitions.InvalidTag, request => request with { TagIds = null }),
             (TitleErrorDefinitions.InvalidBinding, request => request with { Binding = null }),
         };

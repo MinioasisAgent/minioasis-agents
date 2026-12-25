@@ -7,12 +7,14 @@ namespace Minioasis.Application.Tests.Titles.TestDoubles;
 /// </summary>
 internal static class TitleRequests
 {
-    /// <summary>A title with only the required fields, without an ISBN, which passes every rule.</summary>
+    /// <summary>A title with only the required fields, without an ISBN and an author, which passes every rule.</summary>
     public static AddTitleRequest Minimal => new()
     {
         Title = "光之書",
         MaterialTypeId = "BK",
         NoIsbn = true,
+        NoAuthor = true,
+        LanguageIds = ["chi"],
     };
 
     /// <summary>A title with every field, which passes every rule.</summary>
@@ -24,6 +26,7 @@ internal static class TitleRequests
         NoIsbn = false,
         Issn = "0376 4583",
         ClassMark = "851.486",
+        NoAuthor = false,
         Author = "羅智成",
         PublisherId = "6",
         SeriesId = "31",

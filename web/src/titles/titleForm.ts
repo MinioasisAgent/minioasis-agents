@@ -57,6 +57,8 @@ export interface TitleFormValues {
   issn: string;
   classMark: string;
   author: string;
+  /** Whether "This title has no author" is ticked (brief 032, part 2, step 9). */
+  noAuthor: boolean;
   publisher: ListValue | null;
   series: ListValue | null;
   subject: string;
@@ -94,6 +96,7 @@ export const titleFieldOrder: readonly TitleField[] = [
   "issn",
   "classMark",
   "author",
+  "noAuthor",
   "publisher",
   "series",
   "subject",
@@ -122,6 +125,7 @@ export function comparableTitleValues(
     issn: values.issn,
     classMark: values.classMark,
     author: values.author,
+    noAuthor: values.noAuthor,
     publisher: values.publisher?.id ?? "",
     series: values.series?.id ?? "",
     subject: values.subject,
@@ -155,6 +159,8 @@ export const invalidIssnMessage =
   "The ISSN is not valid. Check each digit against the magazine.";
 export const classMarkMessage =
   "The class mark must be three digits, optionally followed by a point and up to 8 digits.";
+export const authorRequiredMessage =
+  'Type the author, or tick "This title has no author".';
 export const authorMessage = "The author must have at most 255 characters.";
 export const subjectMessage = "The subject must have at most 255 characters.";
 export const barcodeMessage = "The barcode must have from 1 to 32 characters.";
@@ -188,6 +194,7 @@ export function emptyTitleForm(): TitleFormValues {
     issn: "",
     classMark: "",
     author: "",
+    noAuthor: false,
     publisher: null,
     series: null,
     subject: "",
@@ -318,7 +325,7 @@ function hasModulo11CheckDigit(text: string): boolean {
 
 /**
  * Every problem of the title form at once (part 3, rules 2 to 6, and brief
- * 032, part 3, rule 1). The edit form passes `saved`, the values that the
+ * 032, part 3, rules 1, 2, and 7). The edit form passes `saved`, the values that the
  * title holds: an ISBN or an ISSN that equals its saved value, apart from
  * white space around it, is not checked, so that a title from the data
  * migration can be saved (brief 014, rule 2).
@@ -372,16 +379,25 @@ export function titleFormProblems(
     problems.classMark = classMarkMessage;
   }
 
-  // The publisher, the series, the languages, and the tags are chosen from
-  // their lists, and the backend checks them (brief 032, part 3, rules 2
-  // and 3).
-  for (const [field, message] of [
-    ["author", authorMessage],
-    ["subject", subjectMessage],
-  ] as const) {
-    if (values[field].trim().length > 255) {
-      problems[field] = message;
+  // The author is required unless the title has none (brief 032, step 9).
+  if (!values.noAuthor) {
+    const author = values.author.trim();
+    if (author === "") {
+      problems.author = authorRequiredMessage;
+    } else if (author.length > 255) {
+      problems.author = authorMessage;
     }
+  }
+
+  if (values.subject.trim().length > 255) {
+    problems.subject = subjectMessage;
+  }
+
+  // At least one language is required (brief 032, step 3). Which languages,
+  // publisher, series, and tags are allowed, the backend checks (brief 032,
+  // part 3, rules 2 and 3).
+  if (values.languageIds.length === 0) {
+    problems.languageIds = requiredMessage;
   }
 
   Object.assign(problems, copyRowProblems(values.copies));
@@ -442,20 +458,25 @@ export function copyRowProblems(
  * the white space and checks every field. An optional field that is empty
  * is left out. A list's value is sent by its id, which for a value that is
  * not in the list is the value itself, so that saving keeps it (brief 032,
- * part 2, step 7). With "This book has no ISBN" ticked, no ISBN is sent.
+ * part 2, step 7). With "This book has no ISBN" ticked, no ISBN is sent, and
+ * with "This title has no author" ticked, no author.
  */
 export function newTitleRequest(values: TitleFormValues): NewTitle {
   const request: NewTitle = {
     title: values.title,
     materialTypeId: values.materialTypeId,
     noIsbn: values.noIsbn,
+    noAuthor: values.noAuthor,
     languageIds: values.languageIds,
     tagIds: values.tags.map((tag) => tag.id),
   };
   if (!values.noIsbn && values.isbn.trim() !== "") {
     request.isbn = values.isbn;
   }
-  for (const field of ["issn", "classMark", "author", "subject"] as const) {
+  if (!values.noAuthor) {
+    request.author = values.author;
+  }
+  for (const field of ["issn", "classMark", "subject"] as const) {
     if (values[field].trim() !== "") {
       request[field] = values[field];
     }
@@ -517,6 +538,7 @@ const fieldOfCode: Readonly<Record<string, TitleField>> = {
   "titles.invalid_isbn": "isbn",
   "titles.invalid_issn": "issn",
   "titles.invalid_class_mark": "classMark",
+  "titles.author_required": "author",
   "titles.invalid_author": "author",
   "titles.invalid_publisher": "publisher",
   "titles.invalid_series": "series",
@@ -574,8 +596,8 @@ export const noMaterialTypesMessage =
 
 /**
  * A failure of either list comes first, the material types' before the
- * languages'. Then no material types. Language is optional, so an empty
- * list of languages leaves the form usable.
+ * languages'. Then no material types. An empty list of languages still shows
+ * the form, and the Languages box says that none are set up.
  */
 export function titleListsState(
   materialTypes: Outcome<MaterialType[]>,

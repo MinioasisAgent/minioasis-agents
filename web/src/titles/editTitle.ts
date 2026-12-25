@@ -69,7 +69,8 @@ export function editTitleChoices(
 
 /**
  * The form filled in with the title's values (step 1). A title without an
- * ISBN opens with "This book has no ISBN" ticked (brief 032, part 2, step 2).
+ * ISBN opens with "This book has no ISBN" ticked, and one without an author
+ * with "This title has no author" ticked (brief 032, part 2, steps 2 and 9).
  * The edit form has no copy rows.
  */
 export function formValuesOfTitle(title: TitleRecord): TitleFormValues {
@@ -82,6 +83,7 @@ export function formValuesOfTitle(title: TitleRecord): TitleFormValues {
     issn: text(title.issn),
     classMark: text(title.classMark),
     author: text(title.author),
+    noAuthor: text(title.author).trim() === "",
     publisher: title.publisher,
     series: title.series,
     subject: text(title.subject),

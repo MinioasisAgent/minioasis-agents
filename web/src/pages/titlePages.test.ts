@@ -110,6 +110,17 @@ test("the add title page draws the whole form and one copy row at once, without 
   expect(html).toMatch(
     /<input\b[^>]*type="checkbox"[^>]*>This book has no ISBN<\/label>/,
   );
+  // So is Author until "This title has no author" is ticked, and Languages
+  // always is (brief 032, part 2, steps 3 and 9).
+  expect(html).toMatch(/<label\b[^>]*>Author<span[^>]*>\*<\/span><\/label>/);
+  expect(html).toMatch(
+    /<input\b[^>]*type="checkbox"[^>]*>This title has no author<\/label>/,
+  );
+  expect(html).toMatch(/<label\b[^>]*>Languages<span[^>]*>\*<\/span><\/label>/);
+  const languagesField = openingTags(html, "input").find((tag) =>
+    /id="[^"]*-languageIds"/.test(tag),
+  );
+  expect(languagesField).toContain('aria-required="true"');
   // ISSN follows the tick box and is not required (brief 048, part 2,
   // step 1).
   expect(html.indexOf("This book has no ISBN</label>")).toBeLessThan(

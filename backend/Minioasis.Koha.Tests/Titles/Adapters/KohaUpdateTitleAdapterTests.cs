@@ -140,6 +140,7 @@ public sealed class KohaUpdateTitleAdapterTests
             {"leader":"00301nam a22001457a 4500","fields":[
               {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"}]}},
               {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"222"},{"q":"spiral"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"857"},{"2":"ncsclt"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"New"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
@@ -167,6 +168,7 @@ public sealed class KohaUpdateTitleAdapterTests
             """
             {"leader":"00301nam a22001457a 4500","fields":[
               {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"b":"8563"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
@@ -195,6 +197,7 @@ public sealed class KohaUpdateTitleAdapterTests
             {"leader":"00301nam a22001457a 4500","fields":[
               {"022":{"ind1":"0","ind2":" ","subfields":[{"a":"0376-4583"},{"l":"2222-2222"}]}},
               {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"3333-3333"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
             ]}
@@ -224,6 +227,7 @@ public sealed class KohaUpdateTitleAdapterTests
             {"leader":"00301nam a22001457a 4500","fields":[
               {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"paperback"}]}},
               KEPT
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
             ]}
@@ -273,14 +277,14 @@ public sealed class KohaUpdateTitleAdapterTests
     }
 
     [Fact]
-    public async Task Brief_032_no_languages_tags_series_or_isbn_remove_their_subfields_and_the_fields_left_empty()
+    public async Task Brief_032_no_tags_series_author_or_isbn_remove_their_subfields_and_the_fields_left_empty()
     {
         using var host = new KohaTestHost(api: Answer(Saved));
         const string WithLists = """
             {"leader":"00301nam a22001457a 4500","fields":[
               {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"paperback"}]}},
-              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"},{"a":"eng"}]}},
-              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"ger"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
+              {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"羅智成"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"490":{"ind1":"0","ind2":" ","subfields":[{"a":"31"}]}},
               {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"40"}]}},
@@ -295,7 +299,7 @@ public sealed class KohaUpdateTitleAdapterTests
             """
             {"leader":"00301nam a22001457a 4500","fields":[
               {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"paperback"}]}},
-              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"ger"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
             ]}
