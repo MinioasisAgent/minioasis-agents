@@ -133,8 +133,9 @@ export interface HeldListValues {
   tags: readonly ListValue[];
 }
 
-/** The text of the tick box beside ISBN (brief 032, part 2, step 2). */
-export const noIsbnLabel = "This book has no ISBN";
+/** The texts of the tick boxes beside ISBN and Author (brief 032, part 2, steps 2 and 9). */
+const noIsbnLabel = "This book has no ISBN";
+const noAuthorLabel = "This title has no author";
 
 /** Changes one field of the title to `value`. */
 export type TitleFieldChange = <Field extends TitleField>(
@@ -146,7 +147,7 @@ export type TitleFieldChange = <Field extends TitleField>(
  * The fields of the title, in the order of brief 032, part 2, step 1, with
  * ISSN after ISBN and its tick box (brief 048, part 2, step 1). While
  * the form waits for an answer, every field keeps its normal look: a text
- * field and a box are read-only, and a change of a list or of the tick box
+ * field and a box are read-only, and a change of a list or of a tick box
  * is ignored by `onChange` (FE-007). Publisher, Series, and Tags are chosen
  * from their lists (brief 026, part 2, step 5, and brief 032, part 2,
  * steps 4 and 5). `held` holds the title's values on the edit form.
@@ -176,7 +177,7 @@ export function TitleFields({
   const { controlId, marks, fieldBox } = kit;
 
   const textField = (
-    field: "title" | "issn" | "classMark" | "author" | "subject",
+    field: "title" | "issn" | "classMark" | "subject",
     label: string,
     required = false,
     className = "",
@@ -202,6 +203,64 @@ export function TitleFields({
       </>,
       className,
     );
+
+  /**
+   * A text field that is required unless the tick box beside it is ticked.
+   * Ticking the box empties the field and disables it (brief 032, part 2,
+   * steps 2 and 9).
+   */
+  const tickBoxField = (
+    field: "isbn" | "author",
+    label: string,
+    tickField: "noIsbn" | "noAuthor",
+    tickLabel: string,
+  ) => {
+    const ticked = values[tickField];
+    return fieldBox(
+      field,
+      <>
+        <Label htmlFor={controlId(field)}>
+          {label}
+          {!ticked && <RequiredMark />}
+        </Label>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <Input
+            type="text"
+            autoComplete="off"
+            className="min-w-0 flex-1 basis-40"
+            value={values[field]}
+            readOnly={sending}
+            disabled={ticked}
+            onChange={(event) => {
+              onChange(field, event.target.value);
+            }}
+            aria-required={!ticked || undefined}
+            {...marks(field)}
+          />
+          <label className="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-body whitespace-nowrap has-data-changed:bg-changed">
+            {/* A tick box has no read-only state: a change while the form
+                waits is ignored. */}
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={ticked}
+              onChange={(event) => {
+                const { checked } = event.target;
+                if (checked) {
+                  onChange(field, "");
+                }
+                onChange(tickField, checked);
+              }}
+              aria-readonly={sending || undefined}
+              {...marks(tickField)}
+            />
+            {tickLabel}
+          </label>
+        </div>
+      </>,
+      "col-span-2",
+    );
+  };
 
   const listField = (
     field: "materialTypeId" | "binding",
@@ -250,56 +309,16 @@ export function TitleFields({
         materialTypes,
         true,
       )}
-      {fieldBox(
-        "isbn",
-        <>
-          <Label htmlFor={controlId("isbn")}>
-            {titleFieldLabels.isbn}
-            {!values.noIsbn && <RequiredMark />}
-          </Label>
-          {/* Ticking the box empties the field and disables it (brief 032,
-              part 2, step 2). */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <Input
-              type="text"
-              autoComplete="off"
-              className="min-w-0 flex-1 basis-40"
-              value={values.isbn}
-              readOnly={sending}
-              disabled={values.noIsbn}
-              onChange={(event) => {
-                onChange("isbn", event.target.value);
-              }}
-              aria-required={!values.noIsbn || undefined}
-              {...marks("isbn")}
-            />
-            <label className="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-body whitespace-nowrap has-data-changed:bg-changed">
-              {/* A tick box has no read-only state: a change while the form
-                  waits is ignored. */}
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={values.noIsbn}
-                onChange={(event) => {
-                  const { checked } = event.target;
-                  if (checked) {
-                    onChange("isbn", "");
-                  }
-                  onChange("noIsbn", checked);
-                }}
-                aria-readonly={sending || undefined}
-                {...marks("noIsbn")}
-              />
-              {noIsbnLabel}
-            </label>
-          </div>
-        </>,
-        "col-span-2",
-      )}
-      {/* The tick box does not affect the ISSN (brief 048, part 2, step 1). */}
+      {tickBoxField("isbn", titleFieldLabels.isbn, "noIsbn", noIsbnLabel)}
+      {/* The ISBN's tick box does not affect the ISSN (brief 048, part 2, step 1). */}
       {textField("issn", titleFieldLabels.issn)}
       {textField("classMark", titleFieldLabels.classMark)}
-      {textField("author", titleFieldLabels.author)}
+      {tickBoxField(
+        "author",
+        titleFieldLabels.author,
+        "noAuthor",
+        noAuthorLabel,
+      )}
       {fieldBox(
         "publisher",
         <>
@@ -340,6 +359,7 @@ export function TitleFields({
         <>
           <Label htmlFor={controlId("languageIds")}>
             {titleFieldLabels.languages}
+            <RequiredMark />
           </Label>
           <LanguagesBox
             choices={languages}

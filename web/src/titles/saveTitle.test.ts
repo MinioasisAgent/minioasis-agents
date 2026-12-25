@@ -38,6 +38,8 @@ const title: NewTitle = {
   title: "光之書",
   materialTypeId: "BK",
   noIsbn: true,
+  noAuthor: true,
+  languageIds: ["chi"],
 };
 const photo: PreparedPhoto = {
   standard: new Blob(["standard"], { type: "image/webp" }),

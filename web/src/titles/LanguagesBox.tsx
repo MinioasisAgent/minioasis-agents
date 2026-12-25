@@ -7,8 +7,8 @@ export const noLanguageMatchText = "No language matches this search.";
 
 /**
  * The Languages box (brief 032, part 2, step 3): a box that opens the list of
- * languages, as Material type does, in which staff choose several languages
- * or none. Typing narrows the list. Each chosen language is a small label
+ * languages, as Material type does, in which staff choose one or more
+ * languages. Typing narrows the list. Each chosen language is a small label
  * with a "×" that removes it, in the order chosen, and choosing a chosen
  * language again removes it. `values` are the codes of the chosen languages;
  * `choices` holds them all, with the title's own languages that are not in
@@ -34,6 +34,7 @@ export function LanguagesBox({
       onChange={onChange}
       readOnly={readOnly}
       input={input}
+      required
       noChoicesText={noLanguagesText}
       noMatchText={noLanguageMatchText}
     />
