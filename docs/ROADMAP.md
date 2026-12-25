@@ -65,6 +65,7 @@ The order below is a proposal. The maintainer decides it.
 | 053 | Find a book's history by its title or barcode | `docs/briefs/053-history-title-and-barcode.md` | The maintainer's request of 2026-12-21. History gains the fields "Title" and "Barcode", which show only the events of the matching copies. With a card number, staff see whether a patron has borrowed a book before. Built on 2026-12-21. |
 | 054 | "ID" in place of "IC" for every patron | `docs/briefs/054-patron-id.md` | The maintainer's request of 2026-12-23, because not every patron is Malaysian. Staff see "ID" wherever they saw "IC", and Minioasis keeps the ID in the Koha patron attribute `IDNUMBER`. The format of the ID does not change. Built on 2026-12-23. |
 | 055 | Withdraw a copy | `docs/briefs/055-withdraw-a-copy.md` | The maintainer's request of 2026-12-23. Staff withdraw a copy that the library no longer lends, and put it back into use. The copy keeps its record and its history. All actions of a copy are in one "Action" dropdown. Built on 2026-12-23. |
+| 058 | The history of the old system | `docs/briefs/058-history-of-the-old-system.md` | The maintainer's decision of 2026-12-25. A migration script writes the old system's history into Koha once, before opening. History orders events by time, shows only the date where no time was recorded, and does not show a reported loss as a return. The title's page and the patron's page list the edits of the old system. |
 
 ## Ideas not yet scheduled
 
