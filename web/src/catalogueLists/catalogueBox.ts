@@ -14,10 +14,8 @@ import type {
  * name is already in the list are the backend's.
  */
 
-/** The box shows at most 50 entries (brief 026, step 5). */
+/** The box asks for 50 entries at a time (brief 026, step 5). */
 export const boxPageSize = 50;
-
-export const typeMoreText = "Type more to narrow the list.";
 
 /** What a box shows in grey while its text field is empty (brief 035, step 6). */
 export const boxPlaceholder = "Search or add one";
@@ -41,7 +39,10 @@ export const noMatchText: Readonly<Record<CatalogueList, string>> = {
 /**
  * What the box's list shows:
  * - `waiting`: nothing yet, before the first answer arrives.
- * - `entries`: the matching entries, and whether more match.
+ * - `entries`: the matching entries loaded so far, in the backend's order.
+ *   `nextPage` is the page that follows them, or `undefined` when every
+ *   matching entry is loaded. `nextFailed` is the failure of that page, which
+ *   stands below the entries.
  * - `message`: a text in place of the entries, when nothing matches.
  * - `failed`: the failure, with "Try again" unless the backend refused the
  *   search text itself (400), which a second try would not change.
@@ -49,24 +50,54 @@ export const noMatchText: Readonly<Record<CatalogueList, string>> = {
  */
 export type BoxView =
   | { kind: "waiting" }
-  | { kind: "entries"; text: string; entries: CatalogueEntry[]; more: boolean }
+  | {
+      kind: "entries";
+      text: string;
+      entries: CatalogueEntry[];
+      nextPage: number | undefined;
+      nextFailed?: FailedSearch | undefined;
+    }
   | { kind: "message"; text: string; message: string }
-  | { kind: "failed"; failure: Failure; canRetry: boolean };
+  | FailedSearch;
 
+export interface FailedSearch {
+  kind: "failed";
+  failure: Failure;
+  canRetry: boolean;
+}
+
+function failedSearch(failure: Failure): FailedSearch {
+  return {
+    kind: "failed",
+    failure,
+    canRetry: !(failure.kind === "problem" && failure.status === 400),
+  };
+}
+
+/**
+ * The page after `page`, or `undefined` when `page` is the last. An empty
+ * page is the last whatever the total says, so that loading always ends when
+ * the list changes meanwhile.
+ */
+function pageAfter(
+  page: number,
+  { total, entries }: CatalogueListPage,
+): number | undefined {
+  return entries.length > 0 && page * boxPageSize < total
+    ? page + 1
+    : undefined;
+}
+
+/** What the list shows after the answer for the first page. */
 export function boxView(
   list: CatalogueList,
   text: string,
   outcome: Outcome<CatalogueListPage>,
 ): BoxView {
   if (!outcome.ok) {
-    const { failure } = outcome;
-    return {
-      kind: "failed",
-      failure,
-      canRetry: !(failure.kind === "problem" && failure.status === 400),
-    };
+    return failedSearch(outcome.failure);
   }
-  const { total, entries } = outcome.data;
+  const { entries } = outcome.data;
   if (entries.length === 0) {
     return {
       kind: "message",
@@ -74,7 +105,62 @@ export function boxView(
       message: text.trim() === "" ? noEntriesText[list] : noMatchText[list],
     };
   }
-  return { kind: "entries", text, entries, more: total > entries.length };
+  return {
+    kind: "entries",
+    text,
+    entries,
+    nextPage: pageAfter(1, outcome.data),
+  };
+}
+
+/**
+ * What the list shows after the answer for `page`, a page after the first.
+ * New entries follow the ones shown. An entry that is shown already, because
+ * the list changed between two pages, is not added again.
+ */
+export function withNextPage(
+  view: BoxView,
+  page: number,
+  outcome: Outcome<CatalogueListPage>,
+): BoxView {
+  if (view.kind !== "entries") {
+    return view;
+  }
+  if (!outcome.ok) {
+    return { ...view, nextFailed: failedSearch(outcome.failure) };
+  }
+  const shown = new Set(view.entries.map((entry) => entry.id));
+  return {
+    kind: "entries",
+    text: view.text,
+    entries: [
+      ...view.entries,
+      ...outcome.data.entries.filter((entry) => !shown.has(entry.id)),
+    ],
+    nextPage: pageAfter(page, outcome.data),
+  };
+}
+
+/** One request of the open list: the text, the page counted from 1, and how long it waits first. */
+export interface BoxSearch {
+  text: string;
+  page: number;
+  delay: number;
+}
+
+/**
+ * The request to run when staff are near the end of the list `view`, while
+ * `search` is the last request: the next page, or `search` itself when there
+ * is nothing to ask. The next page is asked for only once, right after the
+ * page before it, so a request that runs or has failed is not repeated, and
+ * a list that still shows an older text asks for nothing.
+ */
+export function searchNearEnd(search: BoxSearch, view: BoxView): BoxSearch {
+  return view.kind === "entries" &&
+    view.text === search.text &&
+    view.nextPage === search.page + 1
+    ? { text: search.text, page: view.nextPage, delay: 0 }
+    : search;
 }
 
 /** The mark of a value that the record holds but the list does not (brief 032, step 7). */
@@ -130,7 +216,7 @@ export function choiceLabel(choice: BoxChoice): string {
 /**
  * The name that the choice "Add" would add for the typed text `text`, or
  * `undefined` when the list offers no such choice. The list offers it once
- * the answer for this very text has arrived and none of its entries has the
+ * every entry that matches this very text is loaded and none of them has the
  * typed name, without regard to letter case (brief 032, step 4). The
  * backend still refuses a name that the list holds.
  */
@@ -146,7 +232,8 @@ export function nameToAdd(view: BoxView, text: string): string | undefined {
   const wanted = name.toLowerCase();
   if (
     view.kind === "entries" &&
-    view.entries.some((entry) => entry.name.toLowerCase() === wanted)
+    (view.nextPage !== undefined ||
+      view.entries.some((entry) => entry.name.toLowerCase() === wanted))
   ) {
     return undefined;
   }

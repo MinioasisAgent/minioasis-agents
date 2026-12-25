@@ -31,19 +31,23 @@ import {
   listValueLabel,
   notInListMark,
   sameChoice,
+  searchNearEnd,
   showsNotInListMark,
-  typeMoreText,
   valueChoice,
+  withNextPage,
   type BoxChoice,
+  type BoxSearch,
   type BoxView,
+  type FailedSearch,
 } from "./catalogueBox";
 import { addCatalogueEntry, searchCatalogueList } from "./catalogueListApi";
 
-/** The search that the open list runs, and how long it waits first. */
-interface BoxSearch {
-  text: string;
-  delay: number;
-}
+/**
+ * How far below the visible part of the list its end may be when the next
+ * entries are asked for: about 25 lines, so that the arrow keys normally do
+ * not reach the end, and jump to the top, before the entries arrive.
+ */
+const loadAheadPx = 800;
 
 /** The marks that a form gives the box's text field: its identifier, its reference, and its state. */
 export interface BoxInputMarks {
@@ -57,13 +61,18 @@ export interface BoxInputMarks {
 
 /**
  * The search of a box's list (brief 026, part 2, step 5). Opening the box, or
- * typing in it, searches the list for at most 50 entries in alphabetical
- * order. A newer search, and closing the list, abort the older one, so that
- * its answer is ignored.
+ * typing in it, searches the list for the first 50 entries in alphabetical
+ * order, and nearing the end of the list asks for the next 50. There is one
+ * request at a time: a newer one, and closing the list, abort the older one,
+ * so that its answer is ignored.
  */
 function useListSearch(list: CatalogueList) {
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState<BoxSearch>({ text: "", delay: 0 });
+  const [search, setSearch] = useState<BoxSearch>({
+    text: "",
+    page: 1,
+    delay: 0,
+  });
   const [view, setView] = useState<BoxView>({ kind: "waiting" });
 
   useEffect(() => {
@@ -74,11 +83,15 @@ function useListSearch(list: CatalogueList) {
     const timer = setTimeout(() => {
       void searchCatalogueList(
         list,
-        { text: search.text, page: 1, pageSize: boxPageSize },
+        { text: search.text, page: search.page, pageSize: boxPageSize },
         controller.signal,
       ).then((outcome) => {
         if (!controller.signal.aborted) {
-          setView(boxView(list, search.text, outcome));
+          setView((shown) =>
+            search.page === 1
+              ? boxView(list, search.text, outcome)
+              : withNextPage(shown, search.page, outcome),
+          );
         }
       });
     }, search.delay);
@@ -92,18 +105,29 @@ function useListSearch(list: CatalogueList) {
     open,
     text: search.text,
     view,
-    /** Opening the list shows every entry until staff type. */
-    openChanged: (next: boolean) => {
+    /**
+     * Opening the list starts at its first entries. It shows every entry
+     * until staff type; typing on a closed list opens it too, right after
+     * `typed`, whose search then stays.
+     */
+    openChanged: (next: boolean, { reason }: { reason: string }) => {
       setOpen(next);
       if (next) {
-        setSearch({ text: "", delay: 0 });
+        setView({ kind: "waiting" });
+        if (reason !== "input-change") {
+          setSearch({ text: "", page: 1, delay: 0 });
+        }
       }
     },
     typed: (text: string) => {
-      setSearch({ text, delay: typingDelayMs });
+      setSearch({ text, page: 1, delay: typingDelayMs });
     },
+    nearEnd: () => {
+      setSearch((current) => searchNearEnd(current, view));
+    },
+    /** Sends the last request again, for the page that failed. */
     tryAgain: () => {
-      setSearch((current) => ({ text: current.text, delay: 0 }));
+      setSearch((current) => ({ ...current, delay: 0 }));
     },
   };
 }
@@ -171,19 +195,65 @@ function BoxNotes({
 }
 
 /**
- * The open list: a text when nothing matches, the choices, and then "Type
- * more to narrow the list." when more entries match, or the failure of the
- * search with "Try again" (brief 003, part 2, step 9).
+ * The last line of a list that has more entries. It calls `onNearEnd` when it
+ * comes near the visible part of the list, the element that holds it.
+ */
+function LoadingMore({ onNearEnd }: { onNearEnd: () => void }) {
+  const line = useRef<HTMLParagraphElement>(null);
+
+  // Runs after every render on purpose: a new observer reports at once where
+  // the line is, so loading continues when the entries that arrived do not
+  // move the line away.
+  useEffect(() => {
+    if (line.current === null) {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (changes) => {
+        if (changes.some((change) => change.isIntersecting)) {
+          onNearEnd();
+        }
+      },
+      {
+        root: line.current.parentElement,
+        rootMargin: `0px 0px ${String(loadAheadPx)}px 0px`,
+      },
+    );
+    observer.observe(line.current);
+    return () => {
+      observer.disconnect();
+    };
+  });
+
+  return (
+    <p ref={line} className="px-2 py-1.5 text-small text-muted-foreground">
+      Loading…
+    </p>
+  );
+}
+
+/**
+ * The open list: a text when nothing matches, the choices, and then
+ * "Loading…" while more entries match, or the failure of the search or of
+ * its next page with "Try again" (brief 003, part 2, step 9).
  */
 function OpenList({
   view,
   choices,
+  onNearEnd,
   onTryAgain,
 }: {
   view: BoxView;
   choices: readonly BoxChoice[];
+  onNearEnd: () => void;
   onTryAgain: () => void;
 }) {
+  const failed: FailedSearch | undefined =
+    view.kind === "failed"
+      ? view
+      : view.kind === "entries"
+        ? view.nextFailed
+        : undefined;
   let before: ReactNode = null;
   let after: ReactNode = null;
   if (view.kind === "message") {
@@ -192,24 +262,29 @@ function OpenList({
         {view.message}
       </p>
     );
-  } else if (view.kind === "entries" && view.more) {
-    after = (
-      <p className="px-2 py-1.5 text-small text-muted-foreground">
-        {typeMoreText}
-      </p>
-    );
-  } else if (view.kind === "failed") {
+  } else if (failed !== undefined) {
     after = (
       <div className="flex flex-col items-start gap-2 p-2">
         {/* "Try again" keeps the failure until the answer, so each answer is a new message (brief 040, step 5). */}
-        <FailureAlert failure={view.failure} message={view} />
-        {view.canRetry && (
-          <Button variant="outline" size="sm" onClick={onTryAgain}>
+        <FailureAlert failure={failed.failure} message={failed} />
+        {failed.canRetry && (
+          <Button
+            variant="outline"
+            size="sm"
+            // The focus stays in the box's field, so that the arrow keys go on
+            // in the list after the button is gone.
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onClick={onTryAgain}
+          >
             Try again
           </Button>
         )}
       </div>
     );
+  } else if (view.kind === "entries" && view.nextPage !== undefined) {
+    after = <LoadingMore onNearEnd={onNearEnd} />;
   }
   return (
     <BoxPopup>
@@ -335,8 +410,8 @@ export function CatalogueBox({
         // The backend chooses the entries; the box shows them as they come.
         filter={null}
         readOnly={readOnly || entry.adding}
-        onOpenChange={(next) => {
-          search.openChanged(next);
+        onOpenChange={(next, details) => {
+          search.openChanged(next, details);
           if (!next) {
             // Closing the list puts the chosen name back in the field.
             setTyped(false);
@@ -379,6 +454,7 @@ export function CatalogueBox({
         <OpenList
           view={search.view}
           choices={choices}
+          onNearEnd={search.nearEnd}
           onTryAgain={search.tryAgain}
         />
       </Combobox.Root>
@@ -481,6 +557,7 @@ export function CatalogueMultiBox({
         <OpenList
           view={search.view}
           choices={choices}
+          onNearEnd={search.nearEnd}
           onTryAgain={search.tryAgain}
         />
       </Combobox.Root>
