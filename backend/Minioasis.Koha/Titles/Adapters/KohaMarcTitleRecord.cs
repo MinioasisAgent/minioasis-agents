@@ -344,17 +344,13 @@ internal static class KohaMarcTitleRecord
     /// <summary>
     /// Replaces the <c>$a</c> subfields of the first <c>041</c> field by the languages, in order, where its first
     /// <c>$a</c> was, or first when it had none, and keeps its other subfields (brief 032, rule 4). Adds the field when
-    /// the record has none, and removes it when no subfield is left.
+    /// the record has none. A title always has a language (rule 2), so the field is never left empty.
     /// </summary>
     private static void SetLanguages(JsonArray fields, FieldPlace place, IReadOnlyList<string> languageIds)
     {
         if (FieldWith(fields, place.Tag, code: null) is not { } holder)
         {
-            if (languageIds.Count > 0)
-            {
-                InsertField(fields, place, [.. languageIds.Select(languageId => ('a', languageId))]);
-            }
-
+            InsertField(fields, place, [.. languageIds.Select(languageId => ('a', languageId))]);
             return;
         }
 
@@ -378,11 +374,6 @@ internal static class KohaMarcTitleRecord
         foreach (var languageId in languageIds)
         {
             subfields.Insert(index++, new JsonObject { ["a"] = languageId });
-        }
-
-        if (subfields.Count == 0 && fields.OfType<JsonObject>().FirstOrDefault(wrapper => ReferenceEquals(wrapper[place.Tag], holder)) is { } emptied)
-        {
-            fields.Remove(emptied);
         }
     }
 

@@ -24,7 +24,7 @@ public sealed class TitleEndpointsTests
 {
     private const string CompleteTitle = """
         { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-3", "noIsbn": false, "issn": "0376 463x",
-          "classMark": "851.486", "author": "羅智成", "publisherId": "5", "seriesId": "31", "subject": "現代詩",
+          "classMark": "851.486", "noAuthor": false, "author": "羅智成", "publisherId": "5", "seriesId": "31", "subject": "現代詩",
           "languageIds": ["chi", "eng"], "tagIds": ["41", "40"], "binding": "paperback" }
         """;
 
@@ -72,7 +72,7 @@ public sealed class TitleEndpointsTests
     }
 
     [Fact]
-    public async Task Rule_032_1_adds_a_title_without_an_isbn_and_null_lists_are_none()
+    public async Task Rules_032_1_and_7_adds_a_title_without_an_isbn_and_an_author_and_null_tags_are_none()
     {
         var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);
@@ -80,23 +80,25 @@ public sealed class TitleEndpointsTests
         using var response = await PostAsync(
             factory,
             "/api/v1/titles",
-            """{"title":"x","materialTypeId":"BK","isbn":"12","noIsbn":true,"languageIds":null,"tagIds":null}""");
+            """{"title":"x","materialTypeId":"BK","isbn":"12","noIsbn":true,"noAuthor":true,"author":"羅智成","languageIds":["chi"],"tagIds":null}""");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(["listMaterialTypes", "addTitle"], koha.Calls);
-        Assert.Null(koha.SentTitle!.Isbn);
-        Assert.Empty(koha.SentTitle.LanguageIds);
+        Assert.Equal((null, null), (koha.SentTitle!.Isbn, koha.SentTitle.Author));
+        Assert.Empty(koha.SentTitle.TagIds);
     }
 
-    public static TheoryData<string, string?, string?> TitlesWithoutTheNoIsbnMark => new()
+    public static TheoryData<string, string?, string?> TitlesWithoutAMark => new()
     {
-        { "no-ISBN mark missing", """{"title":"x","materialTypeId":"BK","isbn":"9789570812343"}""", "application/json" },
-        { "no-ISBN mark null", """{"title":"x","materialTypeId":"BK","noIsbn":null}""", "application/json" },
+        { "no-ISBN mark missing", """{"title":"x","materialTypeId":"BK","isbn":"9789570812343","noAuthor":true,"languageIds":["chi"]}""", "application/json" },
+        { "no-ISBN mark null", """{"title":"x","materialTypeId":"BK","noIsbn":null,"noAuthor":true,"languageIds":["chi"]}""", "application/json" },
+        { "no-author mark missing", """{"title":"x","materialTypeId":"BK","noIsbn":true,"author":"羅智成","languageIds":["chi"]}""", "application/json" },
+        { "no-author mark null", """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":null,"languageIds":["chi"]}""", "application/json" },
     };
 
     [Theory]
-    [MemberData(nameof(TitlesWithoutTheNoIsbnMark))]
-    public async Task A_body_without_the_no_isbn_mark_is_refused_without_calling_koha(string name, string? body, string? contentType)
+    [MemberData(nameof(TitlesWithoutAMark))]
+    public async Task A_body_without_the_no_isbn_or_the_no_author_mark_is_refused_without_calling_koha(string name, string? body, string? contentType)
     {
         var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);
@@ -109,25 +111,29 @@ public sealed class TitleEndpointsTests
 
     public static TheoryData<string, string, string, string> InvalidTitles => new()
     {
-        { """{"title":" ","materialTypeId":"BK","noIsbn":true}""", "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters." },
-        { """{"title":"x","noIsbn":true}""", "titles.invalid_material_type", "Invalid material type", "Choose a material type from the list." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":false,"isbn":" "}""", "titles.isbn_required", "ISBN required", "Type the ISBN, or tick \"This book has no ISBN\"." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":false,"isbn":"12345"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN is not valid. Check each digit against the book." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"issn":"0376-458"}""", "titles.invalid_issn", "Invalid ISSN", "The ISSN is not valid. Check each digit against the magazine." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"classMark":"85"}""", "titles.invalid_class_mark", "Invalid class mark", "The class mark must be three digits, optionally followed by a point and up to 8 digits." },
-        { $$"""{"title":"x","materialTypeId":"BK","noIsbn":true,"author":"{{new string('a', 256)}}"}""", "titles.invalid_author", "Invalid author", "The author must have at most 255 characters." },
-        { $$"""{"title":"x","materialTypeId":"BK","noIsbn":true,"subject":"{{new string('a', 256)}}"}""", "titles.invalid_subject", "Invalid subject", "The subject must have at most 255 characters." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"languageIds":["chi","jpn"]}""", "titles.invalid_language", "Invalid language", "Choose a language from the list." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"languageIds":["chi","chi"]}""", "titles.invalid_language", "Invalid language", "Choose a language from the list." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"languageIds":["a","b","c","d","e","f","g","h","i","j","k"]}""", "titles.invalid_language", "Invalid language", "Choose a language from the list." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"tagIds":["40",""]}""", "titles.invalid_tag", "Invalid tag", "Choose each tag from the list, once." },
-        { $$"""{"title":"x","materialTypeId":"BK","noIsbn":true,"tagIds":[{{string.Join(',', Enumerable.Range(1, 21).Select(number => $"\"{number}\""))}}]}""", "titles.invalid_tag", "Invalid tag", "Choose each tag from the list, once." },
-        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"binding":"leather"}""", "titles.invalid_binding", "Invalid binding", "Choose a binding from the list." },
+        { """{"title":" ","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"]}""", "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters." },
+        { """{"title":"x","noIsbn":true,"noAuthor":true,"languageIds":["chi"]}""", "titles.invalid_material_type", "Invalid material type", "Choose a material type from the list." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":false,"noAuthor":true,"languageIds":["chi"],"isbn":" "}""", "titles.isbn_required", "ISBN required", "Type the ISBN, or tick \"This book has no ISBN\"." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":false,"noAuthor":true,"languageIds":["chi"],"isbn":"12345"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN is not valid. Check each digit against the book." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"],"issn":"0376-458"}""", "titles.invalid_issn", "Invalid ISSN", "The ISSN is not valid. Check each digit against the magazine." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"],"classMark":"85"}""", "titles.invalid_class_mark", "Invalid class mark", "The class mark must be three digits, optionally followed by a point and up to 8 digits." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":false,"author":" ","languageIds":["chi"]}""", "titles.author_required", "Author required", "Type the author, or tick \"This title has no author\"." },
+        { $$"""{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":false,"languageIds":["chi"],"author":"{{new string('a', 256)}}"}""", "titles.invalid_author", "Invalid author", "The author must have at most 255 characters." },
+        { $$"""{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"],"subject":"{{new string('a', 256)}}"}""", "titles.invalid_subject", "Invalid subject", "The subject must have at most 255 characters." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true}""", "titles.invalid_language", "Invalid language", "Choose a language from the list." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":null}""", "titles.invalid_language", "Invalid language", "Choose a language from the list." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":[]}""", "titles.invalid_language", "Invalid language", "Choose a language from the list." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi","jpn"]}""", "titles.invalid_language", "Invalid language", "Choose a language from the list." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi","chi"]}""", "titles.invalid_language", "Invalid language", "Choose a language from the list." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["a","b","c","d","e","f","g","h","i","j","k"]}""", "titles.invalid_language", "Invalid language", "Choose a language from the list." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"],"tagIds":["40",""]}""", "titles.invalid_tag", "Invalid tag", "Choose each tag from the list, once." },
+        { $$"""{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"],"tagIds":[{{string.Join(',', Enumerable.Range(1, 21).Select(number => $"\"{number}\""))}}]}""", "titles.invalid_tag", "Invalid tag", "Choose each tag from the list, once." },
+        { """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"],"binding":"leather"}""", "titles.invalid_binding", "Invalid binding", "Choose a binding from the list." },
     };
 
     [Theory]
     [MemberData(nameof(InvalidTitles))]
-    public async Task Rules_013_2_to_5_and_032_1_to_3_an_invalid_field_answers_400_with_its_text_without_calling_koha(string body, string code, string title, string detail)
+    public async Task Rules_013_2_to_5_and_032_1_to_3_and_7_an_invalid_field_answers_400_with_its_text_without_calling_koha(string body, string code, string title, string detail)
     {
         var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);
@@ -139,7 +145,7 @@ public sealed class TitleEndpointsTests
     }
 
     [Theory]
-    [InlineData("""{"title":"x","materialTypeId":"NOPE","noIsbn":true}""", "titles.invalid_material_type", "Invalid material type", "Choose a material type from the list.")]
+    [InlineData("""{"title":"x","materialTypeId":"NOPE","noIsbn":true,"noAuthor":true,"languageIds":["chi"]}""", "titles.invalid_material_type", "Invalid material type", "Choose a material type from the list.")]
     public async Task Rule_013_5_a_code_that_koha_does_not_hold_answers_400_without_a_write(string body, string code, string title, string detail)
     {
         var koha = new FakeTitleGateways();
@@ -164,7 +170,7 @@ public sealed class TitleEndpointsTests
     {
         var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);
-        var body = JsonNode.Parse("""{"title":"x","materialTypeId":"BK","noIsbn":true}""")!.AsObject();
+        var body = JsonNode.Parse("""{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"]}""")!.AsObject();
         foreach (var (name, value) in JsonNode.Parse(values)!.AsObject())
         {
             body[name] = value?.DeepClone();

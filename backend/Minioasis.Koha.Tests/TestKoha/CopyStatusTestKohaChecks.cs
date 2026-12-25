@@ -46,6 +46,8 @@ public sealed class CopyStatusTestKohaChecks
                     Title = $"Minioasis test Koha check of brief 027, {unique}",
                     MaterialTypeId = MaterialType,
                     NoIsbn = true,
+                    NoAuthor = true,
+                    LanguageIds = ["chi"],
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

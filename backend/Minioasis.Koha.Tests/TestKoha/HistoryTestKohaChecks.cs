@@ -397,7 +397,7 @@ public sealed class HistoryTestKohaChecks
     {
         var added = await host.Resolve<AddTitleUseCase>()
             .ExecuteAsync(
-                new AddTitleRequest { Title = name, MaterialTypeId = MaterialType, NoIsbn = true },
+                new AddTitleRequest { Title = name, MaterialTypeId = MaterialType, NoIsbn = true, NoAuthor = true, LanguageIds = ["chi"] },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(added.IsSuccess, $"Expected a title, got {added.Error?.Definition.Code}.");

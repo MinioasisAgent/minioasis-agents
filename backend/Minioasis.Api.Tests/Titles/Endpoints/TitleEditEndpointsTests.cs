@@ -25,7 +25,7 @@ public sealed class TitleEditEndpointsTests
 {
     private const string Title = """
         { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-3", "noIsbn": false, "issn": "03764583",
-          "binding": "paperback" }
+          "noAuthor": false, "author": "羅智成", "languageIds": ["chi"], "binding": "paperback" }
         """;
 
     [Fact]
@@ -41,14 +41,16 @@ public sealed class TitleEditEndpointsTests
             ["readTitleRecord 42", "updateTitle 42", "listCopyMaterialTypes 42", "setCopyMaterialType 42 17 BK"],
             host.Edit.Calls);
         Assert.Equal(
-            ("光之書", "9789570812343", "0376-4583", "paperback"),
-            (host.Edit.SentTitle!.Title, host.Edit.SentTitle.Isbn, host.Edit.SentTitle.Issn, host.Edit.SentTitle.Binding));
+            ("光之書", "9789570812343", "0376-4583", "羅智成", "paperback"),
+            (host.Edit.SentTitle!.Title, host.Edit.SentTitle.Isbn, host.Edit.SentTitle.Issn, host.Edit.SentTitle.Author, host.Edit.SentTitle.Binding));
     }
 
     [Theory]
-    [InlineData("""{"title":" ","materialTypeId":"BK","noIsbn":true}""", "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters.")]
-    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":false}""", "titles.isbn_required", "ISBN required", "Type the ISBN, or tick \"This book has no ISBN\".")]
-    [InlineData("""{"title":"x","materialTypeId":"BK"}""", "invalid_request", "Invalid request", "The request is not in the form that Minioasis expects.")]
+    [InlineData("""{"title":" ","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"]}""", "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters.")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":false,"noAuthor":true,"languageIds":["chi"]}""", "titles.isbn_required", "ISBN required", "Type the ISBN, or tick \"This book has no ISBN\".")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":false,"languageIds":["chi"]}""", "titles.author_required", "Author required", "Type the author, or tick \"This title has no author\".")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","noAuthor":true,"languageIds":["chi"]}""", "invalid_request", "Invalid request", "The request is not in the form that Minioasis expects.")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":true,"languageIds":["chi"]}""", "invalid_request", "Invalid request", "The request is not in the form that Minioasis expects.")]
     public async Task Rule_2_an_invalid_body_answers_400_with_its_text_without_calling_koha(string body, string code, string title, string detail)
     {
         var host = new Gateways();
@@ -61,9 +63,10 @@ public sealed class TitleEditEndpointsTests
     }
 
     [Theory]
-    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":false,"isbn":"12"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN is not valid. Check each digit against the book.")]
-    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":true,"issn":"0376-458Y"}""", "titles.invalid_issn", "Invalid ISSN", "The ISSN is not valid. Check each digit against the magazine.")]
-    public async Task Rule_2_an_isbn_or_an_issn_that_is_not_valid_and_not_held_answers_400_with_its_text_without_a_write(string body, string code, string title, string detail)
+    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":false,"noAuthor":true,"languageIds":["chi"],"isbn":"12"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN is not valid. Check each digit against the book.")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"],"issn":"0376-458Y"}""", "titles.invalid_issn", "Invalid ISSN", "The ISSN is not valid. Check each digit against the magazine.")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true}""", "titles.invalid_language", "Invalid language", "Choose a language from the list.")]
+    public async Task Rule_2_an_isbn_an_issn_or_languages_that_are_not_valid_and_not_held_answers_400_with_its_text_without_a_write(string body, string code, string title, string detail)
     {
         var host = new Gateways();
         await using var factory = HostWith(host);
@@ -171,7 +174,7 @@ public sealed class TitleEditEndpointsTests
     {
         var host = new Gateways();
         await using var factory = HostWith(host);
-        var body = """{"title":"x","materialTypeId":"BK","noIsbn":true,""" + values[1..];
+        var body = """{"title":"x","materialTypeId":"BK","noIsbn":true,"noAuthor":true,"languageIds":["chi"],""" + values[1..];
 
         using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42", body);
 

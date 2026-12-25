@@ -6,9 +6,9 @@ using System.Diagnostics.CodeAnalysis;
 namespace Minioasis.Application.Titles.Models;
 
 /// <summary>
-/// The fields of a title to add, after every rule of brief 013, rules 2 to 5, brief 032, rules 1 to 3, brief 048, rule 1,
-/// and brief 050, rule 2, that needs no call to the library system has passed. Whether the material type exists, and
-/// whether the publisher, the series, and the tags are entries of their lists, is checked afterwards, against the
+/// The fields of a title to add, after every rule of brief 013, rules 2 to 5, brief 032, rules 1 to 3 and 7, brief 048,
+/// rule 1, and brief 050, rule 2, that needs no call to the library system has passed. Whether the material type exists,
+/// and whether the publisher, the series, and the tags are entries of their lists, is checked afterwards, against the
 /// library system (brief 032, part 3).
 /// </summary>
 public sealed class NewTitle
@@ -57,6 +57,7 @@ public sealed class NewTitle
         get; private init;
     }
 
+    /// <summary>The author, or null when the title has none (brief 032, rule 7).</summary>
     public string? Author
     {
         get; private init;
@@ -80,7 +81,7 @@ public sealed class NewTitle
     }
 
     /// <summary>
-    /// The trimmed language codes, 0 to 10, each once, in the order chosen (brief 032, rule 2): codes of
+    /// The trimmed language codes, 1 to 10, each once, in the order chosen (brief 032, rule 2): codes of
     /// <see cref="TitleLanguage.All"/>, or for an edit codes held now (brief 050, rule 2).
     /// </summary>
     public IReadOnlyList<string> LanguageIds { get; private init; } = [];
@@ -97,8 +98,8 @@ public sealed class NewTitle
     }
 
     /// <summary>
-    /// Checks that <c>noIsbn</c> is given, then the fields in the order of the contract's <c>NewTitle</c>, and stops at
-    /// the first that is not valid. Every text is trimmed first (rule 2).
+    /// Checks that <c>noIsbn</c> and <c>noAuthor</c> are given, then the fields in the order of the contract's
+    /// <c>NewTitle</c>, and stops at the first that is not valid. Every text is trimmed first (rule 2).
     /// </summary>
     public static bool TryCreate(
         AddTitleRequest request,
@@ -121,7 +122,7 @@ public sealed class NewTitle
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
         title = null;
-        if (request.NoIsbn is not { } noIsbn)
+        if (request.NoIsbn is not { } noIsbn || request.NoAuthor is not { } noAuthor)
         {
             error = RequestErrorDefinitions.InvalidRequest;
             return false;
@@ -180,10 +181,20 @@ public sealed class NewTitle
             return false;
         }
 
-        if (!TryOptionalText(request.Author, out var author))
+        string? author = null;
+        if (!noAuthor)
         {
-            error = TitleErrorDefinitions.InvalidAuthor;
-            return false;
+            if (!TryOptionalText(request.Author, out author))
+            {
+                error = TitleErrorDefinitions.InvalidAuthor;
+                return false;
+            }
+
+            if (author is null)
+            {
+                error = TitleErrorDefinitions.AuthorRequired;
+                return false;
+            }
         }
 
         var publisherId = TextFields.Optional(request.PublisherId);
@@ -195,6 +206,7 @@ public sealed class NewTitle
         }
 
         if (!TryDistinct(request.LanguageIds, MaximumLanguages, out var languageIds)
+            || languageIds.Count == 0
             || languageIds.Any(languageId =>
                 !TitleLanguage.IsKnown(languageId)
                 && !(current?.LanguageIds.Any(held => TextFields.IsHeld(languageId, held)) ?? false)))
