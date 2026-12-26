@@ -337,7 +337,9 @@
                     "owed": 0,
                     "deposit": 50,
                     "terminatedOn": null,
-                    "terminationReason": null
+                    "terminationReason": null,
+                    "terminationExplanation": null,
+                    "donated": null
                   },
                   "lastModified": "2026-12-12T09:41:27+08:00"
                 }
@@ -9805,7 +9807,7 @@
       "post": {
         "operationId": "terminatePatron",
         "summary": "Terminate a patron",
-        "description": "Brief 030, rules 6 and 7. Refused while the patron has a loan or a reservation. Adds the attribute TERMINATED, then, for deposit_withdrawn and an amount owed above 0, records a PAYMENT credit of the whole amount owed. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.",
+        "description": "Brief 030, rules 6 and 7. Refused while the patron has a loan or a reservation. Adds the attribute TERMINATED, then, for deposit_withdrawn or deposit_donated and an amount owed above 0, records a PAYMENT credit of the whole amount owed. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -9833,7 +9835,7 @@
             }
           },
           "400": {
-            "description": "Nothing is written. invalid_request: the body is not a valid Termination.",
+            "description": "Nothing is written. invalid_request: the body is not a valid Termination, or it breaks one of the checks of brief 030, rule 6.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13038,7 +13040,9 @@
           "owed",
           "deposit",
           "terminatedOn",
-          "terminationReason"
+          "terminationReason",
+          "terminationExplanation",
+          "donated"
         ],
         "description": "The patron's status (brief 030, rule 2).",
         "properties": {
@@ -13065,7 +13069,16 @@
             "description": "The date of the termination, or null."
           },
           "terminationReason": {
-            "enum": ["deposit_withdrawn", "rules_broken", null]
+            "enum": ["deposit_withdrawn", "deposit_donated", "rules_broken", null]
+          },
+          "terminationExplanation": {
+            "type": ["string", "null"],
+            "description": "What rule was broken, as stored by brief 030, rule 6; null unless terminationReason is rules_broken and the termination holds an explanation."
+          },
+          "donated": {
+            "type": ["number", "null"],
+            "minimum": 0.01,
+            "description": "The amount of the deposit that the patron donated; null unless terminationReason is deposit_donated."
           }
         }
       },
@@ -13073,15 +13086,24 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["reason", "owed"],
-        "description": "The reason and the amount owed that the dialog showed (brief 030, rule 7).",
+        "description": "The reason, the amount owed that the dialog showed (brief 030, rule 7), and the donated amount or the explanation that the reason needs (brief 030, rule 6).",
         "properties": {
           "reason": {
-            "enum": ["deposit_withdrawn", "rules_broken"]
+            "enum": ["deposit_withdrawn", "deposit_donated", "rules_broken"]
           },
           "owed": {
             "type": "number",
             "minimum": 0,
             "description": "With at most two decimal places."
+          },
+          "donated": {
+            "type": ["number", "null"],
+            "minimum": 0.01,
+            "description": "Required for deposit_donated, with at most two decimal places and at most the deposit minus owed. Missing or null for the other reasons."
+          },
+          "explanation": {
+            "type": ["string", "null"],
+            "description": "Required for rules_broken: 1 to 200 characters after trimming. Missing or null for the other reasons."
           }
         }
       },
