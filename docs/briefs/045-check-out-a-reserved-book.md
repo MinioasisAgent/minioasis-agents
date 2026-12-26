@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-22
+- **Last Updated:** 2026-12-26
 
 # 045 — Check out a reserved book anyway
 
@@ -59,7 +59,7 @@ The test Koha check (`TS-013`) creates and deletes its own patrons, title, and c
 ## 5. Failure and retry
 
 - **Koha fails before the `PATCH`.** Nothing changed. Staff press again.
-- **The `PATCH` succeeds, and the check-out fails or its response is lost.** The other patron is first in the queue, and the book is not set aside, so it has left "Ready for pickup". Staff scan the book again: if it was checked out, brief 007 says "Already on loan"; otherwise the response is `loans.reserved` (`RESERVED`), and "Check out anyway" checks it out. If staff decide not to check it out after all, they keep the book for the other patron and check it out to that patron when they come; Koha then fills the reservation (tested on the test Koha). Until then, the book is on no list, and brief 023, rule 4, refuses a new reservation of the title because a copy counts as on the shelf. To put the book back on "Ready for pickup", staff tell the maintainer, because "Return books" refuses to check in a book that is not on loan (brief 008).
+- **The `PATCH` succeeds, and the check-out fails or its response is lost.** The other patron is first in the queue, and the book is not set aside, so it has left "Ready for pickup". Staff scan the book again: if it was checked out, brief 007 says "Already on loan"; otherwise the response is `loans.reserved` (`RESERVED`), and "Check out anyway" checks it out. If staff decide not to check it out after all, they keep the book for the other patron and check it out to that patron when they come; Koha then fills the reservation (tested on the test Koha). Until then, the book is in the list "To fetch from the shelf" (brief 023, step 11). To put it back on "Ready for pickup", staff scan it on "Check in", which sets it aside (brief 008, rule 8).
 
 ## Acceptance
 
