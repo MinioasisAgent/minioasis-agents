@@ -55,7 +55,16 @@ import {
  */
 const readyRowHeight = 20 + 2 * 6 + 1;
 
-/** A row of "To fetch from the shelf" holds the small button "Set aside" (32px), the cell's 6px above and below, and the row's line. */
+/**
+ * A row of "To fetch from the shelf" with one copy on the shelf holds one
+ * line with the small button "Set aside" (32px), the cell's 6px above and
+ * below, and the row's line. Each further copy of the title adds a line of
+ * 32px and the 4px gap above it, because every copy needs its whole button
+ * (step 11). The backend pages titles, and the frontend learns how many
+ * copies a title has only from the page itself, so the page size counts
+ * titles with one copy each (FE-008): a page whose titles have more copies
+ * is taller by 36px for each further copy.
+ */
 const toFetchRowHeight = 32 + 2 * 6 + 1;
 
 /** The columns of "Ready for pickup", each as wide as its content (FE-009). */
@@ -304,7 +313,7 @@ function ToFetchSection({
   );
 }
 
-function ToFetchTable({
+export function ToFetchTable({
   rows,
   busy,
   pending,
@@ -328,13 +337,19 @@ function ToFetchTable({
               <LinkedText cell={row.title} />
             </TableCell>
             <TableCell>
-              <div className="flex items-center gap-4">
+              {/* One copy on each line, so that a column of at most 400
+                  pixels shows every copy with its whole button (step 11).
+                  A column that staff make narrower cuts the barcode, never
+                  the button. */}
+              <ul className="flex flex-col gap-1">
                 {row.copies.map((copy) => (
-                  <span
+                  <li
                     key={copy.barcode}
                     className="flex items-center gap-2 tabular-nums"
                   >
-                    <LinkedText cell={copy.barcodeLink} />
+                    <span className="min-w-0 truncate">
+                      <LinkedText cell={copy.barcodeLink} />
+                    </span>
                     <Button
                       variant="outline"
                       size="sm"
@@ -346,9 +361,9 @@ function ToFetchTable({
                         ? "Setting aside…"
                         : "Set aside"}
                     </Button>
-                  </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </TableCell>
             <TableCell className="tabular-nums">
               <LinkedText cell={row.patron} />
