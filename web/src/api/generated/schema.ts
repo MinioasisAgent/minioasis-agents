@@ -2298,7 +2298,7 @@ export interface components {
             terminatedOn: string | null;
             /** @enum {unknown} */
             terminationReason: "deposit_withdrawn" | "deposit_donated" | "rules_broken" | null;
-            /** @description What rule was broken, as staff typed it; null unless terminationReason is rules_broken and staff typed an explanation. */
+            /** @description What rule was broken, as stored by brief 030, rule 6; null unless terminationReason is rules_broken and the termination holds an explanation. */
             terminationExplanation: string | null;
             /** @description The amount of the deposit that the patron donated; null unless terminationReason is deposit_donated. */
             donated: number | null;
@@ -9144,7 +9144,7 @@ export interface operations {
                     "application/json": components["schemas"]["TerminationResult"];
                 };
             };
-            /** @description Nothing is written. invalid_request: the body is not a valid Termination, donated or explanation is missing for its reason or given for another reason, or donated is above the deposit minus owed. */
+            /** @description Nothing is written. invalid_request: the body is not a valid Termination, or it breaks one of the checks of brief 030, rule 6. */
             400: {
                 headers: {
                     [name: string]: unknown;
