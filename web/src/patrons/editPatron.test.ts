@@ -42,6 +42,8 @@ const record: PatronRecord = {
     deposit: 0,
     terminatedOn: null,
     terminationReason: null,
+    terminationExplanation: null,
+    donated: null,
   },
   id: "42",
   cardNumber: "123",
