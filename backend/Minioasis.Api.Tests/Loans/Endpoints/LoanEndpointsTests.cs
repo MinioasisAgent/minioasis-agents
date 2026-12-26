@@ -6,12 +6,14 @@ using Minioasis.Api.Tests.Patrons.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Fines.Models;
+using Minioasis.Application.Items.Models;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
+using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Shared.Errors;
 using System.Globalization;
@@ -342,7 +344,33 @@ public sealed class LoanEndpointsTests
         using var response = await CheckOutAsync(factory, "42", requestBody);
 
         await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "loans.reserved", "Reserved", "This book is reserved for another patron.");
-        Assert.Empty(koha.AnywayCalls);
+        Assert.DoesNotContain(koha.AnywayCalls, call => call.StartsWith("put back", StringComparison.Ordinal) || call.StartsWith("check out", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Rule_045_6_a_spare_copy_on_the_shelf_is_checked_out_without_check_out_anyway()
+    {
+        var koha = new FakeLoanGateways
+        {
+            CheckOut = CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved),
+            ConfirmedCheckOut = CheckOutBookGatewayResult.CheckedOut(FakeLoanGateways.Loan(232, "2026-12-09T00:21:46+08:00", "2099-12-23T23:59:00+08:00")),
+            ShelfCopies = new TitleCopies("The Little Prince", [ShelfCopy(232), ShelfCopy(234)]),
+            ShelfReservations =
+            [
+                new StoredReservation(
+                    Reservation(7), PatronId.TryCreate(8, out var other) ? other : throw new InvalidOperationException(), 233, null,
+                    new DateOnly(2026, 12, 20), null, 1, null, null, null, Suspended: false),
+            ],
+        };
+        koha.Availabilities.Enqueue(CheckOutAvailabilityGatewayResult.ReservedForAnother("token-6"));
+        await using var factory = HostWith(koha);
+
+        using var response = await CheckOutAsync(factory, "42", """{"barcode":"MO-0001"}""");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(
+            ["find MO-0001", "availability 42 232", "copies 233", "reservations 233", "check out 42 232 token-6"],
+            koha.AnywayCalls);
     }
 
     [Fact]
@@ -412,17 +440,22 @@ public sealed class LoanEndpointsTests
             services.RemoveAll<IGetPatronGateway>();
             services.RemoveAll<ICheckOutBookGateway>();
             services.RemoveAll<ICheckOutAnywayGateway>();
+            services.RemoveAll<ITitleShelfGateway>();
             services.RemoveAll<IListPatronLoansGateway>();
             services.RemoveAll<IGetRenewalsAllowedGateway>();
             services.RemoveAll<IListPatronTypeLimitsGateway>();
             services.AddSingleton<IGetPatronGateway>(koha);
             services.AddSingleton<ICheckOutBookGateway>(koha);
             services.AddSingleton<ICheckOutAnywayGateway>(koha);
+            services.AddSingleton<ITitleShelfGateway>(koha);
             services.AddSingleton<IListPatronLoansGateway>(koha);
             services.AddSingleton<IGetRenewalsAllowedGateway>(koha);
             services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
             services.AddStanding(standing ?? new());
         });
+
+    private static TitleCopy ShelfCopy(int itemId) =>
+        new(ItemId.TryCreate(itemId, out var id) ? id : throw new InvalidOperationException(), 0, 0, 0, CheckedOut: false, $"MO-{itemId}");
 
     private static ReservationId Reservation(int value) =>
         ReservationId.TryCreate(value, out var reservationId) ? reservationId : throw new ArgumentOutOfRangeException(nameof(value));
