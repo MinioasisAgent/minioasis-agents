@@ -3,7 +3,12 @@ import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { notLoaded } from "@/lib/load";
 import type { TitleSearchResult } from "@/titles/answers";
-import type { PatronReservation, ReadyReservation } from "./answers";
+import type {
+  PatronReservation,
+  PlacedReservation,
+  ReadyReservation,
+  ReservationToFetch,
+} from "./answers";
 import {
   actionView,
   cancelledLine,
@@ -19,7 +24,11 @@ import {
   reservationsHeading,
   reservedLine,
   searchesFor,
+  setAsideLine,
+  setAsideQuestion,
   stateText,
+  toFetchRows,
+  toFetchTotalLine,
 } from "./reservations";
 
 /** Brief 023, part 2: what the tab "Reservations" and the page "Ready for pickup" show. */
@@ -252,13 +261,21 @@ describe("Find a title (step 2)", () => {
   });
 });
 
+const placed: PlacedReservation = { ...queued, copyOnShelf: false };
+
 describe("Reserve and Cancel (steps 3 to 6)", () => {
   test("a placed reservation names the title and the patron's place in the queue", () => {
-    expect(reservedLine(queued, "Pressed title")).toBe(
+    expect(reservedLine(placed, "Pressed title")).toBe(
       "Reserved: The Little Prince. The patron is number 2 in the queue.",
     );
-    expect(reservedLine({ ...queued, title: null }, "Pressed title")).toBe(
+    expect(reservedLine({ ...placed, title: null }, "Pressed title")).toBe(
       "Reserved: Pressed title. The patron is number 2 in the queue.",
+    );
+  });
+
+  test("with a copy on the shelf, the line tells staff to fetch it and press Set aside", () => {
+    expect(reservedLine({ ...placed, copyOnShelf: true }, "")).toBe(
+      'Reserved: The Little Prince. The patron is number 2 in the queue. A copy is on the shelf. Fetch it, then press "Set aside" on the page "Ready for pickup".',
     );
   });
 
@@ -271,7 +288,7 @@ describe("Reserve and Cancel (steps 3 to 6)", () => {
 
   test("a success shows its line", () => {
     expect(
-      actionView({ ok: true, data: queued }, (data) => reservedLine(data, "")),
+      actionView({ ok: true, data: placed }, (data) => reservedLine(data, "")),
     ).toEqual({
       kind: "done",
       line: "Reserved: The Little Prince. The patron is number 2 in the queue.",
@@ -282,7 +299,6 @@ describe("Reserve and Cancel (steps 3 to 6)", () => {
     [400, "reservations.invalid_identifier"],
     [404, "reservations.title_not_found"],
     [404, "reservations.not_found"],
-    [409, "reservations.copy_on_shelf"],
     [409, "reservations.already_reserved"],
     [409, "reservations.ready_for_pickup"],
   ])(
@@ -377,5 +393,93 @@ describe("Ready for pickup (steps 7 to 9)", () => {
     const [row] = readyRows([{ ...readyBook, titleId: null }]);
     expect(row?.title).toEqual({ link: undefined, text: "The Little Prince" });
     expect(row?.barcode).toEqual({ link: undefined, text: "MO-0001" });
+  });
+});
+
+const toFetch: ReservationToFetch = {
+  titleId: "233",
+  title: "The Little Prince",
+  barcodes: ["MO-0001", "MO-0002"],
+  patron: { id: "42", cardNumber: "43", name: "Mei Ling Tan" },
+  reservedOn: "2026-12-26",
+};
+
+describe("To fetch from the shelf (steps 11 to 13)", () => {
+  test("the total counts titles", () => {
+    expect(toFetchTotalLine(0)).toBe("Total: 0 titles");
+    expect(toFetchTotalLine(1)).toBe("Total: 1 title");
+    expect(toFetchTotalLine(2)).toBe("Total: 2 titles");
+  });
+
+  test('a row holds each barcode, and the patron as "{name} ({card number})" with at least four digits, which opens the patron\'s page', () => {
+    expect(toFetchRows([toFetch])).toEqual([
+      {
+        key: "233",
+        title: { link: "/titles/233", text: "The Little Prince" },
+        copies: [
+          {
+            barcode: "MO-0001",
+            barcodeLink: { link: "/titles/233", text: "MO-0001" },
+          },
+          {
+            barcode: "MO-0002",
+            barcodeLink: { link: "/titles/233", text: "MO-0002" },
+          },
+        ],
+        patron: { link: "/patrons/42", text: "Mei Ling Tan (0043)" },
+        reservedOn: "2026-12-26",
+      },
+    ]);
+  });
+
+  test("a title or patron that Koha no longer holds is a dash, which is no link", () => {
+    const [row] = toFetchRows([{ ...toFetch, title: null, patron: null }]);
+    expect(row?.title).toEqual({ link: undefined, text: "—" });
+    expect(row?.patron).toEqual({ link: undefined, text: "—" });
+  });
+
+  test("Set aside asks with the barcode and the patron", () => {
+    expect(setAsideQuestion("MO-0001", "Mei Ling Tan (0043)")).toBe(
+      "Set aside MO-0001 for Mei Ling Tan (0043)?",
+    );
+  });
+
+  test("a copy set aside names its patron and the barcode to put on the reservation shelf", () => {
+    expect(
+      setAsideLine({
+        barcode: "MO-0001",
+        patron: { id: "42", cardNumber: "43", name: "Mei Ling Tan" },
+      }),
+    ).toBe(
+      "Set aside for Mei Ling Tan (0043). Put MO-0001 on the reservation shelf.",
+    );
+  });
+
+  test("without a patron in the answer, the line names only the barcode", () => {
+    expect(setAsideLine({ barcode: "MO-0001", patron: null })).toBe(
+      "Set aside. Put MO-0001 on the reservation shelf.",
+    );
+  });
+
+  test.each([
+    [404, "reservations.copy_not_found"],
+    [409, "reservations.cannot_set_aside"],
+  ])(
+    "a %i %s after Set aside is a refusal, shown with its title and detail",
+    (status, code) => {
+      const failure = problem(status, code);
+      expect(actionView({ ok: false, failure }, setAsideLine)).toEqual({
+        kind: "refused",
+        failure,
+      });
+    },
+  );
+
+  test("a server failure after Set aside is a failure, after which staff check the lists", () => {
+    const failure: Failure = { kind: "internal", status: 502 };
+    expect(actionView({ ok: false, failure }, setAsideLine)).toEqual({
+      kind: "failed",
+      failure,
+    });
   });
 });
