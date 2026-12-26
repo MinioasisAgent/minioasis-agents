@@ -364,7 +364,7 @@ public sealed class PatronEndpointsTests
                   "addressLine1": "12 Jalan Example", "addressLine2": "Taman Example", "city": "Kuala Lumpur",
                   "state": "Wilayah Persekutuan", "postcode": "50000", "country": "Malaysia", "note": "Prefers a phone call.",
                   "expired": false, "nextPatronTypeId": null, "nextPatronTypeFrom": null,
-                  "status": { "state": "active", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": null, "terminationReason": null },
+                  "status": { "state": "active", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": null, "terminationReason": null, "terminationExplanation": null, "donated": null },
                   "lastModified": "2026-12-12T09:41:27+08:00"
                 }
                 """),
@@ -388,21 +388,30 @@ public sealed class PatronEndpointsTests
         Assert.Equal(("M5", "2027-06-30"), (body.GetProperty("nextPatronTypeId").GetString(), body.GetProperty("nextPatronTypeFrom").GetString()));
     }
 
-    [Fact]
-    public async Task Rule_030_2_the_record_of_a_terminated_patron_names_the_date_and_the_reason()
+    [Theory]
+    [InlineData(TerminationReason.DepositWithdrawn, null, null, """ "terminationReason": "deposit_withdrawn", "terminationExplanation": null, "donated": null """)]
+    [InlineData(TerminationReason.DepositDonated, null, 37.5, """ "terminationReason": "deposit_donated", "terminationExplanation": null, "donated": 37.5 """)]
+    [InlineData(TerminationReason.RulesBroken, "Damaged a book", null, """ "terminationReason": "rules_broken", "terminationExplanation": "Damaged a book", "donated": null """)]
+    [InlineData(TerminationReason.RulesBroken, null, null, """ "terminationReason": "rules_broken", "terminationExplanation": null, "donated": null """)]
+    public async Task Rule_030_2_the_record_of_a_terminated_patron_names_the_date_the_reason_and_its_detail(
+        TerminationReason reason,
+        string? explanation,
+        double? donated,
+        string expected)
     {
         await using var factory = HostWith(new FakePatronGateways
         {
             Patron = new GetPatronResponse(
                 "42", null, null, "Tan", null, null, "2027-06-29", "M3", null, null, null, null, null, null, null, null, null, null, null,
-                Expired: false, Termination: new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.DepositWithdrawn)),
+                Expired: false,
+                Termination: new PatronTermination(new DateOnly(2027, 2, 1), reason, explanation, (decimal?)donated)),
         });
 
         using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
 
         var status = (await ReadJsonAsync(response)).GetProperty("status");
         Assert.True(JsonNode.DeepEquals(
-            JsonNode.Parse("""{ "state": "terminated", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": "2027-02-01", "terminationReason": "deposit_withdrawn" }"""),
+            JsonNode.Parse($$"""{ "state": "terminated", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": "2027-02-01", {{expected}} }"""),
             JsonNode.Parse(status.GetRawText())), status.GetRawText());
     }
 
@@ -422,7 +431,7 @@ public sealed class PatronEndpointsTests
 
         var status = (await ReadJsonAsync(response)).GetProperty("status");
         Assert.True(JsonNode.DeepEquals(
-            JsonNode.Parse("""{ "state": "suspended", "suspendedBecause": "owes", "owed": 60, "deposit": 50, "terminatedOn": null, "terminationReason": null }"""),
+            JsonNode.Parse("""{ "state": "suspended", "suspendedBecause": "owes", "owed": 60, "deposit": 50, "terminatedOn": null, "terminationReason": null, "terminationExplanation": null, "donated": null }"""),
             JsonNode.Parse(status.GetRawText())), status.GetRawText());
     }
 

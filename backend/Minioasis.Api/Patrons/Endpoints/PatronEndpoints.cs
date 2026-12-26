@@ -88,7 +88,7 @@ internal static class PatronEndpoints
         HttpContext context,
         CancellationToken cancellationToken) =>
         mapper.Map(
-            await useCase.ExecuteAsync(new TerminatePatronRequest(id, body.Reason, body.Owed), cancellationToken),
+            await useCase.ExecuteAsync(new TerminatePatronRequest(id, body.Reason, body.Owed, body.Donated, body.Explanation), cancellationToken),
             context,
             TerminationResultBody.From);
 

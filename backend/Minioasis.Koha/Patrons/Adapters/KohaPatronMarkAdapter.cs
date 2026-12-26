@@ -40,9 +40,15 @@ internal sealed class KohaPatronMarkAdapter(
         PatronId patronId,
         DateOnly on,
         TerminationReason reason,
+        decimal? donated,
+        string? explanation,
         CancellationToken cancellationToken)
     {
-        return AddAsync(patronId, KohaPatronAttributeTypes.Terminated, KohaTerminatedValue.Format(on, reason), cancellationToken);
+        return AddAsync(
+            patronId,
+            KohaPatronAttributeTypes.Terminated,
+            KohaTerminatedValue.Format(on, reason, donated, explanation),
+            cancellationToken);
     }
 
     public async Task RemoveDeferralAsync(

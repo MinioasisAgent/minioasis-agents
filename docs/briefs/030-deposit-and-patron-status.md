@@ -6,7 +6,7 @@
 - **Status:** built
 - **Size:** risky. Termination handles money and makes up to two writes to Koha, and the new status decides who may borrow.
 - **Changes data in Koha:** yes
-- **Changed on 2026-12-26:** termination gains the reason "Deposit donated", and "Rules broken" gains a typed explanation (part 2, steps 5 and 8; part 3, rule 6; decisions 3, 9, and 10). This change is not built yet.
+- **Changed on 2026-12-26:** termination gains the reason "Deposit donated", and "Rules broken" gains a typed explanation (part 2, steps 5 and 8; part 3, rule 6; decisions 3, 9, and 10). This change is built (2026-12-26) and waits for the transfer from the branch `ready/030-termination-reasons`, after `ready/030-deposit-and-patron-status`.
 - **Related:** briefs 003 and 004 (add patron and patron types, which gain the deposit), briefs 017 and 020 (the "Status" row), brief 028 (membership dates and the edit that keeps patron attributes), brief 029 (upgrade and renewal, which this brief extends), brief 022 (the Fines tab), brief 016 (the Patrons list), and briefs 007, 021, and 023 (check out, renew a loan, and reservations, which gain a refusal).
 
 ## 1. Goal
