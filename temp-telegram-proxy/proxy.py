@@ -1,8 +1,8 @@
 """Temporary Telegram proxy for the UAT week (see README.md).
 
 The proxy is the only client of Telegram for the library's real bot token. It stores every update in SQLite and hands
-the same updates to two bots: the old bot, whose calls it forwards to Telegram, and the new bot, which is muted: its
-calls are recorded and answered with made-up results, and nothing it sends reaches Telegram. It uses only the
+the same updates, except /sendall messages, to two bots: the old bot, whose calls it forwards to Telegram, and the
+new bot, which is muted: its calls are recorded and answered with made-up results, and nothing it sends reaches Telegram. It uses only the
 standard library.
 """
 
@@ -31,6 +31,8 @@ UPSTREAM_POLL_SECONDS = 50  # the long poll that the proxy asks of Telegram
 RETRY_SECONDS = 5  # the wait after Telegram failed or could not be reached
 FORWARD_TIMEOUT_SECONDS = 60  # the limit on one forwarded call, an upload included
 LINK_SECONDS = 60  # an answer is linked to an update delivered at most this long before it
+ANNOUNCEMENT = "/sendall"  # the old bot sends a message that starts with this to every patron who allowed announcements
+ANNOUNCEMENT_KIND = "announcement"  # the stored kind of such a message, which the proxy gives to neither bot
 
 log = logging.getLogger("proxy")
 
@@ -77,16 +79,18 @@ class Store:
         return self.run(sql)[0][0]
 
     def add_updates(self, updates):
-        """Stores the updates, then the next offset to ask Telegram for. Storing an update twice changes nothing."""
+        """Stores the updates, then the next offset to ask Telegram for. Storing an update twice changes nothing.
+        An announcement is stored with the kind ANNOUNCEMENT_KIND, which no bot receives."""
         now = time.time()
-        rows = [(u["update_id"], now, kind_of(u), chat_of(u), json.dumps(u, ensure_ascii=False)) for u in updates]
+        rows = [(u["update_id"], now, ANNOUNCEMENT_KIND if is_announcement(u) else kind_of(u), chat_of(u),
+                 json.dumps(u, ensure_ascii=False)) for u in updates]
         with self.lock:
             self.db.executemany("INSERT OR IGNORE INTO updates VALUES (?, ?, ?, ?, ?)", rows)
         self.set("offset:upstream", max(row[0] for row in rows) + 1, keep_highest=True)
 
     def pending(self, bot, limit, allowed):
-        sql = "SELECT update_id, raw FROM updates WHERE update_id >= ?"
-        args = [self.get(f"offset:{bot}")]
+        sql = "SELECT update_id, raw FROM updates WHERE update_id >= ? AND kind IS NOT ?"
+        args = [self.get(f"offset:{bot}"), ANNOUNCEMENT_KIND]
         if allowed:
             sql += f" AND kind IN ({','.join('?' * len(allowed))})"
             args += allowed
@@ -391,6 +395,13 @@ def load_titles(path):
     titles = {row[0]: row[1] for row in rows if row[0].isdigit() and row[1].isdigit()}
     log.info("read %d title ID pairs", len(titles))
     return titles
+
+
+def is_announcement(update):
+    """True for a message that the old bot would send to every patron, as the old bot tests it: its text starts
+    with the announcement command."""
+    text = (update.get("message") or {}).get("text")
+    return isinstance(text, str) and text.startswith(ANNOUNCEMENT)
 
 
 def kind_of(update):
