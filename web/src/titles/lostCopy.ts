@@ -4,7 +4,7 @@ import type { Outcome } from "@/api/settle";
 /**
  * "Mark lost" and "Found" of the title's page (brief 031, part 2, steps 2 to
  * 4). The backend decides whether a copy may change; this module only holds
- * the question and what the section shows after the answer. "Repaired" (brief
+ * the questions and what the section shows after the answer. "Repaired" (brief
  * 044, part 2, step 8), "Withdraw", and "Put back" (brief 055, part 2, steps
  * 2 to 4) show their answers in the same way.
  */
@@ -12,6 +12,11 @@ import type { Outcome } from "@/api/settle";
 /** The question before a copy is marked lost (step 2). */
 export function markLostQuestion(barcode: string): string {
   return `Mark copy ${barcode} as lost?`;
+}
+
+/** The question before a lost copy is marked found (step 3). */
+export function markFoundQuestion(barcode: string): string {
+  return `Mark copy ${barcode} as found?`;
 }
 
 /**

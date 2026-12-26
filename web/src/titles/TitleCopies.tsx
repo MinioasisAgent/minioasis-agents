@@ -22,7 +22,11 @@ import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody } from "@/components/ui/table";
 import type { ListValue } from "@/catalogueLists/answers";
 import type { Copy } from "./answers";
-import { withdrawQuestion, type CopyAction } from "./copyActions";
+import {
+  putBackQuestion,
+  withdrawQuestion,
+  type CopyAction,
+} from "./copyActions";
 import { CopyListRow } from "./CopyListRow";
 import {
   copyMayHaveBeenRemovedText,
@@ -35,6 +39,7 @@ import {
 import {
   lostChangeMayNotHaveBeenSavedText,
   lostChangeView,
+  markFoundQuestion,
   markLostQuestion,
   type LostChangeView,
 } from "./lostCopy";
@@ -140,8 +145,12 @@ export function TitleCopies({
   const removingNow = useRef(false);
   // The copy that staff chose to mark lost, while the question shows.
   const [toMarkLost, setToMarkLost] = useState<Copy | undefined>();
+  // The copy that staff chose to mark found, while the question shows.
+  const [toMarkFound, setToMarkFound] = useState<Copy | undefined>();
   // The copy that staff chose to withdraw, while the question shows.
   const [toWithdraw, setToWithdraw] = useState<Copy | undefined>();
+  // The copy that staff chose to put back, while the question shows.
+  const [toPutBack, setToPutBack] = useState<Copy | undefined>();
   const [lostChange, setLostChange] = useState<LostChangeView>({
     kind: "none",
   });
@@ -199,14 +208,23 @@ export function TitleCopies({
           setToMarkLost(copy);
         }
         return;
+      case "found":
+        if (!changingLostNow.current) {
+          setToMarkFound(copy);
+        }
+        return;
       case "withdraw":
         if (!changingLostNow.current) {
           setToWithdraw(copy);
         }
         return;
-      case "found":
-      case "repaired":
       case "put-back":
+        if (!changingLostNow.current) {
+          setToPutBack(copy);
+        }
+        return;
+      case "repaired":
+        // Repaired asks nothing (brief 044, part 2, step 8).
         void changeLost(copy, action);
     }
   }
@@ -284,6 +302,15 @@ export function TitleCopies({
         onConfirm={(copy) => void changeLost(copy, "mark-lost")}
       />
       <CopyQuestion
+        copy={toMarkFound}
+        question={markFoundQuestion}
+        confirm="Found"
+        onClose={() => {
+          setToMarkFound(undefined);
+        }}
+        onConfirm={(copy) => void changeLost(copy, "found")}
+      />
+      <CopyQuestion
         copy={toWithdraw}
         question={withdrawQuestion}
         confirm="Withdraw"
@@ -291,6 +318,15 @@ export function TitleCopies({
           setToWithdraw(undefined);
         }}
         onConfirm={(copy) => void changeLost(copy, "withdraw")}
+      />
+      <CopyQuestion
+        copy={toPutBack}
+        question={putBackQuestion}
+        confirm="Put back"
+        onClose={() => {
+          setToPutBack(undefined);
+        }}
+        onConfirm={(copy) => void changeLost(copy, "put-back")}
       />
     </section>
   );
