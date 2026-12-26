@@ -39,14 +39,36 @@ describe("the row Status of the patron's page (step 5)", () => {
       "Terminated on 2027-02-01: deposit withdrawn",
     ],
     [
+      "a patron who donated part of the deposit",
+      {
+        ...active,
+        state: "terminated",
+        terminatedOn: "2027-02-01",
+        terminationReason: "deposit_donated",
+        donated: 20.5,
+      },
+      "Terminated on 2027-02-01: deposit donated, 20.50",
+    ],
+    [
       "a patron who broke the rules",
       {
         ...active,
         state: "terminated",
         terminatedOn: "2027-02-01",
         terminationReason: "rules_broken",
+        terminationExplanation: "Damaged three books on purpose.",
       },
-      "Terminated on 2027-02-01: rules broken",
+      "Terminated on 2027-02-01: rules broken. Damaged three books on purpose.",
+    ],
+    [
+      "a patron who broke the rules before explanations existed",
+      {
+        ...active,
+        state: "terminated",
+        terminatedOn: "2027-02-01",
+        terminationReason: "rules_broken",
+      },
+      "Terminated on 2027-02-01: rules broken.",
     ],
   ])("says what it is for %s", (_, status, text) => {
     expect(statusText(status)).toBe(text);

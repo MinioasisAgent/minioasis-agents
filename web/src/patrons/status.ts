@@ -28,12 +28,24 @@ export function statusText(status: PatronStatus): string {
       return status.suspendedBecause === "owes"
         ? `Suspended: owes ${formatFee(status.owed)}, deposit ${formatFee(status.deposit)}`
         : "Suspended: membership expired";
-    case "terminated": {
-      const reason =
-        status.terminationReason === "rules_broken"
-          ? "rules broken"
-          : "deposit withdrawn";
-      return `Terminated on ${status.terminatedOn ?? dash}: ${reason}`;
-    }
+    case "terminated":
+      return `Terminated on ${status.terminatedOn ?? dash}: ${terminationText(status)}`;
+  }
+}
+
+/**
+ * The reason of a termination. A termination for broken rules written before
+ * explanations existed holds none (brief 030, rule 6).
+ */
+function terminationText(status: PatronStatus): string {
+  switch (status.terminationReason) {
+    case "deposit_donated":
+      return `deposit donated, ${status.donated === null ? dash : formatFee(status.donated)}`;
+    case "rules_broken":
+      return status.terminationExplanation === null
+        ? "rules broken."
+        : `rules broken. ${status.terminationExplanation}`;
+    default:
+      return "deposit withdrawn";
   }
 }
