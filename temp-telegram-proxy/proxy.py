@@ -1,8 +1,8 @@
 """Temporary Telegram proxy for the UAT week (see README.md).
 
 The proxy is the only client of Telegram for the library's real bot token. It stores every update in SQLite and hands
-the same updates to two bots: the old bot, whose calls it forwards to Telegram, and the new bot, which is muted: its
-calls are recorded and answered with made-up results, and nothing it sends reaches Telegram. It uses only the
+the same updates, except /sendall messages, to two bots: the old bot, whose calls it forwards to Telegram, and the
+new bot, which is muted: its calls are recorded and answered with made-up results, and nothing it sends reaches Telegram. It uses only the
 standard library.
 """
 
