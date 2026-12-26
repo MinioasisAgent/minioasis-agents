@@ -263,7 +263,7 @@ public sealed class DepositTestKohaChecks
         var repeated = await terminate.ExecuteAsync(new TerminatePatronRequest(id, "deposit_withdrawn", 0m), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("patrons.terminated", repeated.Error?.Definition.Code);
         var secondMark = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<IPatronMarkGateway>()
-            .AddTerminationAsync(Id(patron), Today, TerminationReason.RulesBroken, Cancellation)
+            .AddTerminationAsync(Id(patron), Today, TerminationReason.RulesBroken, null, "Damaged a book", Cancellation)
             .WaitAsync(CheckLimit, Cancellation));
         Assert.Same(KohaErrorDefinitions.InvalidResponse, secondMark.Failure);
 
@@ -315,13 +315,91 @@ public sealed class DepositTestKohaChecks
         await AddDebitAsync(client, patron, "MANUAL", 3.25m);
 
         var result = await host.Resolve<TerminatePatronUseCase>()
-            .ExecuteAsync(new TerminatePatronRequest(Text(patron), "rules_broken", 3.25m), Cancellation)
+            .ExecuteAsync(new TerminatePatronRequest(Text(patron), "rules_broken", 3.25m, Explanation: "Damaged a book"), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
         Assert.Equal(TerminationPayment.None, result.Value.Payment);
-        Assert.Equal([$"{Today:yyyy-MM-dd} rules"], AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
+        Assert.Equal([$"{Today:yyyy-MM-dd} rules Damaged a book"], AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
         Assert.Equal(3.25m, await patrons.BalanceAsync(patron));
+    }
+
+    /// <summary>
+    /// Rule 6 and decision 3: "deposit donated" stores the donated amount with two decimal places, then pays the whole
+    /// amount owed, and the patron's record reads the amount back. An amount above the deposit minus the amount owed is
+    /// refused before any write.
+    /// </summary>
+    [Fact]
+    public async Task Rule_6_deposit_donated_stores_the_amount_then_pays_the_fines_and_the_record_reads_it_back()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await TestKohaDepositType.EnsureAsync(host, client);
+        var (patron, _) = await CreatePatronAsync(client, patrons, DepositType);
+        await AddDebitAsync(client, patron, "MANUAL", 12.50m);
+        var id = Text(patron);
+        var terminate = host.Resolve<TerminatePatronUseCase>();
+
+        var tooMuch = await terminate
+            .ExecuteAsync(new TerminatePatronRequest(id, "deposit_donated", 12.50m, Donated: Deposit - 12.49m), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.Equal("invalid_request", tooMuch.Error?.Definition.Code);
+        Assert.Empty(AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
+
+        var result = await terminate
+            .ExecuteAsync(new TerminatePatronRequest(id, "deposit_donated", 12.50m, Donated: Deposit - 12.50m), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal(new TerminationResponse(TerminationPayment.Recorded, PaymentFailed: false), result.Value);
+        Assert.Equal([$"{Today:yyyy-MM-dd} donated 37.50"], AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
+        Assert.Equal(0m, await patrons.BalanceAsync(patron));
+        var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        Assert.Equal(
+            new PatronStatus(PatronState.Terminated, null, 0m, Deposit, Today, TerminationReason.DepositDonated, null, 37.5m),
+            record.Value!.Status);
+    }
+
+    /// <summary>
+    /// Decision 10: the longest explanation, 200 characters of Chinese and accented Latin letters, makes a value of 217
+    /// characters, which Koha stores whole in <c>borrower_attributes.attribute</c> (<c>varchar(255)</c>). The value is
+    /// still whole after the Edit patron <c>PUT /patrons/{id}</c> of brief 028, rule 4, which sends every stored
+    /// attribute back.
+    /// </summary>
+    [Fact]
+    public async Task Decision_10_the_longest_explanation_with_non_ascii_letters_survives_the_termination_and_a_later_edit()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await TestKohaDepositType.EnsureAsync(host, client);
+        var (patron, surname) = await CreatePatronAsync(client, patrons, DepositType);
+        var id = Text(patron);
+        var explanation = string.Concat(Enumerable.Repeat("损坏图书", 25)) + string.Concat(Enumerable.Repeat("éàçõüñîø", 12)) + "Ünï.";
+        Assert.Equal(200, explanation.Length);
+        var stored = $"{Today:yyyy-MM-dd} rules {explanation}";
+        Assert.Equal(217, stored.Length);
+
+        var result = await host.Resolve<TerminatePatronUseCase>()
+            .ExecuteAsync(new TerminatePatronRequest(id, "rules_broken", 0m, Explanation: $"  {explanation}\n"), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal([stored], AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
+        var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        Assert.Equal((TerminationReason.RulesBroken, explanation), (record.Value!.Status!.TerminationReason, record.Value.Status.TerminationExplanation));
+
+        var edited = await host.Resolve<UpdatePatronUseCase>()
+            .ExecuteAsync(new UpdatePatronRequest(id, Edit(surname)), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+        Assert.True(edited.IsSuccess, edited.Error?.Definition.Code);
+        var afterEdit = await patrons.GetAsync(patron);
+        Assert.Equal("Edited", afterEdit.GetProperty("firstname").GetString());
+        Assert.Equal([stored], AttributeValues(afterEdit, "TERMINATED"));
     }
 
     private static async Task<JsonElement> CategoryAsync(HttpClient client, string code)

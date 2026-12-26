@@ -17,7 +17,15 @@ internal static class PatronStatusRules
         var owed = balance > 0m ? Math.Round(balance, 2, MidpointRounding.AwayFromZero) : 0m;
         if (termination is not null)
         {
-            return new PatronStatus(PatronState.Terminated, null, owed, deposit, termination.On, termination.Reason);
+            return new PatronStatus(
+                PatronState.Terminated,
+                null,
+                owed,
+                deposit,
+                termination.On,
+                termination.Reason,
+                termination.Explanation,
+                termination.Donated);
         }
 
         var owes = owed > 0m && owed >= deposit;

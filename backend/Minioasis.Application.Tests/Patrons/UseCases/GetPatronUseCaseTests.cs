@@ -88,7 +88,7 @@ public sealed class GetPatronUseCaseTests
         var terminated = Record with
         {
             Expired = true,
-            Termination = new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.RulesBroken)
+            Termination = new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, "Damaged a book")
         };
         var gateway = new FakeGetPatronGateway(terminated);
 
@@ -97,7 +97,7 @@ public sealed class GetPatronUseCaseTests
             TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            new PatronStatus(PatronState.Terminated, null, 80m, 50m, new DateOnly(2027, 2, 1), TerminationReason.RulesBroken),
+            new PatronStatus(PatronState.Terminated, null, 80m, 50m, new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, "Damaged a book"),
             result.Value!.Status);
     }
 

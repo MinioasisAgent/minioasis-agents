@@ -12,7 +12,9 @@ internal sealed record PatronStatusBody(
     decimal Owed,
     decimal Deposit,
     DateOnly? TerminatedOn,
-    string? TerminationReason)
+    string? TerminationReason,
+    string? TerminationExplanation,
+    decimal? Donated)
 {
     public static PatronStatusBody From(PatronStatus status)
     {
@@ -32,9 +34,12 @@ internal sealed record PatronStatusBody(
             {
                 null => null,
                 Application.Patrons.Models.TerminationReason.DepositWithdrawn => "deposit_withdrawn",
+                Application.Patrons.Models.TerminationReason.DepositDonated => "deposit_donated",
                 Application.Patrons.Models.TerminationReason.RulesBroken => "rules_broken",
                 _ => throw new ArgumentOutOfRangeException(nameof(status), status.TerminationReason, "No such reason."),
-            });
+            },
+            status.TerminationExplanation,
+            status.Donated);
     }
 
     public static string StateName(PatronState state) => state switch

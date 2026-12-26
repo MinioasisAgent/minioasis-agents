@@ -400,8 +400,36 @@ public sealed class KohaGetPatronAdapterTests
     }
 
     [Theory]
-    [InlineData("2027-02-01 rules", 2027, TerminationReason.RulesBroken)]
+    [InlineData("2027-02-01 donated 37.50", 2027, TerminationReason.DepositDonated, 37.5, null)]
+    [InlineData("2027-02-01 rules Damaged a book", 2027, TerminationReason.RulesBroken, null, "Damaged a book")]
+    [InlineData("2027-02-01 rules 弄坏了书  très abîmé", 2027, TerminationReason.RulesBroken, null, "弄坏了书  très abîmé")]
+    [InlineData("2027-02-01 rules", 2027, TerminationReason.RulesBroken, null, null)]
+    public async Task Brief_030_rule_6_a_termination_passes_on_the_donated_amount_or_the_explanation_and_an_old_rules_value_has_none(
+        string value,
+        int year,
+        TerminationReason reason,
+        double? donated,
+        string? explanation)
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 990, ["type"] = "TERMINATED", ["value"] = value },
+        };
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.Equal(
+            new PatronTermination(new DateOnly(year, 2, 1), reason, explanation, (decimal?)donated),
+            result!.Termination);
+    }
+
+    [Theory]
     [InlineData("2027-02-01", null, null)]
+    [InlineData("2027-02-01 donated", null, null)]
+    [InlineData("2027-02-01 donated much", null, null)]
+    [InlineData("2027-02-01 withdrawn later", null, null)]
     [InlineData("left", null, null)]
     public async Task Brief_030_a_termination_whose_value_cannot_be_read_still_marks_the_patron_terminated(
         string value,
