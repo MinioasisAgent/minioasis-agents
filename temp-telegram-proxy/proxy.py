@@ -32,6 +32,7 @@ RETRY_SECONDS = 5  # the wait after Telegram failed or could not be reached
 FORWARD_TIMEOUT_SECONDS = 60  # the limit on one forwarded call, an upload included
 LINK_SECONDS = 60  # an answer is linked to an update delivered at most this long before it
 ANNOUNCEMENT = "/sendall"  # the old bot sends a message that starts with this to every patron who allowed announcements
+ANNOUNCEMENT_KIND = "announcement"  # the stored kind of such a message, which the proxy gives to neither bot
 
 log = logging.getLogger("proxy")
 
@@ -78,20 +79,18 @@ class Store:
         return self.run(sql)[0][0]
 
     def add_updates(self, updates):
-        """Stores the updates, except announcements, then the next offset to ask Telegram for. Storing an update twice
-        changes nothing. An announcement is never stored, so neither bot receives it and the old bot sends nothing."""
+        """Stores the updates, then the next offset to ask Telegram for. Storing an update twice changes nothing.
+        An announcement is stored with the kind ANNOUNCEMENT_KIND, which no bot receives."""
         now = time.time()
-        rows = [(u["update_id"], now, kind_of(u), chat_of(u), json.dumps(u, ensure_ascii=False))
-                for u in updates if not is_announcement(u)]
-        if dropped := len(updates) - len(rows):
-            log.info("dropped %d %s messages", dropped, ANNOUNCEMENT)
+        rows = [(u["update_id"], now, ANNOUNCEMENT_KIND if is_announcement(u) else kind_of(u), chat_of(u),
+                 json.dumps(u, ensure_ascii=False)) for u in updates]
         with self.lock:
             self.db.executemany("INSERT OR IGNORE INTO updates VALUES (?, ?, ?, ?, ?)", rows)
-        self.set("offset:upstream", max(u["update_id"] for u in updates) + 1, keep_highest=True)
+        self.set("offset:upstream", max(row[0] for row in rows) + 1, keep_highest=True)
 
     def pending(self, bot, limit, allowed):
-        sql = "SELECT update_id, raw FROM updates WHERE update_id >= ?"
-        args = [self.get(f"offset:{bot}")]
+        sql = "SELECT update_id, raw FROM updates WHERE update_id >= ? AND kind IS NOT ?"
+        args = [self.get(f"offset:{bot}"), ANNOUNCEMENT_KIND]
         if allowed:
             sql += f" AND kind IN ({','.join('?' * len(allowed))})"
             args += allowed

@@ -205,18 +205,23 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual([], self.updates(proxy.OLD, timeout=1))
         self.assertGreater(time.monotonic() - started, 0.9)
 
-    def test_an_announcement_reaches_neither_bot_and_is_not_stored(self):
+    def test_an_announcement_is_stored_but_reaches_neither_bot(self):
         self.inject(message(1, 10, "/sendall Closed tomorrow"), message(2, 10, "/sendall"), message(3, 10, "/due"),
-                    message(4, 20, "/sendall@MinioasisBot hello"), message(5, 20, "please /sendall"))
+                    message(4, 20, "/sendall@MinioasisBot hello"), message(5, 20, "please /sendall"),
+                    message(6, 20, "/sendall Open on Sunday"))
+        self.assertEqual(7, self.proxy.store.get("offset:upstream"), "the proxy confirms the last announcement too")
         self.assertEqual([3, 5], [u["update_id"] for u in self.updates(proxy.OLD)])
         self.assertEqual([3, 5], [u["update_id"] for u in self.updates(proxy.NEW)])
-        self.assertEqual([(3,), (5,)], self.proxy.store.run("SELECT update_id FROM updates ORDER BY update_id"))
+        self.assertEqual([3, 5], [u["update_id"] for u in self.updates(proxy.OLD, allowed_updates=["message"])])
+        stored = self.proxy.store.run("SELECT update_id, kind FROM updates ORDER BY update_id")
+        self.assertEqual([(1, "announcement"), (2, "announcement"), (3, "message"), (4, "announcement"),
+                          (5, "message"), (6, "announcement")], stored)
 
-    def test_an_announcement_alone_is_still_confirmed_to_telegram(self):
+    def test_a_long_poll_does_not_return_for_an_announcement(self):
         self.inject(message(1, 10, "/sendall Closed tomorrow"))
-        self.assertEqual(2, self.proxy.store.get("offset:upstream"))
-        self.assertEqual([], self.updates(proxy.OLD))
-        self.assertEqual([], self.updates(proxy.NEW))
+        started = time.monotonic()
+        self.assertEqual([], self.updates(proxy.OLD, timeout=1))
+        self.assertGreater(time.monotonic() - started, 0.9)
 
     def test_limit_and_allowed_updates(self):
         edited = {"update_id": 2, "edited_message": message(2, 10, "x")["message"]}
@@ -441,6 +446,19 @@ class ProxyTest(unittest.TestCase):
         self.assertIn("new reminder", page[page.index("<h2>Chat 30</h2>"):])
         yesterday = report.build_report(self.db, datetime.datetime.now(zone).date() - datetime.timedelta(days=1), zone)
         self.assertNotIn("old answer", yesterday)
+
+    def test_the_report_shows_an_announcement_that_neither_bot_received(self):
+        self.inject(message(1, 10, "/sendall Closed <i>tomorrow</i>"), message(2, 10, "/due"))
+        self.updates(proxy.OLD)
+        self.answer(proxy.OLD, 10, "old due answer")
+        zone = zoneinfo.ZoneInfo("UTC")
+        page = report.build_report(self.db, datetime.datetime.now(zone).date(), zone)
+        self.assertIn("/sendall messages given to neither bot: 1.", page)
+        row = page[page.index("/sendall Closed &lt;i&gt;tomorrow&lt;/i&gt;"):]
+        row = row[:row.index("</tr>")]
+        self.assertEqual(2, row.count("/sendall: not given to this bot"))
+        self.assertNotIn("old due answer", row)
+        self.assertIn("old due answer", page[page.index("/due"):])
 
     def test_each_answer_is_linked_to_the_earliest_unanswered_update_of_the_chats_last_batch(self):
         self.inject(message(1, 10, "hello"))
