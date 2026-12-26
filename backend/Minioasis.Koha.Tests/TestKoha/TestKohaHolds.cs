@@ -33,10 +33,13 @@ internal sealed class TestKohaHolds(HttpClient client) : IAsyncDisposable
     /// <summary>The reservation's <c>status</c> as Koha holds it: <c>W</c> once the book is set aside.</summary>
     public async Task<string?> StatusAsync() => (await ReadAsync()).GetProperty("status").GetString();
 
-    /// <summary>The reservation as Koha's <c>listHolds</c> returns it.</summary>
+    /// <summary>
+    /// The reservation as Koha's <c>listHolds</c> returns it. Without <c>_match=exact</c>, Koha would also return every
+    /// hold whose number contains this one.
+    /// </summary>
     public async Task<JsonElement> ReadAsync()
     {
-        using var response = await client.GetAsync($"holds?hold_id={holdId}", CancellationToken.None);
+        using var response = await client.GetAsync($"holds?hold_id={holdId}&_match=exact", CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var holds = await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
         return Assert.Single(holds.EnumerateArray());

@@ -39,14 +39,15 @@ internal sealed class KohaLostLoanAdapter(
     private const string Json = "application/json";
 
     /// <summary>
-    /// <c>GET /holds?biblio_id={id}</c> with Koha's paging turned off, as brief 023 reads a title's holds. Each hold
-    /// needs a <c>status</c> that is a string or <c>null</c> and a boolean <c>suspended</c>; anything else is an invalid
-    /// response, so that no hold is left out.
+    /// <c>GET /holds?biblio_id={id}&amp;_match=exact</c> with Koha's paging turned off, as brief 023 reads a title's
+    /// holds. Without <c>_match=exact</c>, Koha would also return the holds of every title whose number contains this
+    /// one, such as 866 for 86 (test Koha, 26.11, 2026-12-26). Each hold needs a <c>status</c> that is a string or
+    /// <c>null</c> and a boolean <c>suspended</c>; anything else is an invalid response, so that no hold is left out.
     /// </summary>
     public async Task<IReadOnlyList<TitleHold>> ListTitleHoldsAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         var operation = $"listHolds in lost.mark for title {titleId}";
-        using var response = await SendAsync(HttpMethod.Get, $"holds?biblio_id={titleId}&_per_page=-1", body: null, cancellationToken);
+        using var response = await SendAsync(HttpMethod.Get, $"holds?biblio_id={titleId}&_match=exact&_per_page=-1", body: null, cancellationToken);
         var status = (int)response.StatusCode;
         if (status != 200)
         {
