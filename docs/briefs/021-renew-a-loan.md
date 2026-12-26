@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-26
 
 # 021 — Renew a loan
 
 - **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each renewal is one Koha request that either renews the loan or changes nothing, and Minioasis takes no money.
 - **Changes data in Koha:** yes
+- **Changed on 2026-12-26:** reservations placed by Minioasis no longer stop a renewal (brief 023, decision 11), so `renewals.reserved` appears only for a reservation that Minioasis did not place.
 - **Related briefs:** 004 (the renewals of a patron type), 007 (check out, the loan and its dates), 017 and 020 (the patron's page and "Books on loan"). The two new columns can be resized as `FE-009` says.
 
 The Koha behavior in this brief comes from Koha's source at `v26.11.00`: `Koha/REST/V1/Checkouts.pm` (`renew`), `C4/Circulation.pm` (`CanBookBeRenewed`), and `Koha/REST/V1/CirculationRules.pm` (`list_rules`).
@@ -49,7 +50,7 @@ Staff renew in three ways (tundx, 2026-12-11). All three show their messages abo
 | The patron has no current loan of the book. | 404 | `renewals.not_on_loan` | "Not on loan" / "This book is not on loan to this patron." |
 | The membership has expired. | 409 | `renewals.patron_expired` | "Membership expired" / "This patron's membership has expired, so the patron cannot renew." |
 | The loan has been renewed as often as Koha allows. | 409 | `renewals.limit_reached` | "Renewal limit reached" / "This book has been renewed as many times as the patron type allows." |
-| Another patron is waiting for the book. | 409 | `renewals.reserved` | "Reserved" / "Another patron is waiting for this book, so it cannot be renewed." |
+| Another patron is waiting for the book with a reservation that Minioasis did not place (brief 023, decision 11). | 409 | `renewals.reserved` | "Reserved" / "Another patron is waiting for this book, so it cannot be renewed." |
 | The book is overdue. | 409 | `renewals.overdue` | "Overdue" / "This book is overdue, so it cannot be renewed. Return it first." |
 | Koha refuses because of a restriction on the patron. | 409 | `renewals.patron_blocked` | "Patron cannot renew" / "Koha does not allow this patron to renew now because of a restriction." |
 | The patron owes more than Koha allows for renewing. | 409 | `renewals.patron_owes` | "Patron owes money" / "This patron owes more than Koha allows for renewing." |
