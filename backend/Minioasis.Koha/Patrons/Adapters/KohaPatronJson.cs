@@ -51,9 +51,7 @@ internal static class KohaPatronJson
     {
         foreach (var attribute in Attributes(patron, KohaPatronAttributeTypes.Terminated))
         {
-            return KohaTerminatedValue.TryParse(Text(attribute, "value"), out var on, out var reason)
-                ? new PatronTermination(on, reason)
-                : new PatronTermination(null, null);
+            return KohaTerminatedValue.Parse(Text(attribute, "value"));
         }
 
         return null;

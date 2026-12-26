@@ -22,7 +22,11 @@ internal sealed class FakePatronMarkGateway : IPatronMarkGateway
         get; set;
     }
 
-    /// <summary>Each write: <c>defer 153</c>, <c>undefer 7</c> (the attribute number), or <c>terminate 2027-02-01 RulesBroken</c>.</summary>
+    /// <summary>
+    /// Each write: <c>defer 153</c>, <c>undefer 7</c> (the attribute number), or <c>terminate 2027-02-01 DepositWithdrawn</c>,
+    /// followed for the other reasons by the donated amount or the explanation in brackets, such as
+    /// <c>terminate 2027-02-01 DepositDonated [30.5]</c> or <c>terminate 2027-02-01 RulesBroken [Damaged a book]</c>.
+    /// </summary>
     public IReadOnlyList<string> Writes => writes;
 
     public Task AddDeferralAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken)
@@ -37,9 +41,15 @@ internal sealed class FakePatronMarkGateway : IPatronMarkGateway
         return RemoveFailure is null ? Task.CompletedTask : Task.FromException(RemoveFailure);
     }
 
-    public Task AddTerminationAsync(PatronId patronId, DateOnly on, TerminationReason reason, CancellationToken cancellationToken)
+    public Task AddTerminationAsync(
+        PatronId patronId,
+        DateOnly on,
+        TerminationReason reason,
+        decimal? donated,
+        string? explanation,
+        CancellationToken cancellationToken)
     {
-        writes.Add($"terminate {on:yyyy-MM-dd} {reason}");
+        writes.Add(FormattableString.Invariant($"terminate {on:yyyy-MM-dd} {reason}{(donated is null ? "" : $" [{donated}]")}{(explanation is null ? "" : $" [{explanation}]")}"));
         return AddFailure is null ? Task.CompletedTask : Task.FromException(AddFailure);
     }
 }

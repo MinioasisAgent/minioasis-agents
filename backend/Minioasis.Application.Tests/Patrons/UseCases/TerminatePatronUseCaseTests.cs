@@ -22,6 +22,8 @@ namespace Minioasis.Application.Tests.Patrons.UseCases;
 /// <summary><c>terminatePatron</c> (brief 030, rules 6 and 7, decision 7, and part 5).</summary>
 public sealed class TerminatePatronUseCaseTests
 {
+    private const string Explanation = "Damaged a book";
+
     [Fact]
     public async Task Rule_7_deposit_withdrawn_stores_the_attribute_first_and_then_one_payment_of_the_whole_amount_owed()
     {
@@ -52,10 +54,10 @@ public sealed class TerminatePatronUseCaseTests
     {
         var harness = new Harness { Account = FakePatronAccountGateway.AccountOf(12.5m, 0m) };
 
-        var result = await harness.ExecuteAsync("rules_broken", 12.5m);
+        var result = await harness.ExecuteAsync("rules_broken", 12.5m, explanation: Explanation);
 
         Assert.Equal(new TerminationResponse(TerminationPayment.None, PaymentFailed: false), result.Value);
-        Assert.Equal(["terminate 2026-12-12 RulesBroken"], harness.Marks.Writes);
+        Assert.Equal(["terminate 2026-12-12 RulesBroken [Damaged a book]"], harness.Marks.Writes);
         Assert.Equal(["account"], harness.Accounts.Calls);
     }
 
@@ -83,11 +85,142 @@ public sealed class TerminatePatronUseCaseTests
     }
 
     [Fact]
+    public async Task Rule_6_deposit_donated_stores_the_amount_first_and_then_one_payment_of_the_whole_amount_owed()
+    {
+        var harness = new Harness { Account = FakePatronAccountGateway.AccountOf(12.5m, 0m) };
+
+        // 37.50 is the whole deposit minus the amount owed, the highest amount allowed.
+        var result = await harness.ExecuteAsync("deposit_donated", 12.5m, donated: 37.5m);
+
+        Assert.Equal(new TerminationResponse(TerminationPayment.Recorded, PaymentFailed: false), result.Value);
+        Assert.Equal(["terminate 2026-12-12 DepositDonated [37.5]"], harness.Marks.Writes);
+        Assert.Equal(["account", "pay"], harness.Accounts.Calls);
+        Assert.Equal(12.5m, harness.Accounts.WrittenAmount);
+    }
+
+    [Fact]
+    public async Task Rule_6_deposit_donated_with_nothing_owed_records_no_payment()
+    {
+        var harness = new Harness { Account = FakePatronAccountGateway.AccountOf(0m, 0m) };
+
+        var result = await harness.ExecuteAsync("deposit_donated", 0m, donated: 0.01m);
+
+        Assert.Equal(new TerminationResponse(TerminationPayment.None, PaymentFailed: false), result.Value);
+        Assert.Equal(["terminate 2026-12-12 DepositDonated [0.01]"], harness.Marks.Writes);
+        Assert.Equal(["account"], harness.Accounts.Calls);
+    }
+
+    [Fact]
+    public async Task Part_5_a_failed_payment_after_a_donation_leaves_the_patron_terminated()
+    {
+        var harness = new Harness { Account = FakePatronAccountGateway.AccountOf(12.5m, 0m) };
+        harness.Accounts.FailWrites(KohaFailure.Unavailable());
+
+        var result = await harness.ExecuteAsync("deposit_donated", 12.5m, donated: 10m);
+
+        Assert.Equal(new TerminationResponse(TerminationPayment.NotConfirmed, PaymentFailed: true), result.Value);
+        Assert.Equal(["terminate 2026-12-12 DepositDonated [10]"], harness.Marks.Writes);
+    }
+
+    [Theory]
+    [InlineData(50, 12.5, 37.51)]
+    [InlineData(50, 0, 50.01)]
+    [InlineData(50, 50, 0.01)]
+    [InlineData(null, 0, 0.01)]
+    public async Task Rule_6_a_donated_amount_above_the_deposit_minus_the_amount_owed_is_refused_without_a_write(
+        int? deposit,
+        double owed,
+        double donated)
+    {
+        var harness = new Harness { Deposit = deposit, Account = FakePatronAccountGateway.AccountOf((decimal)owed, 0m) };
+
+        var result = await harness.ExecuteAsync("deposit_donated", (decimal)owed, donated: (decimal)donated);
+
+        AssertError(result, RequestErrorDefinitions.InvalidRequest);
+        AssertNothingWritten(harness);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0.0)]
+    [InlineData(0.009)]
+    [InlineData(-5.0)]
+    [InlineData(10.005)]
+    public async Task Rule_6_a_donated_amount_that_is_missing_below_0_01_or_has_more_than_two_decimals_is_refused_without_a_call_to_koha(
+        double? donated)
+    {
+        var harness = new Harness();
+
+        var result = await harness.ExecuteAsync("deposit_donated", 0m, donated: (decimal?)donated);
+
+        AssertError(result, RequestErrorDefinitions.InvalidRequest);
+        Assert.Equal(0, harness.Patron.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_6_the_explanation_is_stored_trimmed_with_every_line_break_replaced_by_a_space()
+    {
+        var harness = new Harness();
+
+        var result = await harness.ExecuteAsync("rules_broken", 5m, explanation: "  Damaged\r\na book\nand\rleft \n ");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["terminate 2026-12-12 RulesBroken [Damaged a book and left]"], harness.Marks.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_6_an_explanation_of_200_characters_after_trimming_is_stored_whole()
+    {
+        var harness = new Harness();
+        var text = new string('书', 100) + new string('é', 100);
+
+        var result = await harness.ExecuteAsync("rules_broken", 5m, explanation: $"  {text}\n");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([$"terminate 2026-12-12 RulesBroken [{text}]"], harness.Marks.Writes);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \r\n ")]
+    [InlineData("x201")]
+    public async Task Rule_6_an_explanation_that_is_missing_empty_or_longer_than_200_characters_after_trimming_is_refused_without_a_call_to_koha(
+        string? explanation)
+    {
+        var harness = new Harness();
+
+        var result = await harness.ExecuteAsync("rules_broken", 5m, explanation: explanation == "x201" ? new string('x', 201) : explanation);
+
+        AssertError(result, RequestErrorDefinitions.InvalidRequest);
+        Assert.Equal(0, harness.Patron.Calls);
+    }
+
+    [Theory]
+    [InlineData("deposit_withdrawn", 10.0, null)]
+    [InlineData("deposit_withdrawn", null, "Damaged a book")]
+    [InlineData("deposit_withdrawn", null, "")]
+    [InlineData("deposit_donated", 10.0, "Damaged a book")]
+    [InlineData("rules_broken", 10.0, "Damaged a book")]
+    public async Task Rule_6_a_donated_amount_or_an_explanation_given_for_another_reason_is_refused_without_a_call_to_koha(
+        string reason,
+        double? donated,
+        string? explanation)
+    {
+        var harness = new Harness();
+
+        var result = await harness.ExecuteAsync(reason, 0m, (decimal?)donated, explanation);
+
+        AssertError(result, RequestErrorDefinitions.InvalidRequest);
+        Assert.Equal(0, harness.Patron.Calls);
+    }
+
+    [Fact]
     public async Task A_patron_who_is_already_terminated_is_refused_without_a_write()
     {
         var harness = new Harness { Termination = new PatronTermination(new DateOnly(2026, 11, 1), TerminationReason.RulesBroken) };
 
-        var result = await harness.ExecuteAsync("rules_broken", 5m);
+        var result = await harness.ExecuteAsync("rules_broken", 5m, explanation: Explanation);
 
         AssertError(result, PatronErrorDefinitions.Terminated);
         AssertNothingWritten(harness);
@@ -98,7 +231,7 @@ public sealed class TerminatePatronUseCaseTests
     {
         var harness = new Harness { Loans = [LoanRecords.Loan(7, "2026-12-01T10:00:00+08:00", "2026-12-15T23:59:00+08:00")] };
 
-        var result = await harness.ExecuteAsync("rules_broken", 5m);
+        var result = await harness.ExecuteAsync("rules_broken", 5m, explanation: Explanation);
 
         AssertError(result, PatronErrorDefinitions.LoansOrReservations);
         Assert.Empty(harness.Accounts.Calls);
@@ -133,7 +266,7 @@ public sealed class TerminatePatronUseCaseTests
     {
         var harness = new Harness { Account = FakePatronAccountGateway.AccountOf(12.5m, 2m) };
 
-        var result = await harness.ExecuteAsync(reason, 12.5m);
+        var result = await harness.ExecuteAsync(reason, 12.5m, explanation: reason == "rules_broken" ? Explanation : null);
 
         AssertError(result, FineErrorDefinitions.UnappliedCredit);
         Assert.Equal("2.00", result.Error!.Metadata["amount"]);
@@ -178,7 +311,7 @@ public sealed class TerminatePatronUseCaseTests
     {
         var harness = new Harness();
 
-        var result = await harness.ExecuteAsync(reason, (decimal?)owed);
+        var result = await harness.ExecuteAsync(reason, (decimal?)owed, explanation: reason == "rules_broken" ? Explanation : null);
 
         AssertError(result, RequestErrorDefinitions.InvalidRequest);
         Assert.Equal(0, harness.Patron.Calls);
@@ -190,7 +323,7 @@ public sealed class TerminatePatronUseCaseTests
     {
         var harness = new Harness();
 
-        var result = await harness.ExecuteAsync("rules_broken", 0m, patronId: "0");
+        var result = await harness.ExecuteAsync("rules_broken", 0m, explanation: Explanation, patronId: "0");
 
         AssertError(result, PatronErrorDefinitions.InvalidIdentifier);
         Assert.Equal(0, harness.Patron.Calls);
@@ -201,7 +334,7 @@ public sealed class TerminatePatronUseCaseTests
     {
         var harness = new Harness { Category = "S" };
 
-        var result = await harness.ExecuteAsync("rules_broken", 0m);
+        var result = await harness.ExecuteAsync("rules_broken", 0m, explanation: Explanation);
 
         AssertError(result, PatronErrorDefinitions.NotFound);
         Assert.Equal("42", result.Error!.Metadata["id"]);
@@ -214,7 +347,7 @@ public sealed class TerminatePatronUseCaseTests
         var harness = new Harness();
         harness.Accounts.Failures["account"] = KohaFailure.Unavailable();
 
-        await Assert.ThrowsAsync<KohaFailedException>(() => harness.ExecuteAsync("rules_broken", 0m));
+        await Assert.ThrowsAsync<KohaFailedException>(() => harness.ExecuteAsync("rules_broken", 0m, explanation: Explanation));
 
         AssertNothingWritten(harness);
     }
@@ -245,6 +378,9 @@ public sealed class TerminatePatronUseCaseTests
 
         public string Category { get; init; } = "M3";
 
+        /// <summary>The deposit of the patron type M3, 50 unless the test sets it.</summary>
+        public int? Deposit { get; init; } = 50;
+
         public IReadOnlyList<CurrentLoan>? Loans { get; init; } = [];
 
         public KohaFailedException? LoansFailure
@@ -260,7 +396,12 @@ public sealed class TerminatePatronUseCaseTests
 
         public FakeGetPatronGateway Patron { get; private set; } = null!;
 
-        public Task<ApplicationResult<TerminationResponse>> ExecuteAsync(string? reason, decimal? owed, string patronId = "42")
+        public Task<ApplicationResult<TerminationResponse>> ExecuteAsync(
+            string? reason,
+            decimal? owed,
+            decimal? donated = null,
+            string? explanation = null,
+            string patronId = "42")
         {
             if (Account is not null)
             {
@@ -270,14 +411,20 @@ public sealed class TerminatePatronUseCaseTests
             Patron = new FakeGetPatronGateway(new GetPatronResponse(
                 "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", Category, PatronGender.Female,
                 null, null, null, null, null, null, null, null, null, null, Expired: false, Termination: Termination));
+            var categories = new FakeListPatronCategoriesGateway(
+                new PatronCategory("M3", "Member", 0m, IsStaff: false, Deposit: Deposit),
+                new PatronCategory("S", "Staff", 0m, IsStaff: true));
             var useCase = new TerminatePatronUseCase(
-                new FinesPatronReader(Patron, FinesPatrons.Categories()),
+                new FinesPatronReader(Patron, categories),
+                categories,
                 new FakeListPatronLoansGateway(Loans) { Failure = LoansFailure },
                 new FakeListPatronReservationsGateway(Reservations),
                 Accounts,
                 Marks,
                 LibraryCalendars.On());
-            return useCase.ExecuteAsync(new TerminatePatronRequest(patronId, reason, owed), TestContext.Current.CancellationToken);
+            return useCase.ExecuteAsync(
+                new TerminatePatronRequest(patronId, reason, owed, donated, explanation),
+                TestContext.Current.CancellationToken);
         }
     }
 }
