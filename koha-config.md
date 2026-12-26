@@ -53,7 +53,7 @@ Search for each name at `/cgi-bin/koha/admin/preferences.pl`.
 - `ExpireReservesAutoFill` → Do. The book then goes to the next patron in the queue.
 - `ExpireReservesMaxPickUpDelayCharge` → 0 (default). A patron who does not collect a book pays nothing.
 - `maxreserves` → at least the highest reservation limit of any patron type. The default is 50. A lower value refuses reservations that Minioasis allows.
-- `RecordLocalUseOnReturn` → Don't (default). "Set aside" on "Ready for pickup" uses a check-in of a copy that is not on loan, which would otherwise count as a use in the library.
+- `RecordLocalUseOnReturn` → Don't record (default). "Set aside" on "Ready for pickup" uses a check-in of a copy that is not on loan, which would otherwise count as a use in the library.
 - `UpdateItemLocationOnCheckin` → empty (default). Otherwise "Set aside" could move the copy to another shelf location.
 
 **History**
