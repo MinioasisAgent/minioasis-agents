@@ -1,9 +1,9 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-26
 
 # Temporary Telegram proxy for the UAT week
 
-During the UAT week, from 6 to 12 January 2027, this proxy lets the old Telegram bot and the new Telegram bot receive the same patron messages. Patrons see only the old bot's answers. The new bot is muted: it receives every patron message, but its answers are only stored, never sent. tundx compares the two bots' answers in a daily report. After cutover, tundx deletes the proxy.
+During the UAT week, from 6 to 12 January 2027, this proxy lets the old Telegram bot and the new Telegram bot receive the same patron messages. Patrons see only the old bot's answers. The new bot is muted: it receives every patron message except `/sendall` messages, but its answers are only stored, never sent. tundx compares the two bots' answers in a daily report. After cutover, tundx deletes the proxy.
 
 The old bot is the Java bot of the old system, in Docker on the library's production server. The new bot is `backend/Minioasis.Telegram`, which runs on a separate testing server against a staging Koha with real, up-to-date data.
 
@@ -17,17 +17,18 @@ tundx approved this plan on 2026-12-18.
 4. The proxy's Compose file redirects the old bot's calls: the proxy joins the old bot's Docker network with the network alias `api.telegram.org`, so the old bot's container finds the proxy under Telegram's host name, with no change to the old bot's code.
 5. The only change to the old bot is two lines in its existing Compose file, which tundx adds for the UAT week and deletes afterwards (see "Setup", step 6).
 6. The new bot reaches the proxy through a Cloudflare tunnel address that Cloudflare limits to the testing server's IP address. The proxy also checks the new bot's own made-up token. The real bot token never leaves the production server. The new bot's endpoint is plain HTTP, published only on the production server's loopback address, 127.0.0.1, for the tunnel.
-7. The proxy maps the old bot's button data into the new bot's form. It does not map typed commands. The new bot understands these old commands: `/start`, `/help`, `/register`, `reg#`, `/due`, `/renew`, `/reservation`, `/search`, `/publisher`, `/settings`, `/reminder_on`, and `/reminder_off`. To the old commands `/show_settings`, `/all_on`, `/all_off`, `/annoucement_on`, and `/annoucement_off`, and to the old announcement command, whose name the old bot reads from its settings, the new bot answers with its help text.
+7. The proxy maps the old bot's button data into the new bot's form. It does not map typed commands. The new bot understands these old commands: `/start`, `/help`, `/register`, `reg#`, `/due`, `/renew`, `/reservation`, `/search`, `/publisher`, `/settings`, `/reminder_on`, and `/reminder_off`. To the old commands `/show_settings`, `/all_on`, `/all_off`, `/annoucement_on`, and `/annoucement_off`, the new bot answers with its help text.
 8. The data migration provides a CSV file of title ID pairs. The proxy reads it at start-up. The proxy never calls Koha.
 9. The new bot keeps its 21:00 reminders, and the new bot is not changed. Patrons get only the old bot's reminders, at the old times. The new bot's reminders are stored and shown in the report.
 10. tundx copies the old chat links into the new bot's SQLite file himself.
 11. The comparison is a daily side-by-side HTML report.
+12. The proxy gives `/sendall` messages to neither bot, and it stores them and shows them in the report (tundx, 2026-12-26). A `/sendall` message is a message whose text starts with `/sendall`. When a space and a text follow `/sendall`, the old bot sends that text to every patron who allowed announcements, and it does not check who sent the command. During the UAT week, whoever sends `/sendall` gets no answer. The new bot has no announcements (brief 038).
 
 ## How it works
 
 The proxy is the only program that fetches updates from Telegram with the real token. A poller fetches each update with `getUpdates`, stores it in SQLite, and confirms it to Telegram only after it is stored.
 
-The proxy has two endpoints, one for each bot. Each endpoint answers `getUpdates` from the stored updates, with Telegram's rules and with that bot's own confirmed offset, which survives a restart.
+The proxy has two endpoints, one for each bot. Each endpoint answers `getUpdates` from the stored updates, with Telegram's rules and with that bot's own confirmed offset, which survives a restart. Neither endpoint ever gives out a `/sendall` message (decision 12), so the old bot sends no announcement during the UAT week.
 
 - **The old bot's endpoint** listens with TLS on port 443 inside the Docker network, with a certificate for `api.telegram.org` that the proxy's own certificate authority signed. It accepts only the real token. It forwards every other call to Telegram unchanged and gives Telegram's answer back to the old bot. When Telegram cannot be reached, it answers in Telegram's error format.
 - **The new bot's endpoint** listens with plain HTTP on port 8080, published on 127.0.0.1 only. It accepts only the made-up token. It never forwards a call: it records the call and answers with a made-up success that the new bot's Telegram library accepts.
@@ -89,11 +90,11 @@ Do steps 1 to 6 on the production server, in this folder. The old bot runs insid
 
    Add each line under the service's existing `environment` and `volumes` keys. If the service already sets `JAVA_TOOL_OPTIONS`, add the two options to that line instead. The password `changeit` is the JDK's default for its trust file; the trust file holds only public certificates, so the password is no secret. Send the old bot a message: it answers as before, and the proxy's log shows the call.
 7. **Cloudflare.** On the production server's Cloudflare tunnel, add a public hostname whose service is `http://127.0.0.1:8081` (the port of `PROXY_NEW_BOT_PORT`). If `cloudflared` runs in a Docker container, 127.0.0.1 is that container, so it must use the host's network. Then add a WAF custom rule that blocks every request to that hostname whose source IP address is not the testing server's address: `(http.host eq "<hostname>" and ip.src ne <testing server IP>)`, action Block.
-8. **The new bot.** On the testing server, set `MINIOASIS_TELEGRAM_API_URL=https://<hostname>` and `MINIOASIS_TELEGRAM_BOT_TOKEN=<the value of PROXY_NEW_BOT_TOKEN>`, copy the old chat links into the new bot's SQLite file, and restart the backend. Start the new bot on the day the proxy starts: on its first call, it receives every update that the proxy has stored.
+8. **The new bot.** On the testing server, set `MINIOASIS_TELEGRAM_API_URL=https://<hostname>` and `MINIOASIS_TELEGRAM_BOT_TOKEN=<the value of PROXY_NEW_BOT_TOKEN>`, copy the old chat links into the new bot's SQLite file, and restart the backend. Start the new bot on the day the proxy starts: on its first call, it receives every update that the proxy has stored, except `/sendall` messages.
 
 ## The daily report
 
-The report of one day shows, for each patron chat, each message or button press of that day, with the old bot's answers beside the new bot's answers. For a button press, it also shows what the new bot received instead. The unprompted messages of the day, such as reminders, are grouped for each chat. Make the report of a day in this folder:
+The report of one day shows, for each patron chat, each message or button press of that day, with the old bot's answers beside the new bot's answers. For a button press, it also shows what the new bot received instead. The unprompted messages of the day, such as reminders, are grouped for each chat. A `/sendall` message is shown in its chat, marked as given to neither bot, and the report counts these messages at the top. Make the report of a day in this folder:
 
 ```sh
 (umask 077; docker compose exec -T proxy python /app/report.py 2027-01-06 > report-2027-01-06.html)
@@ -109,7 +110,7 @@ The SQLite file holds every patron message and every answer. It lives in the Com
 
 If the proxy's log keeps showing "Telegram getUpdates failed", check `TELEGRAM_API_IP` first: Telegram's address may have changed, and `getent hosts api.telegram.org` shows the current one. If the failure names `OperationalError`, the proxy cannot write the SQLite file, for example because the disk is full.
 
-When the old bot restarts, the proxy logs "old getupdates failed (BrokenPipeError)" once. This is expected: the stopped bot left a long poll open, and the restarted bot still receives every update exactly once.
+When the old bot restarts, the proxy logs "old getupdates failed (BrokenPipeError)" once. This is expected: the stopped bot left a long poll open, and the restarted bot still receives every update exactly once, except `/sendall` messages, which it never receives.
 
 ## Known limitations
 
@@ -142,3 +143,4 @@ These points have not been shown by a test or a check. tundx checks them at setu
 - The migration's CSV file. Its column order (the old title ID first, then the Koha title ID) and whether it covers every old title ID have not been seen.
 - The old bot's calls other than `deleteWebhook`, `sendMessage`, `editMessageText`, and `sendPhoto`.
 - Chunked uploads from the real old bot. Only the tests sent a chunked upload.
+- The old bot's announcement command in production. The old bot reads its name from its settings. The proxy holds back `/sendall`, the name in the old bot's source code. If the production settings name another command, the proxy gives it to both bots, and the old bot sends the announcement.

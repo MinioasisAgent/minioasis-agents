@@ -13,6 +13,8 @@ import sqlite3
 import sys
 import zoneinfo
 
+ANNOUNCEMENT_KIND = "announcement"  # as in proxy.py: a /sendall message, which the proxy gives to neither bot
+
 STYLE = """
 body { font-family: sans-serif; margin: 2em; }
 table { border-collapse: collapse; width: 100%; margin-bottom: 2em; }
@@ -37,7 +39,7 @@ def build_report(db_path, day, zone):
 
 
 def render(db, day, zone, start, end):
-    updates = db.execute("SELECT update_id, received_at, chat_id, raw FROM updates"
+    updates = db.execute("SELECT update_id, received_at, chat_id, raw, kind FROM updates"
                          " WHERE received_at >= ? AND received_at < ? ORDER BY update_id", (start, end)).fetchall()
     ids = [row[0] for row in updates]
     translated = {row[0]: row[1:] for row in db.execute(
@@ -60,18 +62,23 @@ def render(db, day, zone, start, end):
 
     chats = sorted({row[2] for row in updates if row[2] is not None} | {chat for _, chat in unprompted})
     not_mapped = sum(1 for data, note in translated.values() if note == "not mapped")
+    announcements = sum(1 for row in updates if row[4] == ANNOUNCEMENT_KIND)
     parts = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Bot comparison {day}</title>"
              f"<style>{STYLE}</style></head><body><h1>Bot comparison, {day} ({html.escape(str(zone))})</h1>",
              f"<p>{len(updates)} messages and button presses from {len(chats)} chats. "
-             f"Button presses that could not be mapped for the new bot: {not_mapped}.</p>"]
+             f"Button presses that could not be mapped for the new bot: {not_mapped}. "
+             f"/sendall messages given to neither bot: {announcements}.</p>"]
     for chat in chats:
         parts.append(f"<h2>Chat {chat}</h2><table><tr><th>Time</th><th>Patron</th><th>Old bot</th><th>New bot</th></tr>")
-        for update_id, received_at, chat_id, raw in updates:
+        for update_id, received_at, chat_id, raw, kind in updates:
             if chat_id == chat:
                 patron = render_update(json.loads(raw), *translated.get(update_id, (None, None)))
+                if kind == ANNOUNCEMENT_KIND:
+                    old = new = "<span class='warning'>/sendall: not given to this bot</span>"
+                else:
+                    old, new = calls(answers.get(("old", update_id))), calls(answers.get(("new", update_id)))
                 parts.append(f"<tr><td class='time'>{clock(received_at)}</td><td class='patron'>{patron}</td>"
-                             f"<td class='bot'>{calls(answers.get(('old', update_id)))}</td>"
-                             f"<td class='bot'>{calls(answers.get(('new', update_id)))}</td></tr>")
+                             f"<td class='bot'>{old}</td><td class='bot'>{new}</td></tr>")
         old, new = unprompted.get(("old", chat)), unprompted.get(("new", chat))
         if old or new:
             parts.append(f"<tr><td class='time'></td><td class='patron'><b>Unprompted messages</b> (reminders)</td>"
