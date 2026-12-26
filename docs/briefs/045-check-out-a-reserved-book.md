@@ -4,6 +4,7 @@
 # 045 — Check out a reserved book anyway
 
 - **Status:** built
+- **Changed on 2026-12-26:** a copy of a reserved title is checked out without a question while enough other copies stay on the shelf (rules 1 and 6, decision 6).
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because its two Koha writes can stop half-way only in a state that a second press of the same button finishes, and no money is involved.
 - **Changes data in Koha:** yes
 - **Related:** It changes "Check out" (brief 007, rules 4 to 6, as brief 017 places it) and touches reservations (brief 023): a book set aside for a patron can be taken back into the queue.
@@ -38,13 +39,14 @@ The coder adds `editHold` to `contracts/holds.openapi.json` and the `confirmatio
 
 **Rules the backend enforces:**
 
-1. Without `checkOutAnyway`, or with `false`, brief 007 applies unchanged.
+1. Without `checkOutAnyway`, or with `false`, brief 007 applies unchanged, except for rule 6.
 2. With `checkOutAnyway` `true`, the backend applies brief 007, rules 1 to 4, but leaves out the codes `RESERVED` and `RESERVE_WAITING`. If another code remains, the response is the row of brief 007, rule 4, for it, and nothing is written. If neither code is present, the loan is made as in brief 007, without a token.
 3. If `RESERVE_WAITING` is present, the backend puts that reservation back in the queue first: it takes `reserve_id` from the confirmations and sends the `PATCH` above. Koha then clears the setting aside, removes the copy from the reservation, and makes the reservation first in the queue (`ModReserve` with a priority and no last day). The backend then asks for availability again and applies rule 2 to the new response. It sends the `PATCH` at most once for each request: if `RESERVE_WAITING` is still present, the response is `loans.reserved`, and nothing is checked out.
 4. If only `RESERVED` remains, the backend checks the book out with the response's `confirmation_token`. Koha leaves the other patron's reservation in the queue (`MoveReserve`, which the REST API calls without cancelling or reverting).
 5. A 404 from the `PATCH` means that the reservation no longer exists; the backend then asks for availability again, as rule 3 says. A refusal of `POST /checkouts` is handled as brief 007, rule 6, describes. Any other Koha response is handled as in brief 001. The backend never repeats a write by itself (`EX-010`).
+6. **A spare copy on the shelf** (tundx, 2026-12-26, decision 6). When Koha's availability response for a copy holds only `RESERVED`, with no other blocker or confirmation, the backend reads the title's copies (`GET /biblios/{biblio_id}/items` with `_per_page=-1`) and holds (`GET /holds?biblio_id={biblio_id}&_match=exact&_per_page=-1`). It counts the holds of other patrons whose `status` is null and whose `suspended` is false, and the copies on the shelf other than this one, as brief 023, rule 10, defines them. If there are at least as many such copies as such holds, the backend checks the copy out with the response's `confirmation_token`, as rule 4 does, and staff see no question. Otherwise the response is `loans.reserved`, as brief 007 says, and staff can use "Check out anyway".
 
-The test Koha check (`TS-013`) creates and deletes its own patrons, title, and copy. With a reservation set aside for patron B, it checks the copy out to patron A with `checkOutAnyway`, confirms that A has the loan and that B's reservation is first in the queue with no copy, then checks the copy in and confirms that Koha sets it aside for B again. It also checks out with `checkOutAnyway` against a reservation in the queue, and confirms that another block, such as an expired membership, is refused without a write.
+The test Koha check (`TS-013`) creates and deletes its own patrons, title, and copies. With a reservation set aside for patron B, it checks the copy out to patron A with `checkOutAnyway`, confirms that A has the loan and that B's reservation is first in the queue with no copy, then checks the copy in and confirms that Koha sets it aside for B again. It also checks out with `checkOutAnyway` against a reservation in the queue, and confirms that another block, such as an expired membership, is refused without a write. For rule 6, with two copies on the shelf and one queued reservation by patron B, it checks out the first copy to patron A without `checkOutAnyway`, and is refused with `loans.reserved` for the second copy.
 
 ## 4. Decisions
 
@@ -53,6 +55,7 @@ The test Koha check (`TS-013`) creates and deletes its own patrons, title, and c
 3. **The setting aside is undone before the loan.** Reason: Koha's REST check-out calls `AddIssue` without its option to revert or cancel, so a reservation set aside for B would stay "ready for pickup" on a copy checked out to A. On the test Koha, the availability response for that copy was `RESERVE_WAITING` before the `PATCH` and `RESERVED` after it.
 4. **Every other block is checked before anything is written** (rule 2). Reason: a refusal after the `PATCH` would leave the book out of the pickup list with nobody to check it out to.
 5. **"Check out anyway" overrides only a reservation.** Reason: tundx's exception is about reservations. Every other refusal of brief 007, such as debt or the book limit, still applies.
+6. **A walk-in patron takes a reserved title's copy without a question while enough copies stay on the shelf** (tundx, 2026-12-26, by a decision card, over a question for every copy and over never asking). Reason: a reservation is for the title, and the patron who reserved needs only one copy (brief 023, decision 2). The question appears on the last copy that the waiting patrons need. Consequence: the reservation stays in the queue, and "To fetch from the shelf" (brief 023) keeps showing the remaining copies.
 
 **Not included:** a charge for the exception. A reserved book is renewed without an exception, up to the renewal limit (brief 023, decision 11). The same `PATCH` could let "Lost" (brief 039, decision 4) work while another patron waits; `docs/ROADMAP.md` lists it. No new package, and no change to `koha-config.md`.
 

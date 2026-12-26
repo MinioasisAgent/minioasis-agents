@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-26
 
 # 007 — Lend a book
 
@@ -81,7 +81,7 @@ Staff lend a book by scanning its barcode on the member's page, and see there ev
    | `NOT_FOR_LOAN`, `NOT_FOR_LOAN_FORCING`, `WTHDRAWN`, `ITEM_LOST`, `RESTRICTED` | `loans.not_for_loan` |
    | Any other code | `loans.refused`, with all of Koha's codes, sorted and joined by ", ", as `{reasons}` |
 
-5. The backend never sends a confirmation token or an override, so every loan that needs confirmation is refused.
+5. The backend never sends a confirmation token or an override, so every loan that needs confirmation is refused. Brief 045 makes two exceptions: "Check out anyway", and a reserved title with a spare copy on the shelf (brief 045, rule 6).
 6. If `POST /checkouts` still refuses (Koha's state changed after rule 4), the response is `loans.refused`. This covers 412, 409, and a 403 whose error text is "Checkout not authorized (…)"; for that 403, `{reasons}` is the codes in the parentheses, and otherwise it is "no reason given", a text kept in `errors.en.json` (`ER-011`). Any other 403 is handled as in brief 001.
 7. Checkout and due dates are the calendar dates of Koha's date-times in Koha's time zone, not converted. On the test Koha, a loan made at `2026-12-09T00:21:46+08:00` was due `2026-12-23T23:59:00+08:00`; in UTC the checkout date would be a day early.
 8. A loan is overdue when its due date-time is earlier than now.
