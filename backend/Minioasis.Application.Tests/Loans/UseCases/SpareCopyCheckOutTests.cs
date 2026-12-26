@@ -107,6 +107,36 @@ public sealed class SpareCopyCheckOutTests
         Assert.Contains("check out 42 232 token-1", anyway.Calls);
     }
 
+    [Theory]
+    [InlineData("on loan")]
+    [InlineData("lost")]
+    [InlineData("withdrawn")]
+    [InlineData("not for loan")]
+    [InlineData("set aside")]
+    public async Task Rule_045_6_another_copy_that_is_not_on_the_shelf_is_no_spare_copy(string otherCopy)
+    {
+        // Patron 7 waits in the queue, and the title's only other copy, 233, is not on the shelf (brief 023, rule 10).
+        TitleCopy[] copies = otherCopy switch
+        {
+            "on loan" => [ReservationRecords.Copy(232, checkedOut: false), ReservationRecords.Copy(233, checkedOut: true)],
+            "lost" => [ReservationRecords.Copy(232, checkedOut: false), ReservationRecords.Copy(233, lost: 1, checkedOut: false)],
+            "withdrawn" => [ReservationRecords.Copy(232, checkedOut: false), ReservationRecords.Copy(233, withdrawn: 1, checkedOut: false)],
+            "not for loan" => [ReservationRecords.Copy(232, checkedOut: false), ReservationRecords.Copy(233, notForLoan: 1, checkedOut: false)],
+            _ => [ReservationRecords.Copy(232, checkedOut: false), ReservationRecords.Copy(233, checkedOut: false)],
+        };
+        StoredReservation[] reservations = otherCopy == "set aside"
+            ? [ReservationRecords.Reservation(30, patronId: 7), ReservationRecords.Reservation(33, patronId: 9, status: "W", itemId: 233)]
+            : [ReservationRecords.Reservation(30, patronId: 7)];
+        var anyway = ReservedForAnother();
+        var shelf = Shelf(copies, reservations);
+
+        var result = await ExecuteAsync(anyway, shelf);
+
+        Assert.Same(LoanErrorDefinitions.Reserved, result.Error!.Definition);
+        Assert.Equal([$"copies {Title}", $"reservations {Title}"], shelf.Calls);
+        Assert.DoesNotContain(anyway.Calls, call => call.StartsWith("check out", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Rule_045_6_any_other_reason_in_kohas_availability_keeps_the_refusal_and_reads_no_shelf()
     {
@@ -128,6 +158,22 @@ public sealed class SpareCopyCheckOutTests
 
         await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(anyway, new FakeTitleShelfGateway { Failure = failure }));
 
+        Assert.DoesNotContain(anyway.Calls, call => call.StartsWith("check out", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Rule_045_6_a_failure_of_koha_in_the_read_of_the_reservations_after_the_copies_checks_nothing_out()
+    {
+        var failure = new KohaFailedException(KohaErrorDefinitions.Unavailable, "Koha timed out.");
+        var anyway = ReservedForAnother();
+        var shelf = new FakeTitleShelfGateway { ReservationsFailure = failure };
+        shelf.Copies[Title] = new TitleCopies(
+            "The Little Prince",
+            [ReservationRecords.Copy(232, checkedOut: false), ReservationRecords.Copy(233, checkedOut: false)]);
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(anyway, shelf));
+
+        Assert.Equal([$"copies {Title}", $"reservations {Title}"], shelf.Calls);
         Assert.DoesNotContain(anyway.Calls, call => call.StartsWith("check out", StringComparison.Ordinal));
     }
 

@@ -7,7 +7,8 @@ namespace Minioasis.Application.Tests.Reservations.TestDoubles;
 /// <summary>
 /// The two reads of a title's shelf (brief 023, rule 10). A title without an entry in <see cref="Copies"/> is one that
 /// the library system does not hold, and a title without an entry in <see cref="Reservations"/> has no reservation.
-/// Each read is recorded in <see cref="Calls"/>, and throws <see cref="Failure"/> when it is set.
+/// Each read is recorded in <see cref="Calls"/>, and throws <see cref="Failure"/> when it is set. The read of the
+/// reservations alone throws <see cref="ReservationsFailure"/> when it is set.
 /// </summary>
 internal sealed class FakeTitleShelfGateway : ITitleShelfGateway
 {
@@ -16,6 +17,11 @@ internal sealed class FakeTitleShelfGateway : ITitleShelfGateway
     public Dictionary<int, IReadOnlyList<StoredReservation>> Reservations { get; } = [];
 
     public Exception? Failure
+    {
+        get; init;
+    }
+
+    public Exception? ReservationsFailure
     {
         get; init;
     }
@@ -31,6 +37,11 @@ internal sealed class FakeTitleShelfGateway : ITitleShelfGateway
     public Task<IReadOnlyList<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         Record($"reservations {titleId}");
+        if (ReservationsFailure is not null)
+        {
+            throw ReservationsFailure;
+        }
+
         return Task.FromResult(Reservations.GetValueOrDefault(titleId.Value) ?? []);
     }
 
