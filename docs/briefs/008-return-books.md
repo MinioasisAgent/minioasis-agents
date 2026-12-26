@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-26
 
 # 008 — Return books
 
 - **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each return is one Koha call that staff can safely repeat, and the feature handles no money.
 - **Changes data in Koha:** yes
+- **Changed on 2026-12-26:** a book that is not on loan, but whose title has a reservation in the queue, is checked in and set aside for the reservation (part 2, step 10; part 3, rules 2, 3, and 8; the decision on books that are not on loan). Brief 023 allows such reservations since the same day.
 - **Related:** Brief 001 defines the Koha connection and the error contract. Brief 002 defines staff sign-in. Brief 003 defines how card numbers and failures are shown. Brief 007 (lending) is built before this brief. This brief adds section 5 of `koha-config.md`.
 
 ## 1. Goal
@@ -23,6 +24,7 @@ Staff return a borrowed book by scanning its barcode, so that Koha records the r
 7. **The book is not on loan, is not found, or Koha refuses the return.** The panel shows the title and the detail that part 3 gives.
 8. **The server fails.** The panel shows the failure as brief 003 describes, followed by: "The book may have been returned. Look for it in Recent returns. If it is not there, scan it again." The list reloads.
 9. Each result replaces the previous one. When the sign-in has ended, `FE-004` applies.
+10. **A reserved book from the shelf** (2026-12-26). When staff scan a book that is not on loan, and its title has a reservation in the queue, Koha sets the book aside for the first patron in the queue. The panel shows "Set aside", the title, the barcode, and the bold text of step 6. The list does not change, because the book was not on loan. The book now appears in "Ready for pickup" (brief 023). With "Damaged" ticked, the panel shows "Not on loan" and nothing is written, as brief 044, rule 4, says; staff untick the box and scan again.
 
 Card numbers and failures are shown as brief 003, part 2, steps 8 and 9, describe.
 
@@ -53,10 +55,10 @@ Status 409 belongs to the existing error category "Conflict" (`ER-004`).
 **Rules that the backend enforces:**
 
 1. The backend removes the white space around the barcode, as brief 003, part 3, defines white space. The remaining barcode must have 1 to 32 characters. Otherwise the backend returns 400 `returns.invalid_barcode` and does not call Koha. The backend leaves letter case to Koha.
-2. The backend sends `POST /checkins` exactly once for each `returnBook` request (`EX-010`). It never sends `confirmation`, `x-koha-override`, `library_id`, `exempt_fine`, `return_date`, or `dropbox_mode`.
+2. The backend sends `POST /checkins` exactly once for each `returnBook` request (`EX-010`), except for the second request of rule 8. It never sends `confirmation`, `library_id`, `exempt_fine`, `return_date`, or `dropbox_mode`, and it sends `x-koha-override` only as rule 8 says.
 3. The backend translates Koha's answer as follows (`ER-010`):
    - If Koha returns 200 with a positive `checkout_id` and the embedded `checkout` and `item`, the book was returned, and the backend returns 200.
-   - If Koha returns 412 `confirmation_required` and `confirms` contains only `not_issued`, the backend returns 409 `returns.not_on_loan`.
+   - If Koha returns 412 `confirmation_required` and `confirms` contains only `not_issued`, rule 8 applies.
    - If Koha returns 412 `confirmation_required` and `confirms` contains any other key, or if Koha returns 403 `checkin_blocked`, the backend returns 409 `returns.refused`.
    - If Koha returns 404 with the `error_code` `not_found`, the backend returns 404 `returns.book_not_found`.
    - The backend translates every other answer as brief 001 defines, as 500, 502, or 503. A 200 without `checkout_id`, `checkout`, or `item` is an invalid response (502).
@@ -67,19 +69,20 @@ Status 409 belongs to the existing error category "Conflict" (`ER-004`).
 5. A name is the first name, a space, and the last name. If Koha holds only one part, the name is that part. If Koha's answer contains no patron, the member is `null`.
 6. `listRecentReturns` keeps Koha's order and returns at most 20 loans. If Koha no longer holds the patron, the member is `null`. If Koha no longer holds the book, the barcode, the title, and the title's Koha number are `null`.
 7. The backend passes dates and times on as Koha sends them, with their UTC offset. The frontend shows the time of the return as a date and a time, and the due date as a date, in the browser's time zone.
+8. **A book that is not on loan** (2026-12-26). The backend reads `GET /holds?biblio_id={biblio_id}&_per_page=-1`, with the `biblio_id` of the item in Koha's 412 response. If no hold has a null `status` and a false `suspended`, or if a hold already names this item, the backend returns 409 `returns.not_on_loan` and writes nothing. Otherwise it sends `POST /checkins` a second time, with the same body and `x-koha-embed`, and with `x-koha-override: not_issued`. Koha's 200 response then has a null `checkout_id` and `checkout`, which is not an invalid response here. Rule 4 reads the reservation, and rule 3 applies to every other response. The backend returns 200 with `wasOnLoan` `false`, and `returnedAt`, `dueDate`, and `patron` `null`, and `daysLate` 0. A response for a book on loan has `wasOnLoan` `true`. On the test Koha (2026-12-26), a hold placed while its copy was on the shelf gave, on this second request, the messages `hold_found`, `not_issued`, and `hold_auto_filled`; the hold became `W` with the item, a waiting date, and a last day. Without a hold in the queue, the same request records a check-in of a book that was not on loan, which is why the backend reads the holds first.
 
-The test Koha checks (`TS-013`) cover rules 2 to 6. They return a book that is on loan, scan a book that is not on loan and confirm that its `last_seen_date` does not change, scan an unknown barcode, return a reserved book that Koha sets aside, and read the list, including a loan whose patron was deleted. Each check creates what it needs and deletes what Koha allows.
+The test Koha checks (`TS-013`) cover rules 2 to 6 and 8. They return a book that is on loan, scan a book that is not on loan and confirm that its `last_seen_date` does not change, scan a copy on the shelf whose title has a reservation in the queue and confirm that the hold is set aside with that copy, scan it again and receive `returns.not_on_loan`, scan an unknown barcode, return a reserved book that Koha sets aside, and read the list, including a loan whose patron was deleted. Each check creates what it needs and deletes what Koha allows.
 
 ## 4. Decisions
 
 | Decision | Rejected alternative | Reason and consequence |
 | --- | --- | --- |
-| Staff identify a book by its barcode only. Minioasis records nothing for a book that is not on loan. Minioasis leaves out transfers, damaged books, accompanying materials, backdated returns, and book-drop mode. | Identifying books by item number, and offering the options of Koha's own check-in page. | tundx decided this on 2026-12-04. The library has one branch. Staff send unusual returns to the maintainer. |
+| Staff identify a book by its barcode only. Minioasis records nothing for a book that is not on loan, except as rule 8 says. Minioasis leaves out transfers, damaged books, accompanying materials, backdated returns, and book-drop mode. | Identifying books by item number, and offering the options of Koha's own check-in page. | tundx decided this on 2026-12-04. The library has one branch. Staff send unusual returns to the maintainer. |
 | Returning books has its own page. | Returning books on the member's page. | Staff scan a returned book without knowing who borrowed it. |
 | Koha sets a reserved book aside in the same call as the return, because its system preference `HoldsAutoFill` is on. | A second call to `POST /checkins/{checkin_id}/hold_confirmation`, made automatically or by a button. | tundx chose no button on 2026-12-08. Koha's source (`Koha/REST/V1/Checkins.pm`, `v26.11.00`) shows that with `HoldsAutoFill` on, `POST /checkins` fills the reservation and adds `hold_auto_filled`, or adds `hold_auto_fill_failed`. One call cannot stop half-way. A second call could stop half-way, and staff could not repeat it, because a second scan returns "Not on loan". On the test Koha (2026-12-04), with the preference off, Koha returned `hold_found` and `hold.patron` and left the reservation pending. The maintainer must therefore turn the preference on in both Koha installations. |
 | Fines wait for a later brief. | Showing and waiving the fine after the return. | tundx decided this on 2026-12-08. Koha still charges fines on return, and Minioasis shows them later. |
 | The backend makes one call per return, with `x-koha-embed`. | Looking up the item, returning it, and then reading the member. | On the test Koha (2026-12-04), one call returned 200 with `checkout_id`, `was_returned`, `checkout.patron`, and `item.biblio`. One call has one point of failure. |
-| Minioasis never confirms the return of a book that is not on loan. | Confirming it, as Koha's own page does. | On the test Koha (2026-12-04), Koha returned 412 with `{"not_issued": …}`, and `last_seen_date` did not change. |
+| Minioasis confirms the check-in of a book that is not on loan only when its title has a reservation in the queue and no hold names the book (rule 8, 2026-12-26). | Confirming every such check-in, as Koha's own page does; or a "Set aside" button on the list "To fetch from the shelf". | On the test Koha (2026-12-04), Koha returned 412 with `{"not_issued": …}`, and `last_seen_date` did not change. Brief 023 now allows a reservation while a copy is on the shelf, and Koha sets a copy aside only at a check-in. tundx chose the scan on 2026-12-26 (brief 023, decision 10). |
 | A refused return and an unsupported confirmation share the code `returns.refused`. | Two codes, or telling staff to use Koha. | Staff never open Koha, and both cases need the maintainer. The log keeps Koha's `error_code`. |
 | The list consists of Koha's returned loans from `GET /checkouts`. | Keeping the list in the browser, or reading Koha's check-in records. | The list must survive a reload and must show a return whose answer was lost. Koha 26.11 has no route that lists check-in records. On the test Koha (2026-12-04), Koha returned the loans with book, title, and patron, and returned `patron` as `null` after the patron was deleted. |
 | The backend trims the barcode, accepts 1 to 32 characters, and leaves letter case to Koha. Brief 007 uses the same rule. | Refusing a barcode with spaces around it. | Scanners and pastes can add spaces. Koha 26.11 allows 32 characters in `external_id`. On the test Koha (2026-12-04), Koha trimmed spaces and ignored letter case. |
@@ -95,7 +98,8 @@ The test Koha checks (`TS-013`) cover rules 2 to 6. They return a book that is o
 - If Koha refuses the request before doing any work (401, a 403 other than `checkin_blocked`, or 429), staff see the masked failure, and nothing changed in Koha.
 - If Koha fails (5xx), the answer is lost, the deadline passes, or the backend returns 502, Koha may or may not have recorded the return. Koha's source shows that a 500 can follow a recorded return. Staff see the masked failure, and the list reloads. If the book is in the list, it was returned. If it is not, staff scan it again.
 - After a lost answer, staff do not see a reservation that Koha set aside, so the book may go back to the shelf while Koha shows it as waiting. This brief accepts the risk, because lost answers are rare. A later reservations brief will list the waiting books.
-- Repeating a return is safe. A second scan returns "Not on loan" and changes nothing.
+- Repeating a return is safe. A second scan returns "Not on loan" and changes nothing. This also holds after rule 8, because the hold then names the book.
+- If the second request of rule 8 fails or its response is lost, the book may have been set aside. Staff scan it again: if it was set aside, the scan returns "Not on loan"; if not, the scan sets it aside. The book appears in "Ready for pickup" once it is set aside.
 - Koha fills a reservation in the same call as the return, so the work cannot stop between them. If Koha cannot fill the reservation, the return stands, and staff see the internal error of part 2, step 6.
 - If Koha refuses a return with `checkin_blocked`, the book stays on loan. Koha's source shows that Koha still records a check-in record, the last-seen date, and a local use. Staff tell the maintainer.
 
