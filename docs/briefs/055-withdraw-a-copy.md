@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-23
+- **Last Updated:** 2026-12-26
 
 # 055 — Withdraw a copy
 
@@ -88,7 +88,7 @@ Evidence marked "test Koha" is from Koha 26.11 on 2026-12-23. Source references 
 | 2. A copy on loan cannot be withdrawn. | Withdrawing it at once. | Koha refuses to check in a withdrawn copy while its setting `BlockReturnOfWithdrawnItems` is on, as it is on the test Koha (`C4/Circulation.pm`, `AddReturn`), so the loan could not end. Koha itself does not stop the withdrawal unless `PreventWithdrawingItemsStatus` says so, and on the test Koha it is empty, so the backend checks. |
 | 3. A copy that is reserved for a patron cannot be withdrawn. | Withdrawing it anyway. | Test Koha: withdrawing a copy that was set aside gave the status `["withdrawn","on_hold"]`, and the reservation stayed ready for pickup. The patron would be told to collect a book that staff cannot check out. |
 | 4. "Put back" also works on a copy on loan. | Refusing it, as "Found" does. | A copy can be both on loan and withdrawn only through a change in Koha or the data migration. Such a copy cannot be checked in (decision 2), and "Put back" is how staff repair it. Test Koha: a copy on loan and withdrawn was refused at check-in; after `withdrawn` 0, the check-in succeeded. |
-| 5. "Withdraw" asks first, and "Put back" does not. | Asking for both, or for neither. | It follows "Mark lost" and "Found" (brief 031, decision 3). |
+| 5. "Withdraw" asks first, and "Put back" does not. | Asking for both, or for neither. | A withdrawal stops loans and reservations, so a wrong click has a cost. "Put back" only makes a copy available again. |
 | 6. The history shows both events. | Leaving them out. | The history already shows lost, found, and removed copies, so a withdrawal without an event would be a gap. Test Koha: each change wrote one log row whose `diff` held `"withdrawn":{"O":0,"N":1}` or the reverse. Withdrawals made in Koha before this feature appear too, if its log holds them. |
 | 7. The check-in of a withdrawn copy has its own refusal. | Keeping "Tell the maintainer." (`returns.refused`). | Test Koha: `POST /checkins` of a withdrawn copy that is not on loan gives 403 `checkin_blocked` with `blocked_withdrawn`. Nothing is broken, and staff can solve it themselves. With `BlockReturnOfWithdrawnItems` off, Koha does not block the check-in, and staff see the usual answer, such as "Not on loan". |
 | 8. A reservation that is still in the queue does not stop a withdrawal. | Refusing it, or warning staff. | Such a reservation names the title and not a copy, so another copy can still fill it. If staff withdraw the last copy, the reservation waits until staff cancel it. This is rare, because a title can be reserved only while every copy is out. |
