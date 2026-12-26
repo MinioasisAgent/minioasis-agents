@@ -98,7 +98,7 @@ public sealed class KohaPlaceReservationAdapterTests
         var result = await HoldsAsync(host, 977);
 
         var request = Assert.Single(host.Api.Requests);
-        Assert.Equal(new Uri("https://koha.test/api/v1/holds?biblio_id=977&_per_page=-1"), request.Uri);
+        Assert.Equal(new Uri("https://koha.test/api/v1/holds?biblio_id=977&_match=exact&_per_page=-1"), request.Uri);
         Assert.Equal([(7, (int?)1010), (42, (int?)null)], result.Select(hold => (hold.PatronId.Value, hold.ItemId)));
     }
 
