@@ -22,14 +22,10 @@ export interface PreparedPhoto {
   thumbnail: Blob;
 }
 
-/**
- * The size of one image: the box that it must fit in, its first quality in
- * percent, and its maximum in bytes.
- */
+/** The size of one image: the box that it must fit in, and its maximum in bytes. */
 interface ImageSize {
   maxWidth: number;
   maxHeight: number;
-  quality: number;
   maxBytes: number;
 }
 
@@ -46,8 +42,8 @@ export interface PhotoKind {
  * (brief 012, part 2, step 3, and rule 2).
  */
 export const coverPhoto: PhotoKind = {
-  standard: { maxWidth: 800, maxHeight: 800, quality: 85, maxBytes: 204_800 },
-  thumbnail: { maxWidth: 240, maxHeight: 240, quality: 75, maxBytes: 20_480 },
+  standard: { maxWidth: 800, maxHeight: 800, maxBytes: 204_800 },
+  thumbnail: { maxWidth: 240, maxHeight: 240, maxBytes: 20_480 },
 };
 
 /**
@@ -57,13 +53,18 @@ export const coverPhoto: PhotoKind = {
  */
 export const portraitPhoto: PhotoKind = {
   shape: { width: 3, height: 4 },
-  standard: { maxWidth: 480, maxHeight: 640, quality: 85, maxBytes: 102_400 },
-  thumbnail: { maxWidth: 120, maxHeight: 160, quality: 70, maxBytes: 10_240 },
+  standard: { maxWidth: 480, maxHeight: 640, maxBytes: 102_400 },
+  thumbnail: { maxWidth: 120, maxHeight: 160, maxBytes: 10_240 },
 };
 
-/** The lowest quality, in percent, and the step by which the quality is lowered. */
-const lowestQuality = 50;
-const qualityStep = 5;
+/**
+ * The qualities that the encoder tries, in order (brief 012, part 2, step 3).
+ * Quality 1 asks Chrome and Edge for a lossless WebP image. Every lower
+ * quality gives a lossy image, so 0.99 stands in for a lossy quality 100.
+ */
+const qualities = [
+  1, 0.99, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5,
+] as const;
 
 export type Preparation =
   { ok: true; photo: PreparedPhoto } | { ok: false; message: string };
@@ -141,24 +142,21 @@ export function scaledSize(
 type Encoded = { ok: true; image: Blob } | { ok: false; message: string };
 
 /**
- * Encodes at the first quality and, while the image exceeds its maximum,
- * lowers the quality in steps of 5, down to 50. A browser that does not
- * create WebP returns another type, such as PNG, or nothing.
+ * Encodes the image lossless first. While the image exceeds its maximum, it
+ * encodes it again with loss, at quality 99, then 95, and then lower in steps
+ * of 5, down to 50. A browser that does not create WebP returns another type,
+ * such as PNG, or nothing.
  */
 export async function encodeWithinLimit(
   encode: (quality: number) => Promise<Blob | null>,
-  size: ImageSize,
+  maxBytes: number,
 ): Promise<Encoded> {
-  for (
-    let quality = size.quality;
-    quality >= lowestQuality;
-    quality -= qualityStep
-  ) {
-    const image = await encode(quality / 100);
+  for (const quality of qualities) {
+    const image = await encode(quality);
     if (image === null || image.type !== "image/webp") {
       return { ok: false, message: noWebpMessage };
     }
-    if (image.size <= size.maxBytes) {
+    if (image.size <= maxBytes) {
       return { ok: true, image };
     }
   }
@@ -184,7 +182,7 @@ export async function preparePhoto<P extends Picture>(
       const { width, height } = scaledSize(area.width, area.height, size);
       const encoded = await encodeWithinLimit(
         tools.draw(picture, area, width, height),
-        size,
+        size.maxBytes,
       );
       if (!encoded.ok) {
         return { ok: false, message: encoded.message };

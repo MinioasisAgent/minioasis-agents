@@ -1631,13 +1631,13 @@
                     "type": "string",
                     "format": "binary",
                     "contentMediaType": "image/webp",
-                    "description": "The standard image: a WebP file of 1 to 102,400 bytes whose bytes 0 to 3 are \"RIFF\" and whose bytes 8 to 11 are \"WEBP\". The browser cuts the photo to the shape 3:4 (width to height) around its centre and creates it at most 480 × 640 pixels, at quality 85."
+                    "description": "The standard image: a WebP file of 1 to 102,400 bytes whose bytes 0 to 3 are \"RIFF\" and whose bytes 8 to 11 are \"WEBP\". The browser cuts the photo to the shape 3:4 (width to height) around its centre and creates it at most 480 × 640 pixels, lossless if it fits, otherwise lossy."
                   },
                   "thumbnail": {
                     "type": "string",
                     "format": "binary",
                     "contentMediaType": "image/webp",
-                    "description": "The thumbnail: a WebP file of 1 to 10,240 bytes with the same signature. The browser creates it at most 120 × 160 pixels, with the same shape, at quality 70."
+                    "description": "The thumbnail: a WebP file of 1 to 10,240 bytes with the same signature. The browser creates it at most 120 × 160 pixels, with the same shape, lossless if it fits, otherwise lossy."
                   }
                 }
               },
@@ -6812,13 +6812,13 @@
                     "type": "string",
                     "format": "binary",
                     "contentMediaType": "image/webp",
-                    "description": "The standard image: a WebP file of 1 to 204,800 bytes whose bytes 0 to 3 are \"RIFF\" and whose bytes 8 to 11 are \"WEBP\". The browser creates it with a longer side of at most 800 pixels, at quality 85."
+                    "description": "The standard image: a WebP file of 1 to 204,800 bytes whose bytes 0 to 3 are \"RIFF\" and whose bytes 8 to 11 are \"WEBP\". The browser creates it with a longer side of at most 800 pixels, lossless if it fits, otherwise lossy."
                   },
                   "thumbnail": {
                     "type": "string",
                     "format": "binary",
                     "contentMediaType": "image/webp",
-                    "description": "The thumbnail: a WebP file of 1 to 20,480 bytes with the same signature. The browser creates it with a longer side of at most 240 pixels, at quality 75."
+                    "description": "The thumbnail: a WebP file of 1 to 20,480 bytes with the same signature. The browser creates it with a longer side of at most 240 pixels, lossless if it fits, otherwise lossy."
                   }
                 }
               },
