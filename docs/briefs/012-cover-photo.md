@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-26
 
 # 012 — Cover photo of a title
 
 - **Status:** built
 - **Size:** normal. The feature changes no data in Koha, so it is not risky. It is not small, because it adds Minioasis's own storage, a new backend project, and four new secrets.
 - **Changes data in Koha:** no
+- **Changed on 2026-12-26:** each image is first created lossless, and only then lossy from quality 99 down to 50 (part 2, step 3; decisions).
 - **Related briefs:** 001 (error contract), 002 (staff access and the header `X-Requested-With`), and 013, which creates the title's page and must be built first.
 
 ## 1. Goal
@@ -16,7 +17,7 @@ Staff can add, replace, and remove one cover photo for each title, so that they 
 
 1. **The title's page** shows the standard image of the cover. A title without a cover shows a box with the text "No cover photo". If the storage is unavailable, the box shows "Cover photo unavailable", and the rest of the page still works.
 2. **Add a cover.** A title without a cover has the button "Add cover photo". It opens the browser's file dialog for JPEG, PNG, and WebP files.
-3. **The browser prepares the photo.** It rotates the photo upright and creates two WebP images that keep the photo's aspect ratio: a standard image with a longer side of at most 800 pixels, at quality 85, and a thumbnail with a longer side of at most 240 pixels, at quality 75. The target size is 100 KB for the standard image and 10 KB for the thumbnail, and the maximum is twice the target (rule 2). If an image exceeds its maximum, the browser lowers its quality in steps of 5, down to 50, until it fits. If it still does not fit, the page shows "This photo is too detailed to store. Choose another photo." and sends nothing. It never enlarges a photo, and neither image contains metadata from the original file, such as a phone's location. The original file is never sent or stored. If the browser cannot read the file, the page shows "This file is not a photo that Minioasis can read. Choose a JPEG, PNG, or WebP file." If the browser cannot create WebP images, as Safari cannot, the page shows "This browser cannot prepare photos. Use Chrome, Edge, or Firefox." In both cases nothing is sent.
+3. **The browser prepares the photo.** It rotates the photo upright and creates two WebP images that keep the photo's aspect ratio: a standard image with a longer side of at most 800 pixels, and a thumbnail with a longer side of at most 240 pixels. The target size is 100 KB for the standard image and 10 KB for the thumbnail, and the maximum is twice the target (rule 2). The browser first creates each image without loss (lossless WebP). If that image exceeds its maximum, the browser creates it with loss (lossy WebP), first at quality 99, then at quality 95, and then at a quality lowered in steps of 5, down to 50, until it fits. Quality 99 stands in for quality 100, because Chrome and Edge create a lossless image when they are asked for quality 100. If it still does not fit, the page shows "This photo is too detailed to store. Choose another photo." and sends nothing. It never enlarges a photo, and neither image contains metadata from the original file, such as a phone's location. The original file is never sent or stored. If the browser cannot read the file, the page shows "This file is not a photo that Minioasis can read. Choose a JPEG, PNG, or WebP file." If the browser cannot create WebP images, as Safari cannot, the page shows "This browser cannot prepare photos. Use Chrome, Edge, or Firefox." In both cases nothing is sent.
 4. **Saving.** While the upload runs, the button shows "Saving photo…" and ignores further presses. On success, the new cover appears at once.
 5. **A failed save** is shown as in brief 003, part 2, step 9, with a "Try again" button that sends the same images again. Retrying is always safe, because each upload replaces what an earlier attempt stored.
 6. **Replace or remove.** A title with a cover has the buttons "Replace photo" and "Remove photo". "Replace photo" follows steps 2 to 5. "Remove photo" asks "Remove the cover photo of this title?" with "Remove" and "Cancel". After removal, the box shows "No cover photo". A failed removal is shown as in step 5 and can be retried safely.
@@ -55,7 +56,7 @@ No route calls Koha. Each storage call has a 10-second timeout. Logs never conta
 
 ## 4. Decisions
 
-tundx made decisions 2, 3, 6, 7, 9, and 10 on 2026-12-09, including the image sizes, format, quality, and size limits in part 2, step 3.
+tundx made decisions 2, 3, 6, 7, 9, and 10 on 2026-12-09, including the image sizes, format, quality, and size limits in part 2, step 3. On 2026-12-26, tundx replaced the starting qualities 85 and 75 with a lossless first try, followed by lossy tries from quality 99, in place of 100, down to 50 in steps of 5.
 
 1. **Minioasis stores the covers.** Koha 26.11's API has no route that uploads or deletes a cover, and staff never open Koha. Consequence: Minioasis now owns storage, and this pull request updates `CLAUDE.md`, section 1.
 2. **Ports and adapters.** `Minioasis.Application` declares a gateway for storing, reading, and deleting a cover. A new project, `Minioasis.Files`, implements it over S3 with the package `AWSSDK.S3` and holds every S3 type, setting, key, and exception. `Minioasis.Api` registers it. Reason: the provider can be replaced without changing business rules, if the new one supports S3 and the files are migrated. Consequence: `AR-001` and `AR-002` name the fourth project. `Minioasis.Files` holds only what covers need.

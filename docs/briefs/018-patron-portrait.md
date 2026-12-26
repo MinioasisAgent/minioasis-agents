@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-21
+- **Last Updated:** 2026-12-26
 
 # 018 — A patron's portrait
 
 - **Status:** built
 - **Size:** normal. The feature writes no data to Koha, but it stores patron personal data in Minioasis's own storage, and adding a patron with a portrait is a save in two steps that can stop half-way.
 - **Changes data in Koha:** no
+- **Changed on 2026-12-26:** a portrait is first created lossless, as brief 012 now says, so it has no starting quality of its own (part 2, step 2).
 - **Related:** Built after brief 015 and before briefs 016 and 017. It reuses the storage and the photo preparation of brief 012. Step 2 holds tundx's image rules of 2026-12-09, which `docs/ROADMAP.md` held until now. `docs/ROADMAP.md` keeps the decision to name every patron file by the Koha patron number.
 
 ## 1. Goal
@@ -15,7 +16,7 @@ Staff can give a patron an optional portrait when they add the patron, and add, 
 ## 2. What staff do and see
 
 1. **Add patron** (brief 003) shows, beside its fields, a 120 × 160 pixel box with "No portrait" and the button "Upload portrait". The button opens the browser's file dialog for JPEG, PNG, and WebP files.
-2. **The browser prepares the photo,** as brief 012, part 2, step 3, says for a cover, with three differences. It cuts the photo to the shape 3:4 (width to height) around its centre. The standard image is at most 480 × 640 pixels, at quality 85, with a target of 50 KB. The thumbnail is at most 120 × 160 pixels, at quality 70, with a target of 5 KB. The maximum is twice the target. A photo smaller than 480 × 640 is cut to 3:4 at its own size and never enlarged. The texts for a photo that is too detailed or cannot be read are those of brief 012, with "photo" unchanged.
+2. **The browser prepares the photo,** as brief 012, part 2, step 3, says for a cover, with three differences. It cuts the photo to the shape 3:4 (width to height) around its centre. The standard image is at most 480 × 640 pixels, with a target of 50 KB. The thumbnail is at most 120 × 160 pixels, with a target of 5 KB. The maximum is twice the target. A photo smaller than 480 × 640 is cut to 3:4 at its own size and never enlarged. The texts for a photo that is too detailed or cannot be read are those of brief 012, with "photo" unchanged.
 3. Once prepared, the box shows the portrait, and the buttons become "Replace portrait" and "Remove". "Remove" only clears the choice, because nothing is stored yet.
 4. **"Add patron"** saves the patron as brief 003 says. When Koha has saved the patron, the browser uploads the portrait. The patron is never sent twice.
 5. **The portrait was not saved.** The patron's page opens with the panel "The patron was added, but the portrait was not saved. Upload it again here." The patron's page offers "Upload portrait" as step 6 says.
