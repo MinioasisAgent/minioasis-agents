@@ -56,7 +56,7 @@ No route calls Koha. Each storage call has a 10-second timeout. Logs never conta
 
 ## 4. Decisions
 
-tundx made decisions 2, 3, 6, 7, 9, and 10 on 2026-12-09, including the image sizes, format, quality, and size limits in part 2, step 3. On 2026-12-26, tundx replaced the starting qualities 85 and 75 with a lossless first try, followed by lossy tries from quality 100 down to 50 in steps of 5.
+tundx made decisions 2, 3, 6, 7, 9, and 10 on 2026-12-09, including the image sizes, format, quality, and size limits in part 2, step 3. On 2026-12-26, tundx replaced the starting qualities 85 and 75 with a lossless first try, followed by lossy tries from quality 99, in place of 100, down to 50 in steps of 5.
 
 1. **Minioasis stores the covers.** Koha 26.11's API has no route that uploads or deletes a cover, and staff never open Koha. Consequence: Minioasis now owns storage, and this pull request updates `CLAUDE.md`, section 1.
 2. **Ports and adapters.** `Minioasis.Application` declares a gateway for storing, reading, and deleting a cover. A new project, `Minioasis.Files`, implements it over S3 with the package `AWSSDK.S3` and holds every S3 type, setting, key, and exception. `Minioasis.Api` registers it. Reason: the provider can be replaced without changing business rules, if the new one supports S3 and the files are migrated. Consequence: `AR-001` and `AR-002` name the fourth project. `Minioasis.Files` holds only what covers need.
