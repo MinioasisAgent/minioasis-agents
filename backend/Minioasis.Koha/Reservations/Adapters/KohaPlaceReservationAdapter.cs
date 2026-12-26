@@ -110,10 +110,14 @@ internal sealed partial class KohaPlaceReservationAdapter(
         return new TitleCopies(title, copies);
     }
 
-    /// <summary><c>GET /holds?biblio_id={id}</c> with Koha's paging turned off: every current hold of the title (rule 4).</summary>
+    /// <summary>
+    /// <c>GET /holds?biblio_id={id}&amp;_match=exact</c> with Koha's paging turned off: every current hold of the title
+    /// (rule 4). Without <c>_match=exact</c>, Koha would also return the holds of every title whose number contains this
+    /// one, such as 866 for 86 (test Koha, 26.11, 2026-12-26).
+    /// </summary>
     public async Task<IReadOnlyList<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken)
     {
-        using var request = Get($"holds?biblio_id={titleId}&_per_page=-1");
+        using var request = Get($"holds?biblio_id={titleId}&_match=exact&_per_page=-1");
         using var response = await Client.SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
         if (status != 200)

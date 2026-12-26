@@ -1,13 +1,16 @@
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.LostLoans.Abstractions;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Responses;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Returns.Requests;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Titles.Models;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -22,7 +25,8 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// every copy is on loan, rule 6 for <c>tooManyReserves</c> with a patron type that allows one reservation, rule 7 for
 /// another patron's reservation and for one that is ready for pickup, a return that makes the book ready for pickup
 /// with the patron type's pickup days and its row in <c>listReadyReservations</c>, and a check-out of that book to its
-/// patron, which fills the reservation.
+/// patron, which fills the reservation. A second check shows that rule 4 and brief 039 read only the holds of the title
+/// itself.
 /// </summary>
 /// <remarks>
 /// Koha's REST API cannot delete a patron category (brief 004, part 4), so the check keeps the category
@@ -139,7 +143,65 @@ public sealed class ReservationTestKohaChecks
         AssertError(await CancelAsync(host, other.Id, otherId), "reservations.not_found");
     }
 
+    /// <summary>
+    /// Rule 4 of brief 023 and the hold count of brief 039 read only the holds of the title itself. Koha matches
+    /// <c>biblio_id</c> as "contains" unless the request sends <c>_match=exact</c>. The check reserves a title and reads
+    /// the holds of the title whose number is the reserved title's number without its last digit: Koha returns the
+    /// reservation for that shorter number without <c>_match=exact</c>, and with it neither Koha nor either adapter does.
+    /// </summary>
+    [Fact]
+    public async Task Rules_023_4_and_039_read_only_the_holds_of_the_title_itself()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await using var titles = new TestKohaTitles(client);
+        await using var returns = new TestKohaReturns(client);
+        await using var holds = new TitleHolds(client);
+
+        await PreparePatronTypeAsync(host, client);
+        var borrower = await CreatePatronAsync(client, patrons);
+        var reader = await CreatePatronAsync(client, patrons);
+        var title = await CreateTitleAsync(titles, holds, copies: 1);
+        await CheckOutAsync(client, returns, title.Copies[0].ItemId, borrower.Id);
+        var placed = await PlaceAsync(host, reader.Id, title.Id);
+        Assert.True(placed.IsSuccess, $"Expected the reservation, got {placed.Error?.Definition.Code}.");
+        var holdId = int.Parse(placed.Value.Id, CultureInfo.InvariantCulture);
+
+        Assert.True(title.Id.Length >= 2, $"Title {title.Id} has no shorter number that its number contains.");
+        Assert.True(TitleId.TryCreate(title.Id[..^1], out var shorter));
+        Assert.True(TitleId.TryCreate(title.Id, out var reserved));
+
+        // Koha's own behavior: without _match=exact, the shorter number finds the reservation; with it, it does not.
+        Assert.Contains(holdId, await HoldIdsAsync(client, $"holds?biblio_id={shorter}&_per_page=-1"));
+        var exact = await HoldIdsAsync(client, $"holds?biblio_id={shorter}&_match=exact&_per_page=-1");
+        Assert.DoesNotContain(holdId, exact);
+
+        // Rule 4 of brief 023: the shorter number's holds do not hold the reservation; the reserved title's do.
+        var reservations = host.Resolve<IPlaceReservationGateway>();
+        var shorterReservations = await reservations.ListTitleReservationsAsync(shorter, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        Assert.DoesNotContain(shorterReservations, reservation => reservation.Id.Value == holdId);
+        Assert.All(shorterReservations, reservation => Assert.Equal(shorter.Value, reservation.TitleId));
+        var ownReservation = Assert.Single(await reservations.ListTitleReservationsAsync(reserved, Cancellation).WaitAsync(CheckLimit, Cancellation));
+        Assert.Equal(holdId, ownReservation.Id.Value);
+
+        // Brief 039: the shorter number's hold count is that of its exact holds; the reserved title has one hold.
+        var lostLoans = host.Resolve<ILostLoanGateway>();
+        Assert.Equal(exact.Count, (await lostLoans.ListTitleHoldsAsync(shorter, Cancellation).WaitAsync(CheckLimit, Cancellation)).Count);
+        Assert.Single(await lostLoans.ListTitleHoldsAsync(reserved, Cancellation).WaitAsync(CheckLimit, Cancellation));
+    }
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    /// <summary>The <c>hold_id</c> of each hold that <c>listHolds</c> from the official contract returns for the query.</summary>
+    private static async Task<IReadOnlyList<int>> HoldIdsAsync(HttpClient client, string pathAndQuery)
+    {
+        using var response = await client.GetAsync(pathAndQuery, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var list = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        return [.. list.EnumerateArray().Select(hold => hold.GetProperty("hold_id").GetInt32())];
+    }
 
     /// <summary>The number of <c>POST /holds</c> and <c>DELETE /holds/{hold_id}</c> that the application sent.</summary>
     private static int HoldWrites(TestKohaHost host) =>
@@ -288,6 +350,8 @@ public sealed class ReservationTestKohaChecks
     /// <summary>
     /// Deletes every current reservation of the recorded titles, with <c>listHolds</c> and <c>deleteHold</c> from the
     /// official contract, before the copies are returned and deleted: Koha refuses to delete a copy that is set aside.
+    /// The list is read with <c>_match=exact</c>, so that the clean-up never deletes a reservation of another title
+    /// whose number contains the recorded one.
     /// </summary>
     private sealed class TitleHolds(HttpClient client) : IAsyncDisposable
     {
@@ -299,7 +363,7 @@ public sealed class ReservationTestKohaChecks
         {
             foreach (var titleId in titles)
             {
-                using var response = await client.GetAsync($"holds?biblio_id={titleId}&_per_page=-1", CancellationToken.None);
+                using var response = await client.GetAsync($"holds?biblio_id={titleId}&_match=exact&_per_page=-1", CancellationToken.None);
                 if (response.StatusCode != HttpStatusCode.OK)
                 {
                     continue;

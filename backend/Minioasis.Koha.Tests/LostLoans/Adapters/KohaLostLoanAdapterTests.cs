@@ -32,7 +32,7 @@ public sealed class KohaLostLoanAdapterTests
 
         Assert.Equal([new TitleHold(null, false), new TitleHold("W", false), new TitleHold(null, true)], holds);
         var request = Assert.Single(host.Api.Requests);
-        Assert.Equal((HttpMethod.Get, "https://koha.test/api/v1/holds?biblio_id=1232&_per_page=-1"), (request.Method, request.Uri.AbsoluteUri));
+        Assert.Equal((HttpMethod.Get, "https://koha.test/api/v1/holds?biblio_id=1232&_match=exact&_per_page=-1"), (request.Method, request.Uri.AbsoluteUri));
         Assert.Null(request.Body);
     }
 
