@@ -52,3 +52,8 @@ export function copyActions(status: readonly string[]): CopyAction[] {
 export function withdrawQuestion(barcode: string): string {
   return `Withdraw copy ${barcode}? It can no longer be checked out or reserved.`;
 }
+
+/** The question before a withdrawn copy is put back (step 2). */
+export function putBackQuestion(barcode: string): string {
+  return `Put copy ${barcode} back?`;
+}

@@ -7,6 +7,7 @@ import type { Copy } from "./answers";
 import { LostChangePanel, TitleCopies } from "./TitleCopies";
 import {
   lostChangeView,
+  markFoundQuestion,
   markLostQuestion,
   type LostChangeView,
 } from "./lostCopy";
@@ -68,6 +69,10 @@ test("a late copy that counts as lost shows Checked out, Lost (step 5)", () => {
 
 test("Mark lost asks with the copy's barcode (step 2)", () => {
   expect(markLostQuestion("B000123")).toBe("Mark copy B000123 as lost?");
+});
+
+test("Found asks with the copy's barcode (step 3)", () => {
+  expect(markFoundQuestion("B000123")).toBe("Mark copy B000123 as found?");
 });
 
 test("Mark lost sends POST .../lost, and Found sends DELETE .../lost (steps 2 and 3)", async () => {

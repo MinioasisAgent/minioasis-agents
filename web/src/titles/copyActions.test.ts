@@ -2,7 +2,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { noAnswer } from "@/api/failure";
-import { copyActionLabels, copyActions, withdrawQuestion } from "./copyActions";
+import {
+  copyActionLabels,
+  copyActions,
+  putBackQuestion,
+  withdrawQuestion,
+} from "./copyActions";
 import { lostChangeView } from "./lostCopy";
 import {
   LostChangePanel,
@@ -61,6 +66,10 @@ test("Withdraw asks with the copy's barcode (step 2)", () => {
   expect(withdrawQuestion("B000123")).toBe(
     "Withdraw copy B000123? It can no longer be checked out or reserved.",
   );
+});
+
+test("Put back asks with the copy's barcode (step 2)", () => {
+  expect(putBackQuestion("B000123")).toBe("Put copy B000123 back?");
 });
 
 test("Withdraw sends POST .../withdrawn, and Put back sends DELETE .../withdrawn, each with its line (step 2)", async () => {
