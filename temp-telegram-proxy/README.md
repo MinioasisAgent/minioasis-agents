@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-26
 
 # Temporary Telegram proxy for the UAT week
 
@@ -17,11 +17,12 @@ tundx approved this plan on 2026-12-18.
 4. The proxy's Compose file redirects the old bot's calls: the proxy joins the old bot's Docker network with the network alias `api.telegram.org`, so the old bot's container finds the proxy under Telegram's host name, with no change to the old bot's code.
 5. The only change to the old bot is two lines in its existing Compose file, which tundx adds for the UAT week and deletes afterwards (see "Setup", step 6).
 6. The new bot reaches the proxy through a Cloudflare tunnel address that Cloudflare limits to the testing server's IP address. The proxy also checks the new bot's own made-up token. The real bot token never leaves the production server. The new bot's endpoint is plain HTTP, published only on the production server's loopback address, 127.0.0.1, for the tunnel.
-7. The proxy maps the old bot's button data into the new bot's form. It does not map typed commands. The new bot understands these old commands: `/start`, `/help`, `/register`, `reg#`, `/due`, `/renew`, `/reservation`, `/search`, `/publisher`, `/settings`, `/reminder_on`, and `/reminder_off`. To the old commands `/show_settings`, `/all_on`, `/all_off`, `/annoucement_on`, and `/annoucement_off`, and to the old announcement command, whose name the old bot reads from its settings, the new bot answers with its help text.
+7. The proxy maps the old bot's button data into the new bot's form. It does not map typed commands. The new bot understands these old commands: `/start`, `/help`, `/register`, `reg#`, `/due`, `/renew`, `/reservation`, `/search`, `/publisher`, `/settings`, `/reminder_on`, and `/reminder_off`. To the old commands `/show_settings`, `/all_on`, `/all_off`, `/annoucement_on`, and `/annoucement_off`, the new bot answers with its help text.
 8. The data migration provides a CSV file of title ID pairs. The proxy reads it at start-up. The proxy never calls Koha.
 9. The new bot keeps its 21:00 reminders, and the new bot is not changed. Patrons get only the old bot's reminders, at the old times. The new bot's reminders are stored and shown in the report.
 10. tundx copies the old chat links into the new bot's SQLite file himself.
 11. The comparison is a daily side-by-side HTML report.
+12. The proxy drops every `/sendall` message (tundx, 2026-12-26). The old bot sends the text of such a message to every patron who allowed announcements, and it does not check who sent the command. The new bot has no announcements (brief 038). The proxy confirms a `/sendall` message to Telegram but never stores it, so neither bot receives it, the old bot sends no announcement, and the report does not show it.
 
 ## How it works
 
@@ -142,3 +143,4 @@ These points have not been shown by a test or a check. tundx checks them at setu
 - The migration's CSV file. Its column order (the old title ID first, then the Koha title ID) and whether it covers every old title ID have not been seen.
 - The old bot's calls other than `deleteWebhook`, `sendMessage`, `editMessageText`, and `sendPhoto`.
 - Chunked uploads from the real old bot. Only the tests sent a chunked upload.
+- The old bot's announcement command in production. The old bot reads its name from its settings; the proxy drops `/sendall`, the name in the old bot's source code. If the production settings name another command, the proxy does not drop it.

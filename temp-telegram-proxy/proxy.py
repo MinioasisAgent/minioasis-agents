@@ -31,6 +31,7 @@ UPSTREAM_POLL_SECONDS = 50  # the long poll that the proxy asks of Telegram
 RETRY_SECONDS = 5  # the wait after Telegram failed or could not be reached
 FORWARD_TIMEOUT_SECONDS = 60  # the limit on one forwarded call, an upload included
 LINK_SECONDS = 60  # an answer is linked to an update delivered at most this long before it
+ANNOUNCEMENT = "/sendall"  # the old bot sends a message that starts with this to every patron who allowed announcements
 
 log = logging.getLogger("proxy")
 
@@ -77,12 +78,16 @@ class Store:
         return self.run(sql)[0][0]
 
     def add_updates(self, updates):
-        """Stores the updates, then the next offset to ask Telegram for. Storing an update twice changes nothing."""
+        """Stores the updates, except announcements, then the next offset to ask Telegram for. Storing an update twice
+        changes nothing. An announcement is never stored, so neither bot receives it and the old bot sends nothing."""
         now = time.time()
-        rows = [(u["update_id"], now, kind_of(u), chat_of(u), json.dumps(u, ensure_ascii=False)) for u in updates]
+        rows = [(u["update_id"], now, kind_of(u), chat_of(u), json.dumps(u, ensure_ascii=False))
+                for u in updates if not is_announcement(u)]
+        if dropped := len(updates) - len(rows):
+            log.info("dropped %d %s messages", dropped, ANNOUNCEMENT)
         with self.lock:
             self.db.executemany("INSERT OR IGNORE INTO updates VALUES (?, ?, ?, ?, ?)", rows)
-        self.set("offset:upstream", max(row[0] for row in rows) + 1, keep_highest=True)
+        self.set("offset:upstream", max(u["update_id"] for u in updates) + 1, keep_highest=True)
 
     def pending(self, bot, limit, allowed):
         sql = "SELECT update_id, raw FROM updates WHERE update_id >= ?"
@@ -391,6 +396,13 @@ def load_titles(path):
     titles = {row[0]: row[1] for row in rows if row[0].isdigit() and row[1].isdigit()}
     log.info("read %d title ID pairs", len(titles))
     return titles
+
+
+def is_announcement(update):
+    """True for a message that the old bot would send to every patron, as the old bot tests it: its text starts
+    with the announcement command."""
+    text = (update.get("message") or {}).get("text")
+    return isinstance(text, str) and text.startswith(ANNOUNCEMENT)
 
 
 def kind_of(update):

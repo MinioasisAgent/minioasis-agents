@@ -205,6 +205,19 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual([], self.updates(proxy.OLD, timeout=1))
         self.assertGreater(time.monotonic() - started, 0.9)
 
+    def test_an_announcement_reaches_neither_bot_and_is_not_stored(self):
+        self.inject(message(1, 10, "/sendall Closed tomorrow"), message(2, 10, "/sendall"), message(3, 10, "/due"),
+                    message(4, 20, "/sendall@MinioasisBot hello"), message(5, 20, "please /sendall"))
+        self.assertEqual([3, 5], [u["update_id"] for u in self.updates(proxy.OLD)])
+        self.assertEqual([3, 5], [u["update_id"] for u in self.updates(proxy.NEW)])
+        self.assertEqual([(3,), (5,)], self.proxy.store.run("SELECT update_id FROM updates ORDER BY update_id"))
+
+    def test_an_announcement_alone_is_still_confirmed_to_telegram(self):
+        self.inject(message(1, 10, "/sendall Closed tomorrow"))
+        self.assertEqual(2, self.proxy.store.get("offset:upstream"))
+        self.assertEqual([], self.updates(proxy.OLD))
+        self.assertEqual([], self.updates(proxy.NEW))
+
     def test_limit_and_allowed_updates(self):
         edited = {"update_id": 2, "edited_message": message(2, 10, "x")["message"]}
         self.inject(message(1, 10, "/due"), edited, message(3, 30, "/renew"))
