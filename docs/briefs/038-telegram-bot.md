@@ -1,9 +1,10 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-17
+- **Last Updated:** 2026-12-26
 
 # 038 — Telegram bot for patrons
 
 - **Status:** built
+- **Changed on 2026-12-26:** the text for `reservations.copy_on_shelf` is removed, because brief 023 no longer refuses a reservation while a copy is on the shelf (brief 023, decision 3). A patron can now reserve such a title from the bot, and the reminder of step 11 tells the patron when staff have set the copy aside.
 - **Size:** normal. The bot renews loans and places reservations in Koha, so it is not small. It is not risky, because each of those writes is one existing use case that either succeeds or changes nothing, and the patron can simply send the command again.
 - **Changes data in Koha:** yes, through the existing use cases `RenewLoanUseCase` and `PlaceReservationUseCase` only. The bot stores nothing in Koha.
 
@@ -65,7 +66,6 @@ The bot adds no HTTP route, and `contracts/minioasis.openapi.json` does not chan
 | `renewals.patron_owes`, `reservations.patron_owes` | You owe the library money. Please pay at the library. |
 | `renewals.patron_blocked`, `reservations.patron_blocked` | Please contact the library. |
 | `reservations.already_reserved` | You have already reserved this book. |
-| `reservations.copy_on_shelf` | A copy is on the shelf. Please borrow it at the library. |
 | `reservations.limit_reached` | You have reached your reservation limit. |
 | `reservations.no_copies` | This book has no copies. |
 
