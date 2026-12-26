@@ -1143,7 +1143,7 @@ export interface paths {
         put?: never;
         /**
          * Terminate a patron
-         * @description Brief 030, rules 6 and 7. Refused while the patron has a loan or a reservation. Adds the attribute TERMINATED, then, for deposit_withdrawn and an amount owed above 0, records a PAYMENT credit of the whole amount owed. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
+         * @description Brief 030, rules 6 and 7. Refused while the patron has a loan or a reservation. Adds the attribute TERMINATED, then, for deposit_withdrawn or deposit_donated and an amount owed above 0, records a PAYMENT credit of the whole amount owed. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
          */
         post: operations["terminatePatron"];
         delete?: never;
@@ -2297,14 +2297,22 @@ export interface components {
              */
             terminatedOn: string | null;
             /** @enum {unknown} */
-            terminationReason: "deposit_withdrawn" | "rules_broken" | null;
+            terminationReason: "deposit_withdrawn" | "deposit_donated" | "rules_broken" | null;
+            /** @description What rule was broken, as staff typed it; null unless terminationReason is rules_broken and staff typed an explanation. */
+            terminationExplanation: string | null;
+            /** @description The amount of the deposit that the patron donated; null unless terminationReason is deposit_donated. */
+            donated: number | null;
         };
-        /** @description The reason and the amount owed that the dialog showed (brief 030, rule 7). */
+        /** @description The reason, the amount owed that the dialog showed (brief 030, rule 7), and the donated amount or the explanation that the reason needs (brief 030, rule 6). */
         Termination: {
             /** @enum {unknown} */
-            reason: "deposit_withdrawn" | "rules_broken";
+            reason: "deposit_withdrawn" | "deposit_donated" | "rules_broken";
             /** @description With at most two decimal places. */
             owed: number;
+            /** @description Required for deposit_donated, with at most two decimal places and at most the deposit minus owed. Missing or null for the other reasons. */
+            donated?: number | null;
+            /** @description Required for rules_broken: 1 to 200 characters after trimming. Missing or null for the other reasons. */
+            explanation?: string | null;
         };
         TerminationResult: {
             /**
@@ -2645,7 +2653,9 @@ export interface operations {
                      *         "owed": 0,
                      *         "deposit": 50,
                      *         "terminatedOn": null,
-                     *         "terminationReason": null
+                     *         "terminationReason": null,
+                     *         "terminationExplanation": null,
+                     *         "donated": null
                      *       },
                      *       "lastModified": "2026-12-12T09:41:27+08:00"
                      *     }
@@ -9134,7 +9144,7 @@ export interface operations {
                     "application/json": components["schemas"]["TerminationResult"];
                 };
             };
-            /** @description Nothing is written. invalid_request: the body is not a valid Termination. */
+            /** @description Nothing is written. invalid_request: the body is not a valid Termination, donated or explanation is missing for its reason or given for another reason, or donated is above the deposit minus owed. */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -11,6 +11,8 @@ const active: PatronStatus = {
   deposit: 50,
   terminatedOn: null,
   terminationReason: null,
+  terminationExplanation: null,
+  donated: null,
 };
 
 describe("the row Status of the patron's page (step 5)", () => {
