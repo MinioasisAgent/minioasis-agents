@@ -54,12 +54,12 @@ The test Koha check (`TS-013`) creates and deletes its own patrons, title, and c
 4. **Every other block is checked before anything is written** (rule 2). Reason: a refusal after the `PATCH` would leave the book out of the pickup list with nobody to check it out to.
 5. **"Check out anyway" overrides only a reservation.** Reason: tundx's exception is about reservations. Every other refusal of brief 007, such as debt or the book limit, still applies.
 
-**Not included:** renewing a reserved book (Koha's renewal request cannot override a reservation), and a charge for the exception. The same `PATCH` could let "Lost" (brief 039, decision 4) work while another patron waits; `docs/ROADMAP.md` lists it. No new package, and no change to `koha-config.md`.
+**Not included:** a charge for the exception. A reserved book is renewed without an exception, up to the renewal limit (brief 023, decision 11). The same `PATCH` could let "Lost" (brief 039, decision 4) work while another patron waits; `docs/ROADMAP.md` lists it. No new package, and no change to `koha-config.md`.
 
 ## 5. Failure and retry
 
 - **Koha fails before the `PATCH`.** Nothing changed. Staff press again.
-- **The `PATCH` succeeds, and the check-out fails or its response is lost.** The other patron is first in the queue, and the book is not set aside, so it has left "Ready for pickup". Staff scan the book again: if it was checked out, brief 007 says "Already on loan"; otherwise the response is `loans.reserved` (`RESERVED`), and "Check out anyway" checks it out. If staff decide not to check it out after all, they keep the book for the other patron and check it out to that patron when they come; Koha then fills the reservation (tested on the test Koha). Until then, the book is in the list "To fetch from the shelf" (brief 023, step 11). To put it back on "Ready for pickup", staff scan it on "Check in", which sets it aside (brief 008, rule 8).
+- **The `PATCH` succeeds, and the check-out fails or its response is lost.** The other patron is first in the queue, and the book is not set aside, so it has left "Ready for pickup". Staff scan the book again: if it was checked out, brief 007 says "Already on loan"; otherwise the response is `loans.reserved` (`RESERVED`), and "Check out anyway" checks it out. If staff decide not to check it out after all, they keep the book for the other patron and check it out to that patron when they come; Koha then fills the reservation (tested on the test Koha). Until then, the book is in the list "To fetch from the shelf" (brief 023, step 11). To put it back on "Ready for pickup", staff press "Set aside" beside its barcode there (brief 023, step 12).
 
 ## Acceptance
 
