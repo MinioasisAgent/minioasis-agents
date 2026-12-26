@@ -18,10 +18,17 @@ public interface IPatronMarkGateway
     /// <summary>Deletes one stored deferral. A deferral that is already gone counts as deleted.</summary>
     Task RemoveDeferralAsync(PatronId patronId, PatronDeferral deferral, CancellationToken cancellationToken);
 
-    /// <summary>Marks the patron as terminated on <paramref name="on"/> for <paramref name="reason"/>.</summary>
+    /// <summary>
+    /// Marks the patron as terminated on <paramref name="on"/> for <paramref name="reason"/>, with the amount
+    /// <paramref name="donated"/> for <see cref="TerminationReason.DepositDonated"/> and the text
+    /// <paramref name="explanation"/> for <see cref="TerminationReason.RulesBroken"/>, both already checked; each is
+    /// <c>null</c> for the other reasons.
+    /// </summary>
     Task AddTerminationAsync(
         PatronId patronId,
         DateOnly on,
         TerminationReason reason,
+        decimal? donated,
+        string? explanation,
         CancellationToken cancellationToken);
 }

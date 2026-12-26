@@ -32,13 +32,20 @@ public sealed class KohaPatronMarkAdapterTests
     }
 
     [Theory]
-    [InlineData(TerminationReason.DepositWithdrawn, "2027-02-01 withdrawn")]
-    [InlineData(TerminationReason.RulesBroken, "2027-02-01 rules")]
-    public async Task Rule_6_a_termination_stores_the_attribute_terminated_with_the_date_and_the_reason(TerminationReason reason, string value)
+    [InlineData(TerminationReason.DepositWithdrawn, null, null, "2027-02-01 withdrawn")]
+    [InlineData(TerminationReason.DepositDonated, 37.5, null, "2027-02-01 donated 37.50")]
+    [InlineData(TerminationReason.DepositDonated, 0.01, null, "2027-02-01 donated 0.01")]
+    [InlineData(TerminationReason.RulesBroken, null, "Damaged a book", "2027-02-01 rules Damaged a book")]
+    [InlineData(TerminationReason.RulesBroken, null, "弄坏了书 très abîmé", "2027-02-01 rules 弄坏了书 très abîmé")]
+    public async Task Rule_6_a_termination_stores_the_attribute_terminated_with_the_date_the_reason_and_its_detail(
+        TerminationReason reason,
+        double? donated,
+        string? explanation,
+        string value)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
 
-        await Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), reason, Token);
+        await Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), reason, (decimal?)donated, explanation, Token);
 
         AssertBody($$"""{"type":"TERMINATED","value":"{{value}}"}""", Assert.Single(host.Api.Requests).Body);
     }
@@ -53,7 +60,7 @@ public sealed class KohaPatronMarkAdapterTests
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
 
         var failure = await Assert.ThrowsAsync<KohaFailedException>(
-            () => Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, Token));
+            () => Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, null, "Zqx31 broke", Token));
 
         Assert.Equal(code, failure.Failure.Code);
         Assert.Single(host.Api.Requests);
@@ -95,7 +102,7 @@ public sealed class KohaPatronMarkAdapterTests
             return KohaResponses.Status(HttpStatusCode.Created);
         });
 
-        var pending = Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, CancellationToken.None);
+        var pending = Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, null, "Damaged a book", CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
@@ -109,12 +116,13 @@ public sealed class KohaPatronMarkAdapterTests
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Zqx30 value"}""")));
 
         await Assert.ThrowsAsync<KohaFailedException>(
-            () => Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, Token));
+            () => Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, null, "Zqx31 broke", Token));
 
         var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
         Assert.Contains("addPatronAttribute for a mark of patron 51", failure.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.AllText.Contains("Zqx30", StringComparison.Ordinal));
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.AllText.Contains("2027-02-01 rules", StringComparison.Ordinal));
+        Assert.DoesNotContain(host.Logs.Entries, entry => entry.AllText.Contains("Zqx31", StringComparison.Ordinal));
     }
 
     private static IPatronMarkGateway Gateway(KohaTestHost host) => host.Resolve<IPatronMarkGateway>();

@@ -47,10 +47,19 @@ internal sealed class FakeFinesGateways :
         get; set;
     }
 
-    /// <summary>Each mark written, in order: <c>defer 153</c>, <c>undefer 7</c>, or <c>terminate 2026-12-12 RulesBroken</c>.</summary>
+    /// <summary>
+    /// Each mark written, in order: <c>defer 153</c>, <c>undefer 7</c>, or <c>terminate 2026-12-12 DepositWithdrawn</c>,
+    /// followed for the other reasons by the donated amount or the explanation in brackets.
+    /// </summary>
     public IReadOnlyList<string> Marks => marks;
 
     public PatronAccount Account { get; set; } = new(5m, 0m, 5m, []);
+
+    /// <summary>The deposit of the patron type M3, none unless the test sets it.</summary>
+    public int? Deposit
+    {
+        get; set;
+    }
 
     /// <summary>The answer of the read of every owed charge (brief 037, rule 5): one charge of 5.00 unless the test sets it.</summary>
     public IReadOnlyList<AccountCharge> OwedCharges { get; set; } = [ChargeOf(153, 5m)];
@@ -119,7 +128,7 @@ internal sealed class FakeFinesGateways :
             null, null, null, null, null, null, null, null, null, null, Expired: false, Termination: Termination, Deferrals: Deferrals));
 
     public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>
-        Record<IReadOnlyList<PatronCategory>>(null, [new PatronCategory("M3", "Member", 0m, IsStaff: false)]);
+        Record<IReadOnlyList<PatronCategory>>(null, [new PatronCategory("M3", "Member", 0m, IsStaff: false, Deposit: Deposit)]);
 
     public Task<PatronAccount> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record(patronId, Account);
@@ -174,8 +183,15 @@ internal sealed class FakeFinesGateways :
     public Task RemoveDeferralAsync(PatronId patronId, PatronDeferral deferral, CancellationToken cancellationToken) =>
         Mark(patronId, $"undefer {deferral.AttributeId}");
 
-    public Task AddTerminationAsync(PatronId patronId, DateOnly on, TerminationReason reason, CancellationToken cancellationToken) =>
-        Mark(patronId, $"terminate {on:yyyy-MM-dd} {reason}");
+    public Task AddTerminationAsync(
+        PatronId patronId,
+        DateOnly on,
+        TerminationReason reason,
+        decimal? donated,
+        string? explanation,
+        CancellationToken cancellationToken) =>
+        Mark(patronId, FormattableString.Invariant(
+            $"terminate {on:yyyy-MM-dd} {reason}{(donated is null ? "" : $" [{donated}]")}{(explanation is null ? "" : $" [{explanation}]")}"));
 
     private Task Mark(PatronId patronId, string mark)
     {

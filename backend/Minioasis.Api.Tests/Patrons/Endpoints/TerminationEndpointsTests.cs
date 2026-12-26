@@ -46,9 +46,38 @@ public sealed class TerminationEndpointsTests
         var koha = new FakeFinesGateways();
         await using var factory = HostWith(koha);
 
-        using var response = await TerminateAsync(factory, """{"reason":"rules_broken","owed":5}""");
+        using var response = await TerminateAsync(factory, """{"reason":"rules_broken","owed":5,"explanation":"Damaged a book"}""");
 
         AssertJson("""{"payment":"none","stoppedAt":null}""", await response.Content.ReadAsStringAsync(Token));
+        Assert.Equal(["terminate 2026-12-12 RulesBroken [Damaged a book]"], koha.Marks);
+        Assert.Null(koha.PaidAmount);
+    }
+
+    [Fact]
+    public async Task Deposit_donated_answers_200_and_passes_the_amount_on_before_the_payment()
+    {
+        var koha = new FakeFinesGateways { Deposit = 50 };
+        await using var factory = HostWith(koha);
+
+        using var response = await TerminateAsync(factory, """{"reason":"deposit_donated","owed":5,"donated":45.00,"explanation":null}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertJson("""{"payment":"recorded","stoppedAt":null}""", await response.Content.ReadAsStringAsync(Token));
+        Assert.Equal(["terminate 2026-12-12 DepositDonated [45.00]"], koha.Marks);
+        Assert.Equal(5m, koha.PaidAmount);
+    }
+
+    [Fact]
+    public async Task A_donated_amount_above_the_deposit_minus_the_amount_owed_answers_400_without_a_write()
+    {
+        var koha = new FakeFinesGateways { Deposit = 50 };
+        await using var factory = HostWith(koha);
+
+        using var response = await TerminateAsync(factory, """{"reason":"deposit_donated","owed":5,"donated":45.01}""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!["code"]!.GetValue<string>());
+        Assert.Empty(koha.Marks);
         Assert.Null(koha.PaidAmount);
     }
 
@@ -95,7 +124,7 @@ public sealed class TerminationEndpointsTests
         var koha = new FakeFinesGateways { Loans = [FakeFinesGateways.Loan(232, "2027-01-01T23:59:00+08:00")] };
         await using var factory = HostWith(koha);
 
-        using var response = await TerminateAsync(factory, """{"reason":"rules_broken","owed":5}""");
+        using var response = await TerminateAsync(factory, """{"reason":"rules_broken","owed":5,"explanation":"Damaged a book"}""");
 
         await ProblemAssert.HasShapeAsync(
             response, HttpStatusCode.Conflict, "patrons.loans_or_reservations", "Books on loan or reservations",
@@ -109,7 +138,7 @@ public sealed class TerminationEndpointsTests
         var koha = new FakeFinesGateways { Termination = new PatronTermination(new DateOnly(2026, 11, 1), TerminationReason.RulesBroken) };
         await using var factory = HostWith(koha);
 
-        using var response = await TerminateAsync(factory, """{"reason":"rules_broken","owed":5}""");
+        using var response = await TerminateAsync(factory, """{"reason":"rules_broken","owed":5,"explanation":"Damaged a book"}""");
 
         await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "patrons.terminated", "Patron terminated", "This patron has been terminated.");
     }
@@ -117,6 +146,10 @@ public sealed class TerminationEndpointsTests
     [Theory]
     [InlineData("""{"reason":"withdrawn","owed":5}""", "application/json")]
     [InlineData("""{"reason":"rules_broken"}""", "application/json")]
+    [InlineData("""{"reason":"rules_broken","owed":5}""", "application/json")]
+    [InlineData("""{"reason":"rules_broken","owed":5,"explanation":"  "}""", "application/json")]
+    [InlineData("""{"reason":"deposit_donated","owed":5}""", "application/json")]
+    [InlineData("""{"reason":"deposit_withdrawn","owed":5,"explanation":"Damaged a book"}""", "application/json")]
     public async Task An_invalid_body_answers_400_without_calling_koha(string body, string contentType)
     {
         var koha = new FakeFinesGateways();
@@ -134,7 +167,7 @@ public sealed class TerminationEndpointsTests
     {
         var koha = new FakeFinesGateways();
         await using var factory = HostWith(koha);
-        using var content = new StringContent("""{"reason":"rules_broken","owed":5}""", Encoding.UTF8, "application/json");
+        using var content = new StringContent("""{"reason":"rules_broken","owed":5,"explanation":"Damaged a book"}""", Encoding.UTF8, "application/json");
 
         using var response = await factory.CreateClient().PostAsync("/api/v1/patrons/42/termination", content, Token);
 
