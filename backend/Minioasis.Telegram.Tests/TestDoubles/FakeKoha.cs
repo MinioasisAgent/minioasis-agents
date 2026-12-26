@@ -41,6 +41,7 @@ internal sealed class FakeKoha :
     IMembershipGateway,
     IFindItemByBarcodeGateway,
     IRenewLoanGateway,
+    ITitleShelfGateway,
     IPlaceReservationGateway,
     IListMaterialTypesGateway,
     ISearchCatalogueListGateway,
@@ -71,6 +72,12 @@ internal sealed class FakeKoha :
     }
 
     /// <summary>When true, a reservation fails because Koha cannot be reached.</summary>
+    /// <summary>Whether the one copy of every title is on the shelf rather than checked out.</summary>
+    public bool CopyOnShelf
+    {
+        get; set;
+    }
+
     public bool PlacementFails
     {
         get; set;
@@ -193,11 +200,11 @@ internal sealed class FakeKoha :
             ?? RenewLoanGatewayResult.Renewed(new RenewedLoan(loan.DueAt.AddDays(14), loan.Renewals + 1)));
     }
 
-    /// <summary>Every title has one copy, which is checked out, so that it can be reserved.</summary>
+    /// <summary>Every title has one copy, which is checked out unless <see cref="CopyOnShelf"/> is set.</summary>
     public Task<TitleCopies?> ListTitleCopiesAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         ItemId.TryCreate(1, out var itemId);
-        return Task.FromResult<TitleCopies?>(new TitleCopies("Title", [new TitleCopy(itemId!, 0, 0, 0, true)]));
+        return Task.FromResult<TitleCopies?>(new TitleCopies("Title", [new TitleCopy(itemId!, 0, 0, 0, !CopyOnShelf, "MO-1")]));
     }
 
     public Task<IReadOnlyList<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken) =>
@@ -213,7 +220,7 @@ internal sealed class FakeKoha :
 
         ReservationId.TryCreate(1, out var reservationId);
         return Task.FromResult(Placement ?? PlaceReservationGatewayResult.Placed(
-            new StoredReservation(reservationId!, patronId, titleId.Value, "Title", new DateOnly(2026, 12, 17), null, 1, null, null, null)));
+            new StoredReservation(reservationId!, patronId, titleId.Value, "Title", new DateOnly(2026, 12, 17), null, 1, null, null, null, Suspended: false)));
     }
 
     public Task<IReadOnlyList<CatalogueValue>> ListMaterialTypesAsync(CancellationToken cancellationToken)

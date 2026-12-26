@@ -15,21 +15,31 @@ internal static class ReservationRecords
         int? itemId = null,
         string reservedOn = "2026-12-10",
         string? barcode = null,
-        string? lastDay = null) =>
+        string? lastDay = null,
+        int titleId = 977,
+        bool suspended = false) =>
         new(
             Id(id),
             Patron(patronId),
-            TitleId: 977,
+            TitleId: titleId,
             Title: "The Little Prince",
             DateOnly.Parse(reservedOn, CultureInfo.InvariantCulture),
             status,
             priority,
             itemId,
             barcode,
-            lastDay is null ? null : DateOnly.Parse(lastDay, CultureInfo.InvariantCulture));
+            lastDay is null ? null : DateOnly.Parse(lastDay, CultureInfo.InvariantCulture),
+            suspended);
 
-    public static TitleCopy Copy(int itemId, int lost = 0, int withdrawn = 0, int notForLoan = 0, bool checkedOut = true) =>
-        new(Item(itemId), lost, withdrawn, notForLoan, checkedOut);
+    /// <summary>A copy whose barcode is "MO-" and its item number, unless <paramref name="barcode"/> is given.</summary>
+    public static TitleCopy Copy(
+        int itemId,
+        int lost = 0,
+        int withdrawn = 0,
+        int notForLoan = 0,
+        bool checkedOut = true,
+        string? barcode = "") =>
+        new(Item(itemId), lost, withdrawn, notForLoan, checkedOut, barcode == "" ? $"MO-{itemId}" : barcode);
 
     public static ReservationId Id(int value) =>
         ReservationId.TryCreate(value, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(value));

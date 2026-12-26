@@ -87,6 +87,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<PlaceReservationUseCase>();
         services.AddScoped<CancelReservationUseCase>();
         services.AddScoped<ListReadyReservationsUseCase>();
+        services.AddScoped<ListReservationsToFetchUseCase>();
+        services.AddScoped<SetAsideCopyUseCase>();
         services.AddScoped<MembershipReader>();
         services.AddScoped<ListUpgradeOptionsUseCase>();
         services.AddScoped<UpgradeMembershipUseCase>();

@@ -1,8 +1,11 @@
 using Minioasis.Application.Loans.Requests;
+using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.LostLoans.Abstractions;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Renewals.Requests;
+using Minioasis.Application.Renewals.UseCases;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Responses;
@@ -20,21 +23,24 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The check of brief 023 against the test Koha (TS-013), through the use cases, the adapters, and the application's
-/// handlers, as Api resolves them: rule 4 with a copy on the shelf and with a second reservation, a reservation when
-/// every copy is on loan, rule 6 for <c>tooManyReserves</c> with a patron type that allows one reservation, rule 7 for
-/// another patron's reservation and for one that is ready for pickup, a return that makes the book ready for pickup
-/// with the patron type's pickup days and its row in <c>listReadyReservations</c>, and a check-out of that book to its
-/// patron, which fills the reservation. A second check shows that rule 4 and brief 039 read only the holds of the title
-/// itself.
+/// The checks of brief 023 against the test Koha (TS-013), through the use cases, the adapters, and the application's
+/// handlers, as Api resolves them. The first check covers rule 4 with a reservation placed while a copy is on the shelf
+/// and with a second reservation, rule 10 with that title in <c>listReservationsToFetch</c>, rule 11 with
+/// <c>setAsideCopy</c> on that copy and a second press that is refused, a lost copy refused the same way with its
+/// <c>lost_status</c> unchanged, rule 5 with a renewal of a loan of the title while the reservation waits, a reservation
+/// when every copy is on loan, rule 6 for <c>tooManyReserves</c> with a patron type that allows one reservation, rule 7
+/// for another patron's reservation and for one that is ready for pickup, a return that makes a book ready for pickup
+/// with the patron type's pickup days and its row in <c>listReadyReservations</c>, and check-outs that fill the
+/// reservations. A second check shows that rule 4 and brief 039 read only the holds of the title itself, and a third
+/// checks brief 045, rule 6.
 /// </summary>
 /// <remarks>
-/// Koha's REST API cannot delete a patron category (brief 004, part 4), so the check keeps the category
-/// <see cref="Category"/> for itself: it creates the category when the test Koha lacks it, and sets only that
-/// category's rules, through <c>setPatronTypeLimits</c>. It never changes the default rule or a system preference. It
-/// creates its own patrons, titles, and copies, and the clean-up deletes the reservations, returns the copies, and
-/// deletes the copies, the titles, and the patrons. It skips itself when the five MINIOASIS_TEST_KOHA_* variables are
-/// absent.
+/// Koha's REST API cannot delete a patron category (brief 004, part 4), so the checks keep the category
+/// <see cref="Category"/> for themselves: they create the category when the test Koha lacks it, and set only that
+/// category's rules, through <c>setPatronTypeLimits</c>. They never change the default rule or a system preference, and
+/// rely on the test Koha's <c>HoldsAutoFill</c> (<c>koha-config.md</c>). They create their own patrons, titles, and
+/// copies, and the clean-up deletes the reservations, returns the copies, and deletes the copies, the titles, and the
+/// patrons. They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </remarks>
 [Trait("Category", "TestKoha")]
 [Collection(WholeListCollection.Name)]
@@ -51,7 +57,7 @@ public sealed class ReservationTestKohaChecks
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
 
     [Fact]
-    public async Task Rules_023_4_6_7_and_10_reserve_set_aside_list_and_fill_a_reservation()
+    public async Task Rules_023_4_to_7_10_and_11_reserve_on_the_shelf_set_aside_renew_list_and_fill_reservations()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -61,7 +67,7 @@ public sealed class ReservationTestKohaChecks
         await using var returns = new TestKohaReturns(client);
         await using var holds = new TitleHolds(client);
 
-        // Step 10: the patron type allows one reservation and sets the book aside for four days.
+        // Step 10: the patron type allows one reservation and one renewal, and sets the book aside for four days.
         await PreparePatronTypeAsync(host, client);
         var types = await host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
         var type = Assert.Single(types.Value!, candidate => candidate.Id == Category);
@@ -70,77 +76,151 @@ public sealed class ReservationTestKohaChecks
         var borrower = await CreatePatronAsync(client, patrons);
         var reader = await CreatePatronAsync(client, patrons);
         var other = await CreatePatronAsync(client, patrons);
-        var title = await CreateTitleAsync(titles, holds, copies: 2);
-        var firstCopy = title.Copies[0];
-        var secondCopy = title.Copies[1];
+        var third = await CreatePatronAsync(client, patrons);
+        var title = await CreateTitleAsync(titles, holds, copies: 3);
+        var (shelfCopy, lostCopy, lentCopy) = (title.Copies[0], title.Copies[1], title.Copies[2]);
+        await CheckOutAsync(client, returns, lentCopy.ItemId, borrower.Id);
 
-        // Rule 4: while a copy is on the shelf, nothing is written.
-        AssertError(await PlaceAsync(host, reader.Id, title.Id), "reservations.copy_on_shelf");
-        await CheckOutAsync(client, returns, firstCopy.ItemId, borrower.Id);
-        AssertError(await PlaceAsync(host, reader.Id, title.Id), "reservations.copy_on_shelf");
-        Assert.Equal(0, HoldWrites(host));
-
-        // Every copy on loan: the reservation is placed, first in the queue, with the title.
-        await CheckOutAsync(client, returns, secondCopy.ItemId, borrower.Id);
+        // Rule 4: a reservation is placed while two copies are on the shelf, first in the queue, as non-priority (rule 5),
+        // and the answer says that a copy is on the shelf.
         var placed = await PlaceAsync(host, reader.Id, title.Id);
         Assert.True(placed.IsSuccess, $"Expected the reservation, got {placed.Error?.Definition.Code}.");
         var reservation = placed.Value;
-        Assert.Equal((title.Id, title.Name, "queued", (int?)1), (reservation.TitleId, reservation.Title, reservation.State, reservation.QueuePosition));
+        Assert.Equal(
+            (title.Id, title.Name, "queued", (int?)1, true),
+            (reservation.TitleId, reservation.Title, reservation.State, reservation.QueuePosition, reservation.CopyOnShelf));
+        var hold = Assert.Single(await RawHoldsAsync(client, title.Id));
+        Assert.True(hold.GetProperty("non_priority").GetBoolean(), "Koha did not record the reservation as non-priority.");
 
         // Rule 4: a second reservation of the same title is refused by Minioasis, without a write.
         AssertError(await PlaceAsync(host, reader.Id, title.Id), "reservations.already_reserved");
         Assert.Equal(1, HoldWrites(host));
 
-        // Rule 6: the patron type allows one reservation, so Koha refuses another title with tooManyReserves.
+        // Rule 10: the title is in the list to fetch with both copies on the shelf and the reader.
+        var toFetch = await FindToFetchAsync(host, title.Id);
+        Assert.NotNull(toFetch);
+        Assert.Equal(
+            new[] { shelfCopy.Barcode, lostCopy.Barcode }.Order(StringComparer.Ordinal),
+            toFetch.Barcodes.Order(StringComparer.Ordinal));
+        Assert.Equal((title.Name, reader.Id.ToString(CultureInfo.InvariantCulture), reader.CardNumber), (toFetch.Title, toFetch.Patron?.Id, toFetch.Patron?.CardNumber));
+
+        // Rule 5 and decision 11: the borrower renews the loan of the title while the reservation waits.
+        var renewed = await host.Resolve<RenewLoanUseCase>()
+            .ExecuteAsync(
+                new RenewLoanRequest(borrower.Id.ToString(CultureInfo.InvariantCulture), lentCopy.ItemId.ToString(CultureInfo.InvariantCulture)),
+                Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(renewed.IsSuccess, $"Expected the renewal, got {renewed.Error?.Definition.Code}.");
+
+        // Rule 11: a lost copy is refused without a write, and Koha keeps its lost status.
+        await ChangeItemAsync(client, title.Id, lostCopy.ItemId, new
+        {
+            lost_status = 1
+        });
+        AssertError(await SetAsideAsync(host, lostCopy.Barcode), "reservations.cannot_set_aside");
+        Assert.Equal(1, (await RawItemAsync(client, lostCopy.ItemId)).GetProperty("lost_status").GetInt32());
+        Assert.Equal(0, CheckIns(host));
+
+        // Rule 11: the copy on the shelf is set aside for the reader; a second press is refused without a write.
+        var setAside = await SetAsideAsync(host, $" {shelfCopy.Barcode} ");
+        Assert.True(setAside.IsSuccess, $"Expected the copy to be set aside, got {setAside.Error?.Definition.Code}.");
+        Assert.Equal(
+            (shelfCopy.Barcode, reader.Id.ToString(CultureInfo.InvariantCulture), reader.CardNumber, $"Reserve {reader.Surname}"),
+            (setAside.Value.Barcode, setAside.Value.Patron?.Id, setAside.Value.Patron?.CardNumber, setAside.Value.Patron?.Name));
+        AssertError(await SetAsideAsync(host, shelfCopy.Barcode), "reservations.cannot_set_aside");
+        Assert.Equal(1, CheckIns(host));
+        var ready = Assert.Single(await ListAsync(host, reader.Id));
+        Assert.Equal((reservation.Id, "readyForPickup", shelfCopy.Barcode), (ready.Id, ready.State, ready.Barcode));
+
+        // Rule 10: the title has no copy on the shelf any more, so it has left the list to fetch.
+        Assert.Null(await FindToFetchAsync(host, title.Id));
+
+        // The set-aside book is in the list of books ready for pickup, with the patron type's pickup days.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var readyRow = await FindReadyAsync(host, reservation.Id);
+        Assert.Equal((title.Id, shelfCopy.Barcode, reader.CardNumber), (readyRow.TitleId, readyRow.Barcode, readyRow.Patron?.CardNumber));
+        Assert.NotNull(readyRow.ReadySince);
+        Assert.InRange(readyRow.ReadySince.Value, today.AddDays(-1), today.AddDays(1));
+        Assert.Equal(readyRow.ReadySince.Value.AddDays(PickupDays), readyRow.LastDay);
+
+        // Rule 7: a reservation that is ready for pickup is not cancelled, and another patron cannot cancel it.
+        var writesBefore = HoldWrites(host);
+        AssertError(await CancelAsync(host, reader.Id, reservation.Id), "reservations.ready_for_pickup");
+        AssertError(await CancelAsync(host, other.Id, reservation.Id), "reservations.not_found");
+        Assert.Equal(writesBefore, HoldWrites(host));
+
+        // A reservation when every copy is on loan: the other patron reserves a second title whose one copy is lent.
         var secondTitle = await CreateTitleAsync(titles, holds, copies: 1);
-        await CheckOutAsync(client, returns, secondTitle.Copies[0].ItemId, borrower.Id);
+        var secondCopy = secondTitle.Copies[0];
+        await CheckOutAsync(client, returns, secondCopy.ItemId, borrower.Id);
+        var otherPlaced = await PlaceAsync(host, other.Id, secondTitle.Id);
+        Assert.True(otherPlaced.IsSuccess, $"Expected the other patron's reservation, got {otherPlaced.Error?.Definition.Code}.");
+        Assert.Equal(((int?)1, false), (otherPlaced.Value.QueuePosition, otherPlaced.Value.CopyOnShelf));
+
+        // Rule 6: the patron type allows one reservation, so Koha refuses the reader's second title with tooManyReserves.
         AssertError(await PlaceAsync(host, reader.Id, secondTitle.Id), "reservations.limit_reached");
 
-        // Rule 7: another patron cannot cancel the reader's reservation; nothing is written.
-        var otherPlaced = await PlaceAsync(host, other.Id, title.Id);
-        Assert.True(otherPlaced.IsSuccess, $"Expected the second patron's reservation, got {otherPlaced.Error?.Definition.Code}.");
-        Assert.Equal(2, otherPlaced.Value.QueuePosition);
-        AssertError(await CancelAsync(host, other.Id, reservation.Id), "reservations.not_found");
-        Assert.Equal("queued", (await ListAsync(host, reader.Id)).Single().State);
+        // Rule 7: a third patron's queued reservation is cancelled once; a second cancellation finds nothing.
+        var thirdPlaced = await PlaceAsync(host, third.Id, title.Id);
+        Assert.True(thirdPlaced.IsSuccess, $"Expected the third patron's reservation, got {thirdPlaced.Error?.Definition.Code}.");
+        Assert.False(thirdPlaced.Value.CopyOnShelf);
+        AssertError(await CancelAsync(host, other.Id, thirdPlaced.Value.Id), "reservations.not_found");
+        var cancelled = await CancelAsync(host, third.Id, thirdPlaced.Value.Id);
+        Assert.True(cancelled.IsSuccess, $"Expected the cancellation, got {cancelled.Error?.Definition.Code}.");
+        AssertError(await CancelAsync(host, third.Id, thirdPlaced.Value.Id), "reservations.not_found");
 
-        // A return sets the book aside for the reader with the patron type's pickup days.
+        // A return sets the second title's book aside for the other patron with the patron type's pickup days.
         var returned = await host.Resolve<ReturnBookUseCase>()
-            .ExecuteAsync(new ReturnBookRequest(firstCopy.Barcode), Cancellation)
+            .ExecuteAsync(new ReturnBookRequest(secondCopy.Barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(returned.IsSuccess, $"Expected the return, got {returned.Error?.Definition.Code}.");
         Assert.True(returned.Value.Reservation?.SetAside, "Koha did not set the returned book aside.");
-        var ready = Assert.Single(await ListAsync(host, reader.Id));
-        Assert.Equal((reservation.Id, "readyForPickup", (int?)null, firstCopy.Barcode), (ready.Id, ready.State, ready.QueuePosition, ready.Barcode));
+        var returnedRow = await FindReadyAsync(host, otherPlaced.Value.Id);
+        Assert.Equal((secondTitle.Id, secondTitle.Name, secondCopy.Barcode), (returnedRow.TitleId, returnedRow.Title, returnedRow.Barcode));
+        Assert.Equal((other.Id.ToString(CultureInfo.InvariantCulture), other.CardNumber, $"Reserve {other.Surname}"), (returnedRow.Patron?.Id, returnedRow.Patron?.CardNumber, returnedRow.Patron?.Name));
+        Assert.NotNull(returnedRow.ReadySince);
+        Assert.Equal(returnedRow.ReadySince.Value.AddDays(PickupDays), returnedRow.LastDay);
 
-        // The book is in the list of books ready for pickup, with the reader to contact.
-        var row = await FindReadyAsync(host, reservation.Id);
-        Assert.Equal((title.Id, title.Name, firstCopy.Barcode), (row.TitleId, row.Title, row.Barcode));
-        Assert.Equal((reader.Id.ToString(CultureInfo.InvariantCulture), reader.CardNumber, $"Reserve {reader.Surname}"), (row.Patron?.Id, row.Patron?.CardNumber, row.Patron?.Name));
-        Assert.NotNull(row.ReadySince);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        Assert.InRange(row.ReadySince.Value, today.AddDays(-1), today.AddDays(1));
-        Assert.Equal(row.ReadySince.Value.AddDays(PickupDays), row.LastDay);
-        Assert.Equal(row.LastDay, ready.LastDay);
-
-        // Rule 7: a reservation that is ready for pickup is not cancelled.
-        var writesBefore = HoldWrites(host);
-        AssertError(await CancelAsync(host, reader.Id, reservation.Id), "reservations.ready_for_pickup");
-        Assert.Equal(writesBefore, HoldWrites(host));
-
-        // The check-out of the book to the reader fills the reservation.
-        var checkedOut = await host.Resolve<CheckOutBookUseCase>()
-            .ExecuteAsync(new CheckOutBookRequest(reader.Id.ToString(CultureInfo.InvariantCulture), firstCopy.Barcode), Cancellation)
-            .WaitAsync(CheckLimit, Cancellation);
-        Assert.True(checkedOut.IsSuccess, $"Expected the check-out, got {checkedOut.Error?.Definition.Code}.");
+        // The check-outs of the set-aside books to their patrons fill both reservations.
+        await FillAsync(host, returns, reader, shelfCopy);
+        await FillAsync(host, returns, other, secondCopy);
         Assert.Empty(await ListAsync(host, reader.Id));
-        returns.CheckedOut(firstCopy.ItemId);
-
-        // Rule 7: the other patron cancels a queued reservation once; a second cancellation finds nothing.
-        var otherId = otherPlaced.Value.Id;
-        var cancelled = await CancelAsync(host, other.Id, otherId);
-        Assert.True(cancelled.IsSuccess, $"Expected the cancellation, got {cancelled.Error?.Definition.Code}.");
         Assert.Empty(await ListAsync(host, other.Id));
-        AssertError(await CancelAsync(host, other.Id, otherId), "reservations.not_found");
+    }
+
+    /// <summary>
+    /// Brief 045, rule 6: with two copies on the shelf and one reservation in the queue by patron B, patron A checks out
+    /// the first copy without "check out anyway", and B's reservation stays first in the queue; patron C is then refused
+    /// the second copy as reserved, because it is the last copy that B needs.
+    /// </summary>
+    [Fact]
+    public async Task Rule_045_6_a_spare_copy_is_checked_out_without_a_question_and_the_last_one_stays_reserved()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await using var titles = new TestKohaTitles(client);
+        await using var returns = new TestKohaReturns(client);
+        await using var holds = new TitleHolds(client);
+
+        await PreparePatronTypeAsync(host, client);
+        var walkIn = await CreatePatronAsync(client, patrons);
+        var reader = await CreatePatronAsync(client, patrons);
+        var late = await CreatePatronAsync(client, patrons);
+        var title = await CreateTitleAsync(titles, holds, copies: 2);
+        var placed = await PlaceAsync(host, reader.Id, title.Id);
+        Assert.True(placed.IsSuccess, $"Expected the reservation, got {placed.Error?.Definition.Code}.");
+
+        returns.CheckedOut(title.Copies[0].ItemId);
+        var first = await CheckOutBookAsync(host, walkIn.Id, title.Copies[0].Barcode);
+        Assert.True(first.IsSuccess, $"Expected the check-out of the spare copy, got {first.Error?.Definition.Code}.");
+        var queued = Assert.Single(await ListAsync(host, reader.Id));
+        Assert.Equal((placed.Value.Id, "queued", (int?)1), (queued.Id, queued.State, queued.QueuePosition));
+
+        returns.CheckedOut(title.Copies[1].ItemId);
+        AssertError(await CheckOutBookAsync(host, late.Id, title.Copies[1].Barcode), "loans.reserved");
+        Assert.Single(await ListAsync(host, reader.Id));
     }
 
     /// <summary>
@@ -179,7 +259,7 @@ public sealed class ReservationTestKohaChecks
         Assert.DoesNotContain(holdId, exact);
 
         // Rule 4 of brief 023: the shorter number's holds do not hold the reservation; the reserved title's do.
-        var reservations = host.Resolve<IPlaceReservationGateway>();
+        var reservations = host.Resolve<ITitleShelfGateway>();
         var shorterReservations = await reservations.ListTitleReservationsAsync(shorter, Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.DoesNotContain(shorterReservations, reservation => reservation.Id.Value == holdId);
         Assert.All(shorterReservations, reservation => Assert.Equal(shorter.Value, reservation.TitleId));
@@ -215,7 +295,80 @@ public sealed class ReservationTestKohaChecks
             !result.IsSuccess && result.Error.Definition.Code == code,
             $"Expected {code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
-    private static Task<ApplicationResult<PatronReservationResponse>> PlaceAsync(TestKohaHost host, int patronId, string titleId) =>
+    /// <summary>The number of <c>POST /checkins</c> that the application sent.</summary>
+    private static int CheckIns(TestKohaHost host) =>
+        host.Api.Exchanges.Count(exchange => exchange.Method == HttpMethod.Post && exchange.Uri.AbsolutePath.EndsWith("/checkins", StringComparison.Ordinal));
+
+    private static Task<ApplicationResult<SetAsideCopyResponse>> SetAsideAsync(TestKohaHost host, string barcode) =>
+        host.Resolve<SetAsideCopyUseCase>()
+            .ExecuteAsync(new SetAsideCopyRequest(barcode), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+    private static Task<ApplicationResult<LoanResponse>> CheckOutBookAsync(TestKohaHost host, int patronId, string barcode) =>
+        host.Resolve<CheckOutBookUseCase>()
+            .ExecuteAsync(new CheckOutBookRequest(patronId.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+    /// <summary>Checks the set-aside copy out to its patron with the application, which fills the reservation.</summary>
+    private static async Task FillAsync(
+        TestKohaHost host,
+        TestKohaReturns returns,
+        (int Id, string Surname, string? CardNumber) patron,
+        (int ItemId, string Barcode) copy)
+    {
+        returns.CheckedOut(copy.ItemId);
+        var checkedOut = await CheckOutBookAsync(host, patron.Id, copy.Barcode);
+        Assert.True(checkedOut.IsSuccess, $"Expected the check-out, got {checkedOut.Error?.Definition.Code}.");
+    }
+
+    /// <summary>
+    /// Reads the reserved titles with a copy on the shelf page by page, and returns the title's row, or <c>null</c> when
+    /// the title has none.
+    /// </summary>
+    private static async Task<ReservationToFetchResponse?> FindToFetchAsync(TestKohaHost host, string titleId)
+    {
+        for (var page = 1; ; page++)
+        {
+            var result = await host.Resolve<ListReservationsToFetchUseCase>()
+                .ExecuteAsync(new ListReservationsToFetchRequest(page.ToString(CultureInfo.InvariantCulture), "100"), Cancellation)
+                .WaitAsync(CheckLimit, Cancellation);
+            Assert.True(result.IsSuccess, $"Expected the titles to fetch, got {result.Error?.Definition.Code}.");
+            if (result.Value.Titles.FirstOrDefault(row => row.TitleId == titleId) is { } row)
+            {
+                return row;
+            }
+
+            if (page * 100 >= result.Value.Total)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>The title's holds as <c>listHolds</c> from the official contract returns them, matched exactly.</summary>
+    private static async Task<IReadOnlyList<JsonElement>> RawHoldsAsync(HttpClient client, string titleId)
+    {
+        using var response = await client.GetAsync($"holds?biblio_id={titleId}&_match=exact&_per_page=-1", Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return [.. (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).EnumerateArray()];
+    }
+
+    /// <summary>The item as <c>getItem</c> from the official contract returns it.</summary>
+    private static async Task<JsonElement> RawItemAsync(HttpClient client, int itemId)
+    {
+        using var response = await client.GetAsync($"items/{itemId}", Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+    }
+
+    /// <summary>Changes the item with <c>updateBiblioItem</c> from the official contract, without the application.</summary>
+    private static async Task ChangeItemAsync(HttpClient client, string titleId, int itemId, object change)
+    {
+        using var response = await client.PutAsJsonAsync($"biblios/{titleId}/items/{itemId}", change, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private static Task<ApplicationResult<PlacedReservationResponse>> PlaceAsync(TestKohaHost host, int patronId, string titleId) =>
         host.Resolve<PlaceReservationUseCase>()
             .ExecuteAsync(new PlaceReservationRequest(patronId.ToString(CultureInfo.InvariantCulture), titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

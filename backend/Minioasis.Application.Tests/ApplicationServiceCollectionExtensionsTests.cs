@@ -88,6 +88,8 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(PlaceReservationUseCase))]
     [InlineData(typeof(CancelReservationUseCase))]
     [InlineData(typeof(ListReadyReservationsUseCase))]
+    [InlineData(typeof(ListReservationsToFetchUseCase))]
+    [InlineData(typeof(SetAsideCopyUseCase))]
     public void Registers_each_reservation_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();

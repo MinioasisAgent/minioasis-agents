@@ -15,20 +15,23 @@ using Minioasis.Application.Titles.Models;
 namespace Minioasis.Application.Reservations.UseCases;
 
 /// <summary>
-/// Reserves a title for a patron (brief 023, part 3, rules 1 to 6).
+/// Reserves a title for a patron (brief 023, part 3, rules 1 to 6), and says whether a copy of the title is on the
+/// shelf (rule 10; part 2, step 3).
 /// </summary>
 /// <remarks>
 /// The request is checked without a call to Koha (rule 1). Three reads follow, each of which can end the request
-/// before anything is written: the patron (rule 2; brief 030, rule 3, which also reads the deposit and the balance), the title's copies (rule 3), and the title's current reservations
-/// (rule 4). Minioasis checks a copy on the shelf itself, because Koha's <c>POST /holds</c> ignores the rule
-/// <c>onshelfholds</c> (decision 3). The gateway then makes the one write, which is never repeated (part 5; EX-010).
+/// before anything is written: the patron (rule 2; brief 030, rule 3, which also reads the deposit and the balance), the
+/// title's copies (rule 3), and the title's current reservations (rule 4). A copy on the shelf does not stop the
+/// reservation (decision 3); the same reads tell whether there is one. The gateway then makes the one write, which is
+/// never repeated (part 5; EX-010). The Telegram bot uses this use case too (brief 038, rule 4).
 /// </remarks>
 public sealed class PlaceReservationUseCase(
     IGetPatronGateway patrons,
     PatronStanding standing,
-    IPlaceReservationGateway reservations) : IUseCase<PlaceReservationRequest, PatronReservationResponse>
+    ITitleShelfGateway shelf,
+    IPlaceReservationGateway reservations) : IUseCase<PlaceReservationRequest, PlacedReservationResponse>
 {
-    public async Task<ApplicationResult<PatronReservationResponse>> ExecuteAsync(
+    public async Task<ApplicationResult<PlacedReservationResponse>> ExecuteAsync(
         PlaceReservationRequest request,
         CancellationToken cancellationToken)
     {
@@ -64,7 +67,7 @@ public sealed class PlaceReservationUseCase(
             return Failure(ReservationErrorDefinitions.PatronExpired);
         }
 
-        var copies = await reservations.ListTitleCopiesAsync(titleId, cancellationToken);
+        var copies = await shelf.ListTitleCopiesAsync(titleId, cancellationToken);
         if (copies is null)
         {
             return Failure(ReservationErrorDefinitions.TitleNotFound);
@@ -75,16 +78,7 @@ public sealed class PlaceReservationUseCase(
             return Failure(ReservationErrorDefinitions.NoCopies);
         }
 
-        var titleReservations = await reservations.ListTitleReservationsAsync(titleId, cancellationToken);
-        // Rule 4: a copy is on the shelf when it can be lent, is not checked out, and no current reservation of the
-        // title names it.
-        if (copies.Copies.Any(copy => ReservationRules.CanBeLent(copy)
-            && !copy.CheckedOut
-            && !titleReservations.Any(reservation => reservation.ItemId == copy.ItemId.Value)))
-        {
-            return Failure(ReservationErrorDefinitions.CopyOnShelf);
-        }
-
+        var titleReservations = await shelf.ListTitleReservationsAsync(titleId, cancellationToken);
         if (titleReservations.Any(reservation => reservation.PatronId == patronId))
         {
             return Failure(ReservationErrorDefinitions.AlreadyReserved);
@@ -93,7 +87,10 @@ public sealed class PlaceReservationUseCase(
         var placed = await reservations.PlaceReservationAsync(patronId, titleId, cancellationToken);
         if (placed.IsPlaced)
         {
-            return ApplicationResult<PatronReservationResponse>.Success(ReservationRules.ToResponse(placed.Reservation, copies.Title));
+            var copyOnShelf = copies.Copies.Any(copy => ReservationRules.IsOnShelf(copy, titleReservations));
+            return ApplicationResult<PlacedReservationResponse>.Success(PlacedReservationResponse.From(
+                ReservationRules.ToResponse(placed.Reservation, copies.Title),
+                copyOnShelf));
         }
 
         return placed.Outcome switch
@@ -110,11 +107,11 @@ public sealed class PlaceReservationUseCase(
         };
     }
 
-    private static ApplicationResult<PatronReservationResponse> Failure(ApplicationErrorDefinition definition) =>
+    private static ApplicationResult<PlacedReservationResponse> Failure(ApplicationErrorDefinition definition) =>
         Failure(definition, ReservationRules.NoMetadata);
 
-    private static ApplicationResult<PatronReservationResponse> Failure(
+    private static ApplicationResult<PlacedReservationResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronReservationResponse>.Failure(new ApplicationError(definition, metadata));
+        ApplicationResult<PlacedReservationResponse>.Failure(new ApplicationError(definition, metadata));
 }

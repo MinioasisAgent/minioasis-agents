@@ -11,6 +11,7 @@ using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Shared.Models;
 using System.Net;
 using System.Text;
@@ -20,7 +21,7 @@ using Xunit;
 namespace Minioasis.Api.Tests.Reservations.Endpoints;
 
 /// <summary>
-/// The four reservation routes of brief 023 through the real endpoints, mapper, and use cases, with only the gateways
+/// The six reservation routes of brief 023 through the real endpoints, mapper, and use cases, with only the gateways
 /// replaced (TS-005).
 /// </summary>
 public sealed class ReservationEndpointsTests
@@ -72,7 +73,7 @@ public sealed class ReservationEndpointsTests
             response,
             """
             { "id": "36", "titleId": "977", "title": "The Little Prince", "reservedOn": "2026-12-11", "state": "queued",
-              "queuePosition": 2, "barcode": null, "lastDay": null }
+              "queuePosition": 2, "barcode": null, "lastDay": null, "copyOnShelf": false }
             """);
         Assert.Equal(977, koha.LastTitleId!.Value);
         Assert.Equal(1, koha.Writes);
@@ -294,25 +295,184 @@ public sealed class ReservationEndpointsTests
     }
 
     [Fact]
-    public async Task Rules_023_3_and_4_return_409_for_no_copies_and_for_a_copy_on_the_shelf_without_a_write()
+    public async Task Rule_023_3_returns_409_for_no_copies_without_a_write()
     {
         var noCopies = new FakeReservationGateways { Copies = new TitleCopies(null, []) };
+        await using var factory = HostWith(noCopies);
+
+        using var response = await PlaceAsync(factory, "42", """{"titleId":"977"}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "reservations.no_copies", "No copies", "This title has no copies that can be checked out.");
+        Assert.Equal(0, noCopies.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_023_4_a_copy_on_the_shelf_is_reserved_and_the_answer_says_so()
+    {
         var onShelf = new FakeReservationGateways
+        {
+            Copies = new TitleCopies("The Little Prince", [FakeReservationGateways.Copy(1010, checkedOut: false)]),
+        };
+        await using var factory = HostWith(onShelf);
+
+        using var response = await PlaceAsync(factory, "42", """{"titleId":"977"}""");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+        Assert.True(body["copyOnShelf"]!.GetValue<bool>());
+        Assert.Equal(1, onShelf.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_023_10_lists_the_titles_to_fetch_with_their_copies_on_the_shelf_and_the_first_patron()
+    {
+        var koha = new FakeReservationGateways
         {
             Copies = new TitleCopies(
                 "The Little Prince",
-                [new TitleCopy(Minioasis.Application.Items.Models.ItemId.TryCreate(1010, out var item) ? item : throw new InvalidOperationException(), 0, 0, 0, CheckedOut: false)]),
+                [FakeReservationGateways.Copy(1010, checkedOut: true), FakeReservationGateways.Copy(1012, checkedOut: false)]),
+            AllReservations =
+            [
+                new ReservationWithPatron(
+                    FakeReservationGateways.Reservation(36),
+                    new ReturnPatron(PatronId.TryCreate(42, out var patron) ? patron : throw new InvalidOperationException(), "1043", "Mei Ling", "Tan")),
+            ],
         };
-        await using var noCopiesHost = HostWith(noCopies);
-        await using var onShelfHost = HostWith(onShelf);
+        await using var factory = HostWith(koha);
 
-        using var first = await PlaceAsync(noCopiesHost, "42", """{"titleId":"977"}""");
-        using var second = await PlaceAsync(onShelfHost, "42", """{"titleId":"977"}""");
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/reservations/to-fetch?page=1&pageSize=20", TestContext.Current.CancellationToken);
 
-        await ProblemAssert.HasShapeAsync(first, HttpStatusCode.Conflict, "reservations.no_copies", "No copies", "This title has no copies that can be checked out.");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await AssertJsonAsync(
+            response,
+            """
+            {
+              "total": 1,
+              "titles": [
+                { "titleId": "977", "title": "The Little Prince", "barcodes": ["MO-1012"],
+                  "patron": { "id": "42", "cardNumber": "1043", "name": "Mei Ling Tan" }, "reservedOn": "2026-12-11" }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?page=0&pageSize=20")]
+    [InlineData("?page=1&pageSize=101")]
+    public async Task Rule_023_1_an_invalid_page_of_the_titles_to_fetch_is_400_without_calling_koha(string query)
+    {
+        var koha = new FakeReservationGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().GetAsync($"/api/v1/reservations/to-fetch{query}", TestContext.Current.CancellationToken);
+
         await ProblemAssert.HasShapeAsync(
-            second, HttpStatusCode.Conflict, "reservations.copy_on_shelf", "Copy on the shelf", "A copy of this title is on the shelf. Check out that copy instead.");
-        Assert.Equal(0, noCopies.Writes + onShelf.Writes);
+            response, HttpStatusCode.BadRequest, "reservations.invalid_page", "Invalid page", "The page must be at least 1, and the page size from 1 to 100.");
+        Assert.Equal(0, koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_023_9_a_failure_of_koha_in_the_list_to_fetch_is_masked()
+    {
+        var koha = new FakeReservationGateways
+        {
+            AllReservations = [new ReservationWithPatron(FakeReservationGateways.Reservation(36), null)],
+            ShelfFailure = KohaFailure.Unavailable(),
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/reservations/to-fetch?page=1&pageSize=20", TestContext.Current.CancellationToken);
+
+        await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Fact]
+    public async Task Rule_023_11_sets_a_copy_aside_and_answers_200_with_the_barcode_and_the_patron()
+    {
+        var koha = new FakeReservationGateways
+        {
+            TitleReservations = [FakeReservationGateways.Reservation(36)],
+            SetAside = SetAsideCopyGatewayResult.SetAsideFor(
+                new ReturnPatron(PatronId.TryCreate(42, out var patron) ? patron : throw new InvalidOperationException(), "1043", "Mei Ling", "Tan")),
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await SetAsideAsync(factory, """{"barcode":" MO-1012 "}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await AssertJsonAsync(response, """{ "barcode": "MO-1012", "patron": { "id": "42", "cardNumber": "1043", "name": "Mei Ling Tan" } }""");
+        Assert.Equal(1, koha.Writes);
+    }
+
+    [Theory]
+    [InlineData("""{}""")]
+    [InlineData("""{"barcode":12}""")]
+    [InlineData("""{"barcode":"MO-1012","itemId":3}""")]
+    [InlineData("""[]""")]
+    public async Task Rule_023_11_a_body_that_is_not_an_object_with_a_string_barcode_is_an_invalid_request(string body)
+    {
+        var koha = new FakeReservationGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await SetAsideAsync(factory, body);
+
+        await ProblemAssert.IsInvalidRequestAsync(response);
+        Assert.Equal(0, koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_023_11_an_empty_barcode_is_400_invalid_barcode_without_calling_koha()
+    {
+        var koha = new FakeReservationGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await SetAsideAsync(factory, """{"barcode":"   "}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.BadRequest, "reservations.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters.");
+        Assert.Equal(0, koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_023_11_a_barcode_that_no_copy_has_is_404_copy_not_found()
+    {
+        var koha = new FakeReservationGateways { FoundCopy = null };
+        await using var factory = HostWith(koha);
+
+        using var response = await SetAsideAsync(factory, """{"barcode":"MO-9"}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.NotFound, "reservations.copy_not_found", "Copy not found", "No copy has the barcode MO-9.");
+        Assert.Equal(0, koha.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_023_11_a_copy_that_cannot_be_set_aside_is_409_without_a_write()
+    {
+        var koha = new FakeReservationGateways { TitleReservations = [] };
+        await using var factory = HostWith(koha);
+
+        using var response = await SetAsideAsync(factory, """{"barcode":"MO-1012"}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.Conflict,
+            "reservations.cannot_set_aside",
+            "Cannot set aside",
+            "The copy MO-1012 cannot be set aside now. The lists below show the current state.");
+        Assert.Equal(0, koha.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_023_9_a_failure_of_koha_before_set_aside_is_masked_and_nothing_is_written()
+    {
+        var koha = new FakeReservationGateways { ShelfFailure = KohaFailure.Unavailable() };
+        await using var factory = HostWith(koha);
+
+        using var response = await SetAsideAsync(factory, """{"barcode":"MO-1012"}""");
+
+        await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.ServiceUnavailable);
+        Assert.Equal(0, koha.Writes);
     }
 
     [Fact]
@@ -327,8 +487,13 @@ public sealed class ReservationEndpointsTests
         using var placed = await client.PostAsync("/api/v1/patrons/42/reservations", content, TestContext.Current.CancellationToken);
         using var cancelled = await client.DeleteAsync("/api/v1/patrons/42/reservations/36", TestContext.Current.CancellationToken);
         using var ready = await client.GetAsync("/api/v1/reservations/ready?page=1&pageSize=20", TestContext.Current.CancellationToken);
+        using var toFetch = await client.GetAsync("/api/v1/reservations/to-fetch?page=1&pageSize=20", TestContext.Current.CancellationToken);
+        using var copy = new StringContent("""{"barcode":"MO-1012"}""", Encoding.UTF8, "application/json");
+        using var setAside = await client.PostAsync("/api/v1/reservations/set-aside", copy, TestContext.Current.CancellationToken);
 
-        Assert.All(new[] { listed, placed, cancelled, ready }, response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+        Assert.All(
+            new[] { listed, placed, cancelled, ready, toFetch, setAside },
+            response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
         Assert.Equal(0, koha.Calls);
     }
 
@@ -344,14 +509,20 @@ public sealed class ReservationEndpointsTests
         {
             services.RemoveAll<IGetPatronGateway>();
             services.RemoveAll<IListPatronReservationsGateway>();
+            services.RemoveAll<ITitleShelfGateway>();
             services.RemoveAll<IPlaceReservationGateway>();
             services.RemoveAll<ICancelReservationGateway>();
             services.RemoveAll<IListReadyReservationsGateway>();
+            services.RemoveAll<IListReservationsToFetchGateway>();
+            services.RemoveAll<ISetAsideCopyGateway>();
             services.AddSingleton<IGetPatronGateway>(koha);
             services.AddSingleton<IListPatronReservationsGateway>(koha);
+            services.AddSingleton<ITitleShelfGateway>(koha);
             services.AddSingleton<IPlaceReservationGateway>(koha);
             services.AddSingleton<ICancelReservationGateway>(koha);
             services.AddSingleton<IListReadyReservationsGateway>(koha);
+            services.AddSingleton<IListReservationsToFetchGateway>(koha);
+            services.AddSingleton<ISetAsideCopyGateway>(koha);
             services.AddStanding(standing ?? new());
         });
 
@@ -359,5 +530,11 @@ public sealed class ReservationEndpointsTests
     {
         var content = new StringContent(body, Encoding.UTF8, "application/json");
         return factory.CreateStaffClient().PostAsync($"/api/v1/patrons/{id}/reservations", content, TestContext.Current.CancellationToken);
+    }
+
+    private static Task<HttpResponseMessage> SetAsideAsync(ApiTestHostFactory factory, string body)
+    {
+        var content = new StringContent(body, Encoding.UTF8, "application/json");
+        return factory.CreateStaffClient().PostAsync("/api/v1/reservations/set-aside", content, TestContext.Current.CancellationToken);
     }
 }

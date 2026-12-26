@@ -63,6 +63,7 @@ public sealed class MinioasisBotTests : IDisposable
         services.AddSingleton<IMembershipGateway>(koha);
         services.AddSingleton<IFindItemByBarcodeGateway>(koha);
         services.AddSingleton<IRenewLoanGateway>(koha);
+        services.AddSingleton<ITitleShelfGateway>(koha);
         services.AddSingleton<IPlaceReservationGateway>(koha);
         services.AddSingleton<IListMaterialTypesGateway>(koha);
         services.AddSingleton<ISearchCatalogueListGateway>(koha);
@@ -231,7 +232,6 @@ public sealed class MinioasisBotTests : IDisposable
     [InlineData("renewals.patron_blocked", "Please contact the library.")]
     [InlineData("reservations.patron_blocked", "Please contact the library.")]
     [InlineData("reservations.already_reserved", "You have already reserved this book.")]
-    [InlineData("reservations.copy_on_shelf", "A copy is on the shelf. Please borrow it at the library.")]
     [InlineData("reservations.limit_reached", "You have reached your reservation limit.")]
     [InlineData("reservations.no_copies", "This book has no copies.")]
     [InlineData("renewals.refused", "Please contact the library.")]
@@ -427,6 +427,19 @@ public sealed class MinioasisBotTests : IDisposable
     public async Task Reserve_this_book_reserves_for_the_linked_patron()
     {
         await chats.AddAsync(10, 77, Now, CancellationToken.None);
+
+        await PressAsync(10, 3, "reserve:5");
+
+        Assert.Equal([MinioasisBot.Reserved], telegram.TextsTo(10));
+        Assert.Equal([(77, 5)], koha.PlacementsAsked);
+    }
+
+    [Fact]
+    public async Task Reserve_this_book_reserves_a_title_whose_copy_is_on_the_shelf()
+    {
+        // Brief 023, decision 3, through the same use case as the staff screens (brief 038, rule 4).
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.CopyOnShelf = true;
 
         await PressAsync(10, 3, "reserve:5");
 

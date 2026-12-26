@@ -562,10 +562,6 @@
     "title": "No copies",
     "detail": "This title has no copies that can be checked out."
   },
-  "reservations.copy_on_shelf": {
-    "title": "Copy on the shelf",
-    "detail": "A copy of this title is on the shelf. Check out that copy instead."
-  },
   "reservations.already_reserved": {
     "title": "Already reserved",
     "detail": "This patron has already reserved this title."
@@ -589,6 +585,18 @@
   "reservations.ready_for_pickup": {
     "title": "Ready for pickup",
     "detail": "This book is waiting for the patron. The reservation ends after its last day."
+  },
+  "reservations.invalid_barcode": {
+    "title": "Invalid barcode",
+    "detail": "The barcode must have from 1 to 32 characters."
+  },
+  "reservations.copy_not_found": {
+    "title": "Copy not found",
+    "detail": "No copy has the barcode {barcode}."
+  },
+  "reservations.cannot_set_aside": {
+    "title": "Cannot set aside",
+    "detail": "The copy {barcode} cannot be set aside now. The lists below show the current state."
   },
   "catalogue_lists.invalid_search": {
     "title": "Invalid search",
