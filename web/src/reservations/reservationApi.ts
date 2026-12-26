@@ -1,12 +1,14 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
 import {
-  type PatronReservation,
   type PatronReservations,
+  type PlacedReservation,
   type ReadyReservationPage,
+  type ReservationsToFetchPage,
+  type SetAsideCopy,
 } from "./answers";
 
-/** The four calls of brief 023, through the one API client (FE-005). */
+/** The six calls of brief 023, through the one API client (FE-005). */
 
 /** Reads the patron's current reservations, oldest first (step 1). */
 export function loadPatronReservations(
@@ -29,7 +31,7 @@ export function loadPatronReservations(
 export function placeReservation(
   id: string,
   titleId: string,
-): Promise<Outcome<PatronReservation>> {
+): Promise<Outcome<PlacedReservation>> {
   return settle(() =>
     api.POST("/api/v1/patrons/{id}/reservations", {
       params: { path: { id } },
@@ -57,5 +59,25 @@ export function loadReadyReservations(
 ): Promise<Outcome<ReadyReservationPage>> {
   return settle(() =>
     api.GET("/api/v1/reservations/ready", { params: { query }, signal }),
+  );
+}
+
+/** Reads one page of the reserved titles that have a copy on the shelf, oldest reservation first (step 11). */
+export function loadReservationsToFetch(
+  query: { page: number; pageSize: number },
+  signal: AbortSignal,
+): Promise<Outcome<ReservationsToFetchPage>> {
+  return settle(() =>
+    api.GET("/api/v1/reservations/to-fetch", { params: { query }, signal }),
+  );
+}
+
+/**
+ * Sets the copy `barcode` aside for the first patron in its title's queue
+ * (step 12). Like `placeReservation`, it takes no abort signal.
+ */
+export function setAsideCopy(barcode: string): Promise<Outcome<SetAsideCopy>> {
+  return settle(() =>
+    api.POST("/api/v1/reservations/set-aside", { body: { barcode } }),
   );
 }

@@ -1,26 +1,62 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
+import { CircleCheckIcon } from "lucide-react";
+import type { Outcome } from "@/api/settle";
+import { FailureAlert } from "@/components/FailureAlert";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
-import { TableBody, TableCell, TableRow } from "@/components/ui/table";
-import { shownData } from "@/lib/load";
-import { usePagedLoad } from "@/lib/useLoad";
-import { useWindowPageSize } from "@/lib/useWindowPageSize";
-import type { ReadyReservationPage } from "@/reservations/answers";
-import { loadReadyReservations } from "@/reservations/reservationApi";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { shownData, type Loaded } from "@/lib/load";
+import { usePagedLoad, type Paged } from "@/lib/useLoad";
+import { useWindowPageSize } from "@/lib/useWindowPageSize";
+import type {
+  ReadyReservationPage,
+  ReservationsToFetchPage,
+} from "@/reservations/answers";
+import {
+  loadReadyReservations,
+  loadReservationsToFetch,
+  setAsideCopy,
+} from "@/reservations/reservationApi";
+import {
+  actionView,
+  checkListsSentence,
   noReadyMessage,
+  noToFetchMessage,
   readyIntro,
   readyRows,
   readyTotalLine,
+  setAsideLine,
+  setAsideQuestion,
+  takeCopyFirstSentence,
+  toFetchIntro,
+  toFetchRows,
+  toFetchTotalLine,
+  type ActionView,
+  type ToFetchRow,
 } from "@/reservations/reservations";
 
 /**
- * A row holds one line of text: the line (20px), the cell's 6px above and
- * below it (brief 015, part 2, step 2), and the row's 1px line.
+ * A row of "Ready for pickup" holds one line of text: the line (20px), the
+ * cell's 6px above and below it (brief 015, part 2, step 2), and the row's
+ * 1px line.
  */
-const rowHeight = 20 + 2 * 6 + 1;
+const readyRowHeight = 20 + 2 * 6 + 1;
+
+/** A row of "To fetch from the shelf" holds the small button "Set aside" (32px), the cell's 6px above and below, and the row's line. */
+const toFetchRowHeight = 32 + 2 * 6 + 1;
 
 /** The columns of "Ready for pickup", each as wide as its content (FE-009). */
 const readyColumns: TableColumn[] = [
@@ -32,21 +68,143 @@ const readyColumns: TableColumn[] = [
   { key: "lastDay", header: "Last day" },
 ];
 
+/** The columns of "To fetch from the shelf", each as wide as its content (FE-009). */
+const toFetchColumns: TableColumn[] = [
+  { key: "title", header: "Title" },
+  { key: "copies", header: "Copies on the shelf" },
+  { key: "patron", header: "Patron" },
+  { key: "reservedOn", header: "Reserved on" },
+];
+
 function loadReadyPage(page: number, pageSize: number, signal: AbortSignal) {
   return loadReadyReservations({ page, pageSize }, signal);
 }
 
+function loadToFetchPage(page: number, pageSize: number, signal: AbortSignal) {
+  return loadReservationsToFetch({ page, pageSize }, signal);
+}
+
+/** The copy whose "Set aside" asks first (step 12), with the row's patron for the question. */
+interface CopyToSetAside {
+  barcode: string;
+  patron: string;
+}
+
 /**
  * The page "Ready for pickup", `/ready-for-pickup` (brief 023, part 2,
- * steps 7 to 9): one page of the books that Koha has set aside, earliest
- * last day first, sized to the window (FE-008).
+ * steps 7 to 9 and 11 to 13): the panel that says what the last "Set aside"
+ * did, the reserved titles that staff fetch from the shelf, and the books
+ * that Koha has set aside. Each list is one page, sized to the window
+ * from its own top (FE-008).
  */
 export function ReadyForPickupPage() {
+  const toFetch = usePagedList(loadToFetchPage, toFetchRowHeight);
+  const ready = usePagedList(loadReadyPage, readyRowHeight);
+  const [view, setView] = useState<ActionView>({ kind: "none" });
+  // The barcode whose request runs, whose button reads "Setting aside…".
+  const [pending, setPending] = useState<string>();
+  // The copy whose "Set aside" asks first. It stays set while the dialog
+  // closes, so that the question keeps its text.
+  const [toSetAside, setToSetAside] = useState<CopyToSetAside>();
+  const [asking, setAsking] = useState(false);
+  // Set at once, so that while one request runs every "Set aside" ignores a
+  // press (step 12, FE-007).
+  const running = useRef(false);
+
+  async function setAside(barcode: string) {
+    if (running.current) {
+      return;
+    }
+    running.current = true;
+    setView({ kind: "none" });
+    setPending(barcode);
+    const outcome = await setAsideCopy(barcode);
+    running.current = false;
+    setPending(undefined);
+    setView(actionView(outcome, setAsideLine));
+    toFetch.reload();
+    ready.reload();
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-page-title">Ready for pickup</h1>
+      <SetAsidePanel view={view} />
+      <ToFetchSection
+        list={toFetch.state}
+        listArea={toFetch.listArea}
+        pending={pending}
+        onPage={toFetch.setPage}
+        onTryAgain={toFetch.reload}
+        onSetAside={(row, barcode) => {
+          if (!running.current) {
+            setToSetAside({ barcode, patron: row.patron.text });
+            setAsking(true);
+          }
+        }}
+      />
+      <ReadySection
+        list={ready.state}
+        listArea={ready.listArea}
+        onPage={ready.setPage}
+        onTryAgain={ready.reload}
+      />
+      <Dialog
+        open={asking}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAsking(false);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {setAsideQuestion(
+                toSetAside?.barcode ?? "",
+                toSetAside?.patron ?? "",
+              )}
+            </DialogTitle>
+            <DialogDescription>{takeCopyFirstSentence}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancel
+            </DialogClose>
+            <Button
+              onClick={() => {
+                setAsking(false);
+                if (toSetAside !== undefined) {
+                  void setAside(toSetAside.barcode);
+                }
+              }}
+            >
+              Set aside
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/**
+ * One paged list of the page: page 1 when it opens, with as many rows of
+ * `rowHeight` pixels as fit between its top and the bottom of the window. A
+ * changed size starts again at page 1 (FE-008).
+ */
+function usePagedList<T>(
+  load: (
+    page: number,
+    pageSize: number,
+    signal: AbortSignal,
+  ) => Promise<Outcome<T>>,
+  rowHeight: number,
+) {
   const [pageSize, setPageSize] = useState<number>();
   const listArea = useRef<HTMLDivElement>(null);
-  const { state, setPage, reload } = usePagedLoad(loadReadyPage, pageSize);
+  const { state, setPage, reload } = usePagedLoad(load, pageSize);
 
-  // The page size fits the window; a changed size starts again at page 1 (FE-008).
   useWindowPageSize(listArea, rowHeight, (size) => {
     if (size !== pageSize) {
       setPageSize(size);
@@ -54,11 +212,173 @@ export function ReadyForPickupPage() {
     }
   });
 
-  const shown = shownData(state);
+  return { state, listArea, setPage, reload };
+}
+
+/** What the last "Set aside" did (step 12). */
+function SetAsidePanel({ view }: { view: ActionView }) {
+  switch (view.kind) {
+    case "none":
+      return null;
+    case "done":
+      return (
+        <Alert role="status" variant="success" className="max-w-2xl">
+          <CircleCheckIcon aria-hidden="true" />
+          <AlertTitle className="font-bold">{view.line}</AlertTitle>
+        </Alert>
+      );
+    case "refused":
+      return <FailureAlert failure={view.failure} />;
+    case "failed":
+      return (
+        <FailureAlert failure={view.failure}>
+          <AlertDescription>{checkListsSentence}</AlertDescription>
+        </FailureAlert>
+      );
+  }
+}
+
+/** "To fetch from the shelf": one page of the reserved titles with a copy on the shelf (steps 11 to 13). */
+function ToFetchSection({
+  list,
+  listArea,
+  pending,
+  onPage,
+  onTryAgain,
+  onSetAside,
+}: {
+  list: Loaded<Paged<ReservationsToFetchPage>>;
+  listArea: RefObject<HTMLDivElement | null>;
+  pending: string | undefined;
+  onPage: (page: number) => void;
+  onTryAgain: () => void;
+  onSetAside: (row: ToFetchRow, barcode: string) => void;
+}) {
+  const headingId = useId();
+  const shown = shownData(list);
 
   let content;
-  if (state.state === "failed") {
-    content = <LoadFailure failure={state.failure} onTryAgain={reload} />;
+  if (list.state === "failed") {
+    content = <LoadFailure failure={list.failure} onTryAgain={onTryAgain} />;
+  } else if (shown === undefined) {
+    // Before the first page arrives, the table shows its headings and no row.
+    content = (
+      <ToFetchTable rows={[]} busy pending={pending} onSetAside={onSetAside} />
+    );
+  } else if (shown.total === 0) {
+    content = <p className="text-body">{noToFetchMessage}</p>;
+  } else {
+    content = (
+      <div className="flex flex-col gap-3">
+        <ToFetchTable
+          rows={toFetchRows(shown.titles)}
+          busy={list.state === "loading"}
+          pending={pending}
+          onSetAside={onSetAside}
+        />
+        <PagingLine
+          list={{ ...shown, rowCount: shown.titles.length }}
+          onPage={onPage}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+      <div className="flex items-baseline gap-4">
+        <h2 id={headingId} className="text-section-title">
+          To fetch from the shelf
+        </h2>
+        {shown !== undefined && (
+          <p className="text-body font-medium tabular-nums">
+            {toFetchTotalLine(shown.total)}
+          </p>
+        )}
+      </div>
+      <p className="max-w-3xl text-body text-muted-foreground">
+        {toFetchIntro}
+      </p>
+      <div ref={listArea}>{content}</div>
+    </section>
+  );
+}
+
+function ToFetchTable({
+  rows,
+  busy,
+  pending,
+  onSetAside,
+}: {
+  rows: ToFetchRow[];
+  busy: boolean;
+  pending: string | undefined;
+  onSetAside: (row: ToFetchRow, barcode: string) => void;
+}) {
+  return (
+    <ResizableTable
+      storageKey="toFetchFromShelf"
+      columns={toFetchColumns}
+      aria-busy={busy || undefined}
+    >
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.key}>
+            <TableCell className="font-medium">
+              <LinkedText cell={row.title} />
+            </TableCell>
+            <TableCell>
+              <div className="flex items-center gap-4">
+                {row.copies.map((copy) => (
+                  <span
+                    key={copy.barcode}
+                    className="flex items-center gap-2 tabular-nums"
+                  >
+                    <LinkedText cell={copy.barcodeLink} />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        onSetAside(row, copy.barcode);
+                      }}
+                    >
+                      {pending === copy.barcode
+                        ? "Setting aside…"
+                        : "Set aside"}
+                    </Button>
+                  </span>
+                ))}
+              </div>
+            </TableCell>
+            <TableCell className="tabular-nums">
+              <LinkedText cell={row.patron} />
+            </TableCell>
+            <TableCell className="tabular-nums">{row.reservedOn}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </ResizableTable>
+  );
+}
+
+/** "Ready for pickup": one page of the books that Koha has set aside, earliest last day first (steps 7 to 9). */
+function ReadySection({
+  list,
+  listArea,
+  onPage,
+  onTryAgain,
+}: {
+  list: Loaded<Paged<ReadyReservationPage>>;
+  listArea: RefObject<HTMLDivElement | null>;
+  onPage: (page: number) => void;
+  onTryAgain: () => void;
+}) {
+  const headingId = useId();
+  const shown = shownData(list);
+
+  let content;
+  if (list.state === "failed") {
+    content = <LoadFailure failure={list.failure} onTryAgain={onTryAgain} />;
   } else if (shown === undefined) {
     // Before the first page arrives, the table shows its headings and no row.
     content = <ReadyTable shown={undefined} busy />;
@@ -67,19 +387,21 @@ export function ReadyForPickupPage() {
   } else {
     content = (
       <div className="flex flex-col gap-3">
-        <ReadyTable shown={shown} busy={state.state === "loading"} />
+        <ReadyTable shown={shown} busy={list.state === "loading"} />
         <PagingLine
           list={{ ...shown, rowCount: shown.reservations.length }}
-          onPage={setPage}
+          onPage={onPage}
         />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex items-baseline gap-4">
-        <h1 className="text-page-title">Ready for pickup</h1>
+        <h2 id={headingId} className="text-section-title">
+          Ready for pickup
+        </h2>
         {shown !== undefined && (
           <p className="text-body font-medium tabular-nums">
             {readyTotalLine(shown.total)}
@@ -88,7 +410,7 @@ export function ReadyForPickupPage() {
       </div>
       <p className="max-w-3xl text-body text-muted-foreground">{readyIntro}</p>
       <div ref={listArea}>{content}</div>
-    </div>
+    </section>
   );
 }
 
