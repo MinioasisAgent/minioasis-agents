@@ -60,7 +60,10 @@ test("a cover is scaled to a longer side of at most 800 and 240 pixels, keeping 
   expect(scaledSize(10000, 10, thumbnail)).toEqual({ width: 240, height: 1 });
 });
 
-test("creates the standard image at quality 85 and the thumbnail at quality 75, and frees the picture", async () => {
+/** Every quality in percent that is tried when no image fits: lossless (100), then 99, 95, 90, ..., 50. */
+const allQualities = [100, 99, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50];
+
+test("creates each image lossless first and keeps it when it fits, and frees the picture", async () => {
   const { tools, drawn, encoded, release } = fakeTools(
     { width: 3000, height: 4000 },
     () => 1000,
@@ -74,28 +77,31 @@ test("creates the standard image at quality 85 and the thumbnail at quality 75, 
     [180, 240],
   ]);
   expect(encoded).toEqual([
-    [800, 0.85],
-    [240, 0.75],
+    [800, 1],
+    [240, 1],
   ]);
   expect(release).toHaveBeenCalledTimes(1);
 });
 
-test("an image over its maximum is encoded again with the quality lowered in steps of 5 until it fits", async () => {
-  // The standard image fits from quality 70, the thumbnail at 75.
+test("an image over its maximum is encoded again with loss, from quality 99 down, and the first image that fits is kept", async () => {
+  // The standard image fits from quality 85. The thumbnail fits at 99.
   const { tools, encoded } = fakeTools(
     { width: 800, height: 800 },
-    (side, q) => (side === 800 ? (q > 0.7 ? 204_801 : 204_800) : 20_480),
+    (side, q) =>
+      side === 800 ? (q > 0.85 ? 204_801 : 204_800) : q === 1 ? 20_481 : 20_480,
   );
 
   const preparation = await preparePhoto(webp(10), coverPhoto, tools);
 
   expect(preparation.ok).toBe(true);
   expect(encoded.map(([side, q]) => [side, Math.round(q * 100)])).toEqual([
+    [800, 100],
+    [800, 99],
+    [800, 95],
+    [800, 90],
     [800, 85],
-    [800, 80],
-    [800, 75],
-    [800, 70],
-    [240, 75],
+    [240, 100],
+    [240, 99],
   ]);
   if (preparation.ok) {
     expect(preparation.photo.standard.size).toBe(204_800);
@@ -113,11 +119,10 @@ test("an image that does not fit at quality 50 makes the photo too detailed, and
     ok: false,
     message: tooDetailedMessage,
   });
-  expect(
-    encoded
-      .filter(([side]) => side === 240)
-      .map(([, q]) => Math.round(q * 100)),
-  ).toEqual([75, 70, 65, 60, 55, 50]);
+  expect(encoded.map(([side, q]) => [side, Math.round(q * 100)])).toEqual([
+    [800, 100],
+    ...allQualities.map((q) => [240, q]),
+  ]);
   expect(release).toHaveBeenCalledTimes(1);
 });
 
@@ -180,7 +185,7 @@ test("a portrait is cut to 3:4 around the centre of a wide or a tall photo", () 
   });
 });
 
-test("a portrait's standard image is 480 × 640 at quality 85, and its thumbnail 120 × 160 at quality 70", async () => {
+test("a portrait's standard image is 480 × 640, and its thumbnail 120 × 160, each created lossless first", async () => {
   const { tools, drawn, areas, encoded } = fakeTools(
     { width: 4032, height: 3024 },
     () => 1000,
@@ -195,7 +200,7 @@ test("a portrait's standard image is 480 × 640 at quality 85, and its thumbnail
     [480, 640],
     [120, 160],
   ]);
-  expect(encoded.map(([, q]) => Math.round(q * 100))).toEqual([85, 70]);
+  expect(encoded.map(([, q]) => q)).toEqual([1, 1]);
 });
 
 test("a portrait smaller than 480 × 640 is cut at its own size and never enlarged", async () => {
@@ -213,11 +218,11 @@ test("a portrait smaller than 480 × 640 is cut at its own size and never enlarg
   ]);
 });
 
-test("a portrait's images may hold at most 100 KB and 10 KB, and the quality is lowered down to 50 to fit", async () => {
-  // The standard image fits at quality 80; the thumbnail never fits.
+test("a portrait's images may hold at most 100 KB and 10 KB, and each runs its own qualities down to 50 to fit", async () => {
+  // The standard image fits at quality 90; the thumbnail never fits.
   const { tools, encoded } = fakeTools(
     { width: 600, height: 800 },
-    (side, q) => (side === 640 ? (q > 0.8 ? 102_401 : 102_400) : 10_241),
+    (side, q) => (side === 640 ? (q > 0.9 ? 102_401 : 102_400) : 10_241),
   );
 
   expect(await preparePhoto(webp(10), portraitPhoto, tools)).toEqual({
@@ -225,12 +230,10 @@ test("a portrait's images may hold at most 100 KB and 10 KB, and the quality is 
     message: tooDetailedMessage,
   });
   expect(encoded.map(([side, q]) => [side, Math.round(q * 100)])).toEqual([
-    [640, 85],
-    [640, 80],
-    [160, 70],
-    [160, 65],
-    [160, 60],
-    [160, 55],
-    [160, 50],
+    [640, 100],
+    [640, 99],
+    [640, 95],
+    [640, 90],
+    ...allQualities.map((q) => [160, q]),
   ]);
 });
