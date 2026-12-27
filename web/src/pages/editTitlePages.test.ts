@@ -236,6 +236,7 @@ test("each copy row has one button, Action, that names the copy (brief 055, step
           source: null,
           price: null,
           status: ["available"],
+          borrower: null,
           checkoutCount: 0,
           lastCheckout: null,
           dateAdded: null,
@@ -248,6 +249,7 @@ test("each copy row has one button, Action, that names the copy (brief 055, step
           source: { id: "4", name: "Popular Bookshop", inList: true },
           price: null,
           status: ["available"],
+          borrower: null,
           checkoutCount: 0,
           lastCheckout: null,
           dateAdded: null,
@@ -273,6 +275,54 @@ test("each copy row has one button, Action, that names the copy (brief 055, step
   }
   // Only the empty form "Add a copy" has its button disabled (FE-007).
   expectOnlySaveDisabled(html, "Add copy", fillInFieldsReason);
+});
+
+test("the copies table shows the column Borrower after Status, with the borrower of a copy on loan as a link to the patron's page and an empty cell otherwise (brief 027, step 4)", () => {
+  const copy = {
+    shelfMark: null,
+    source: null,
+    price: null,
+    checkoutCount: 1,
+    lastCheckout: null,
+    dateAdded: null,
+    lastModified: null,
+  };
+  const html = inRouter(
+    createElement(TitleCopies, {
+      titleId: "42",
+      copies: [
+        {
+          ...copy,
+          id: "17",
+          barcode: "B000123",
+          status: ["checked_out"],
+          borrower: { id: "5", cardNumber: "123", name: "Ali bin Ahmad" },
+        },
+        {
+          ...copy,
+          id: "18",
+          barcode: "B000124",
+          status: ["available"],
+          borrower: null,
+        },
+      ],
+      busy: false,
+      reloadFailure: undefined,
+      onCopiesChanged: () => undefined,
+    }),
+  );
+
+  const headings = [...html.matchAll(/<th\b[^>]*>(.*?)<\/th>/g)].map(
+    ([, heading = ""]) => heading.replace(/<[^>]*>/g, ""),
+  );
+  expect(headings.slice(5, 8)).toEqual(["Status", "Borrower", "Checkouts"]);
+  const cells = (row: string) =>
+    [...row.matchAll(/<td\b[^>]*>(.*?)<\/td>/g)].map(([, cell]) => cell);
+  const [onLoan = [], onShelf = []] = html.split(/<tr\b/).slice(-2).map(cells);
+  expect(onLoan[6]).toMatch(
+    /^<a\b[^>]*href="\/patrons\/5"[^>]*>Ali bin Ahmad \(0123\)<\/a>$/,
+  );
+  expect(onShelf[6]).toBe("");
 });
 
 test("after a copy's Save, a refusal shows as it is, and a server failure or no usable answer adds 'Choose Save again' (step 4)", () => {

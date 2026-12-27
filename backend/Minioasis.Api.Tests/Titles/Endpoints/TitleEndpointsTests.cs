@@ -5,6 +5,9 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
 using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.Loans.Models;
+using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Outcomes;
@@ -219,7 +222,11 @@ public sealed class TitleEndpointsTests
                         new StoredCopy(17, "B000123", "851.486 8563:2", "8", 45.9m),
                         ["checked_out", "on_hold"],
                         new CheckoutSummary(7, new DateOnly(2026, 12, 11)),
-                        null,
+                        new CopyLoan(
+                            LoanId.TryCreate(900, out var loanId) ? loanId : throw new InvalidOperationException(),
+                            PatronId.TryCreate(5, out var patronId) ? patronId : throw new InvalidOperationException(),
+                            new DateTimeOffset(2099, 12, 31, 23, 59, 0, TimeSpan.FromHours(8)),
+                            new ReturnPatron(patronId, "123", "Ali", "bin Ahmad")),
                         new DateOnly(2026, 12, 1),
                         new DateTimeOffset(2026, 12, 11, 16, 20, 5, TimeSpan.FromHours(8))),
                 ],
@@ -242,10 +249,12 @@ public sealed class TitleEndpointsTests
               "lastModified": "2026-12-10T14:05:31+08:00", "checkoutCount": 7, "lastCheckout": "2026-12-11",
               "copies": [ { "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2",
                             "source": { "id": "8", "name": "Book Fair", "inList": true }, "price": 45.9,
-                            "status": [ "checked_out", "on_hold" ], "checkoutCount": 7, "lastCheckout": "2026-12-11",
+                            "status": [ "checked_out", "on_hold" ],
+                            "borrower": { "id": "5", "cardNumber": "123", "name": "Ali bin Ahmad" },
+                            "checkoutCount": 7, "lastCheckout": "2026-12-11",
                             "dateAdded": "2026-12-01", "lastModified": "2026-12-11T16:20:05+08:00" },
                           { "id": "30", "barcode": "B2", "shelfMark": null, "source": null, "price": null,
-                            "status": [ "available" ], "checkoutCount": 0, "lastCheckout": null,
+                            "status": [ "available" ], "borrower": null, "checkoutCount": 0, "lastCheckout": null,
                             "dateAdded": null, "lastModified": null } ] }
             """);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
