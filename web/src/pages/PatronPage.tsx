@@ -84,6 +84,8 @@ import {
 import { StatusMark } from "@/patrons/StatusMark";
 import { statusText } from "@/patrons/status";
 import { PatronReservations } from "@/reservations/PatronReservations";
+import { ReturnForm } from "@/returns/ReturnForm";
+import { reloadsReturns, type ReturnView } from "@/returns/returns";
 import { changedFields, shownProblems } from "@/lib/saveButton";
 import { PatronPortrait } from "@/portraits/PatronPortrait";
 import { TabBar } from "@/components/TabBar";
@@ -92,9 +94,10 @@ import { TabBar } from "@/components/TabBar";
  * The patron's page, `/patrons/{id}` (brief 020, part 2, steps 1 to 6): the
  * summary card with the portrait, the patron's essential details, the note,
  * and "Edit", which opens the dialog "Edit patron"; below it, the tabs "Check
- * out", "Renew", and "Reservations" with "Books on loan" (brief 017, steps
- * 10 and 11, and briefs 021 and 023). It also shows the panels of a successful add (brief 003,
- * part 2, step 4, and brief 018, part 2, step 5).
+ * out", "Check in", "Renew", "Fines", and "Reservations" with "Books on loan"
+ * (brief 017, part 2, steps 10, 11, and 13, and briefs 021, 022, and 023).
+ * It also shows the panels of a successful add (brief 003, part 2, step 4,
+ * and brief 018, part 2, step 5).
  */
 export function PatronPage() {
   const { id = "" } = useParams();
@@ -201,12 +204,15 @@ function PatronView({
     setRefresh((count) => count + 1);
   });
   const renewals = useRenewals(id, loans.reload);
-  // After "Lost", the table, "Owes", and the status load again (brief 039,
-  // part 2, steps 3 and 6): the patron may be suspended now (brief 030).
-  const lost = useLostLoans(id, loans.reload, () => {
+  // After "Lost" (brief 039, part 2, steps 3 and 6) and after a check-in
+  // (brief 017, part 2, step 13), "Owes", the label of the tab "Fines", and
+  // the status load again, with "Books on loan": the patron may owe a fine or
+  // be suspended now (brief 030).
+  function reloadOwed() {
     fines.changed();
     setRefresh((count) => count + 1);
-  });
+  }
+  const lost = useLostLoans(id, loans.reload, reloadOwed);
   const lineId = useId();
 
   useEffect(() => {
@@ -463,6 +469,14 @@ function PatronView({
       <PatronActions
         patronId={id}
         onLoansChanged={loans.reload}
+        onReturnAnswer={(view) => {
+          // Brief 017, part 2, step 13: after a check-in, or a server failure
+          // after which the book may have been checked in.
+          if (reloadsReturns(view)) {
+            loans.reload();
+            reloadOwed();
+          }
+        }}
         renewals={renewals}
         fines={fines}
         payer={
@@ -854,14 +868,16 @@ function EditPatronDialog({
 
 /**
  * The tab area below the summary card (brief 017, step 10): "Check out",
- * "Renew" (brief 021, step 4), "Fines" (brief 022, part 2, step 2), and
- * "Reservations" (brief 023, part 2). Only the chosen tab's panel is drawn,
- * so that its barcode field takes the focus when staff choose the tab. "Books
- * on loan" follows the tabs (brief 017, step 11).
+ * "Check in" (brief 017, part 2, step 13), "Renew" (brief 021, step 4),
+ * "Fines" (brief 022, part 2, step 2), and "Reservations" (brief 023, part
+ * 2). Only the chosen tab's panel is drawn, so that its barcode field takes
+ * the focus when staff choose the tab. "Books on loan" follows the tabs
+ * (brief 017, step 11).
  */
 function PatronActions({
   patronId,
   onLoansChanged,
+  onReturnAnswer,
   renewals,
   fines,
   payer,
@@ -869,6 +885,8 @@ function PatronActions({
 }: {
   patronId: string;
   onLoansChanged: () => void;
+  /** Receives each answer of the tab "Check in". */
+  onReturnAnswer: (view: ReturnView) => void;
   renewals: Renewals;
   fines: ReturnType<typeof usePatronFines>;
   payer: string;
@@ -886,6 +904,15 @@ function PatronActions({
           fines={fines.fines}
           onLoansChanged={onLoansChanged}
         />
+      ),
+    },
+    {
+      key: "check-in",
+      label: "Check in",
+      panel: (
+        <div className="flex flex-col gap-4">
+          <ReturnForm place="patron" onAnswer={onReturnAnswer} />
+        </div>
       ),
     },
     { key: "renew", label: "Renew", panel: <RenewBook renewals={renewals} /> },
