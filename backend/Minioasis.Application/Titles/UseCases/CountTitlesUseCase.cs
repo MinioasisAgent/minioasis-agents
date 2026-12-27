@@ -15,19 +15,28 @@ namespace Minioasis.Application.Titles.UseCases;
 /// </summary>
 /// <remarks>
 /// The library system gives no total for its list of titles, so the use case asks it whether a title exists at a
-/// position, at most <see cref="ParallelReads"/> positions at the same time, and narrows the bounds of the total round
-/// by round. A list field that matches no entry gives 0 without a title read. When a read fails, nothing is returned
-/// in part.
+/// position, at most 2 positions at the same time, and narrows the bounds of the total round by round. A list field
+/// that matches no entry gives 0 without a title read. When a read fails, nothing is returned in part.
 /// </remarks>
 public sealed class CountTitlesUseCase(
     ISearchCatalogueListGateway listGateway,
     ICountTitlesGateway countGateway) : IUseCase<CountTitlesRequest, TitleCountResponse>
 {
-    /// <summary>The most reads that the use case sends at the same time (rule 6).</summary>
-    private const int ParallelReads = 8;
+    /// <summary>The largest total that the use case finds, 3^15 (rule 6.1).</summary>
+    private const int LargestPosition = 14_348_907;
 
-    /// <summary>The positions of the first round, the powers of 8 from 8 to 16,777,216 (rule 6.1).</summary>
-    private static readonly int[] FirstPositions = [8, 64, 512, 4_096, 32_768, 262_144, 2_097_152, 16_777_216];
+    /// <summary>The positions of the first rounds, the powers of 3 from 3 to 3^15, two in each round (rule 6.1).</summary>
+    private static readonly int[][] FirstRounds =
+    [
+        [3, 9],
+        [27, 81],
+        [243, 729],
+        [2_187, 6_561],
+        [19_683, 59_049],
+        [177_147, 531_441],
+        [1_594_323, 4_782_969],
+        [LargestPosition],
+    ];
 
     public async Task<ApplicationResult<TitleCountResponse>> ExecuteAsync(
         CountTitlesRequest request,
@@ -61,59 +70,78 @@ public sealed class CountTitlesUseCase(
     }
 
     /// <summary>
-    /// Finds the number of titles by rounds of reads (rule 6). After each round, <c>lower</c> is the largest position
-    /// known to hold a title, or 0, and <c>upper</c> the smallest known to hold none. A round's answers are read in
-    /// that order, so that a title added or removed during the count cannot make the bounds cross.
+    /// Finds the number of titles by rounds of at most 2 reads (rule 6). <c>lower</c> is the largest position known to
+    /// hold a title, or 0, and <c>upper</c> the smallest known to hold none, or <see cref="int.MaxValue"/> while no
+    /// position is known to hold none.
     /// </summary>
     private static async Task<int> CountAsync(Func<int, Task<bool>> hasTitleAt)
     {
         var lower = 0;
-        int? upper = null;
-        IReadOnlyList<int> positions = FirstPositions;
-        while (true)
+        var upper = int.MaxValue;
+        foreach (var positions in FirstRounds)
         {
-            var held = await Task.WhenAll(positions.Select(hasTitleAt));
-            for (var index = 0; index < positions.Count; index++)
+            (lower, upper) = await NarrowAsync(hasTitleAt, positions, lower, upper);
+            if (upper != int.MaxValue)
             {
-                if (!held[index] && (upper is null || positions[index] < upper))
-                {
-                    upper = positions[index];
-                }
+                break;
             }
-
-            for (var index = 0; index < positions.Count; index++)
-            {
-                if (held[index] && positions[index] > lower && (upper is null || positions[index] < upper))
-                {
-                    lower = positions[index];
-                }
-            }
-
-            if (upper is not { } bound)
-            {
-                // Rule 6.1: every position of the first round holds a title.
-                return FirstPositions[^1];
-            }
-
-            if (bound - lower == 1)
-            {
-                return lower;
-            }
-
-            positions = Between(lower, bound);
         }
+
+        if (upper == int.MaxValue)
+        {
+            // Rule 6.1: the position 3^15 holds a title.
+            return LargestPosition;
+        }
+
+        while (upper - lower > 1)
+        {
+            (lower, upper) = await NarrowAsync(hasTitleAt, Between(lower, upper), lower, upper);
+        }
+
+        return lower;
     }
 
     /// <summary>
-    /// Up to <see cref="ParallelReads"/> positions, in ascending order, that split the space between
-    /// <paramref name="lower"/> and <paramref name="upper"/> into equal parts (rule 6.2). <paramref name="upper"/> is at
-    /// least 2 more than <paramref name="lower"/>, so each position lies strictly between them.
+    /// Reads the positions of one round at the same time, waits for every answer, and returns the narrowed bounds. The
+    /// upper bound is settled first, and only a position below it can raise the lower bound, so that a title added or
+    /// removed during the count cannot make the bounds cross.
+    /// </summary>
+    private static async Task<(int Lower, int Upper)> NarrowAsync(
+        Func<int, Task<bool>> hasTitleAt,
+        int[] positions,
+        int lower,
+        int upper)
+    {
+        var held = await Task.WhenAll(positions.Select(hasTitleAt));
+        for (var index = 0; index < positions.Length; index++)
+        {
+            if (!held[index] && positions[index] < upper)
+            {
+                upper = positions[index];
+            }
+        }
+
+        for (var index = 0; index < positions.Length; index++)
+        {
+            if (held[index] && positions[index] > lower && positions[index] < upper)
+            {
+                lower = positions[index];
+            }
+        }
+
+        return (lower, upper);
+    }
+
+    /// <summary>
+    /// The 2 positions, in ascending order, that split the space between <paramref name="lower"/> and
+    /// <paramref name="upper"/> into three equal parts, or the one position between them when only one is left
+    /// (rule 6.2). <paramref name="upper"/> is at least 2 more than <paramref name="lower"/>, so each position lies
+    /// strictly between them.
     /// </summary>
     private static int[] Between(int lower, int upper)
     {
         var gap = upper - lower;
-        var count = Math.Min(ParallelReads, gap - 1);
-        return [.. Enumerable.Range(1, count).Select(part => lower + (int)((long)gap * part / (count + 1)))];
+        return gap == 2 ? [lower + 1] : [lower + (gap / 3), lower + (gap * 2 / 3)];
     }
 
     private static ApplicationResult<TitleCountResponse> Failure(ApplicationErrorDefinition definition) =>

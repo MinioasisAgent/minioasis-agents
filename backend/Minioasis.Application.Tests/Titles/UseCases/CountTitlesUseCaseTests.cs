@@ -12,67 +12,102 @@ namespace Minioasis.Application.Tests.Titles.UseCases;
 /// <summary><c>countTitles</c>, brief 010, part 3, rule 6.</summary>
 public sealed class CountTitlesUseCaseTests
 {
-    private const int LargestPosition = 16_777_216;
+    private const int LargestPosition = 14_348_907;
 
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    [InlineData(7)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
     [InlineData(8)]
     [InlineData(9)]
-    [InlineData(63)]
-    [InlineData(64)]
-    [InlineData(65)]
+    [InlineData(10)]
+    [InlineData(26)]
+    [InlineData(27)]
+    [InlineData(28)]
+    [InlineData(81)]
     [InlineData(100)]
     [InlineData(10_000)]
     [InlineData(1_234_567)]
     [InlineData(LargestPosition - 1)]
     [InlineData(LargestPosition)]
-    public async Task Rule_6_returns_the_exact_total_with_at_most_8_reads_at_the_same_time(int total)
+    public async Task Rule_6_returns_the_exact_total_in_rounds_of_at_most_2_reads(int total)
     {
         var count = new FakeTitleCountKoha { Total = total };
 
         var result = await ExecuteAsync(count, "  prince ");
 
-        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
-        Assert.Equal(total, result.Value.Total);
-        Assert.InRange(count.MostReadsAtOnce, 1, 8);
+        Assert.Equal(total, TotalOf(result));
+        Assert.All(count.Rounds, round => Assert.InRange(round.Length, 1, 2));
         Assert.All(count.Searches, search => Assert.Equal("prince", Assert.Single(search.Words).Text));
     }
 
     [Fact]
-    public async Task Rule_6_1_the_first_round_asks_for_the_powers_of_8_at_the_same_time()
+    public async Task Rule_6_1_the_first_rounds_ask_for_the_next_two_powers_of_3_at_the_same_time()
     {
-        var count = new FakeTitleCountKoha { Total = 100 };
-
-        await ExecuteAsync(count, "");
-
-        Assert.Equal([8, 64, 512, 4_096, 32_768, 262_144, 2_097_152, LargestPosition], count.Positions.Take(8).Order());
-        Assert.Equal(8, count.MostReadsAtOnce);
-    }
-
-    [Fact]
-    public async Task Rule_6_1_returns_16777216_when_every_position_of_the_first_round_holds_a_title()
-    {
-        var count = new FakeTitleCountKoha { Total = 20_000_000 };
+        var count = new FakeTitleCountKoha { Total = 100_000 };
 
         var result = await ExecuteAsync(count, "");
 
-        Assert.Equal(LargestPosition, result.Value.Total);
-        Assert.Equal(8, count.Positions.Count);
+        Assert.Equal(100_000, TotalOf(result));
+        Assert.Equal(
+            [[3, 9], [27, 81], [243, 729], [2_187, 6_561], [19_683, 59_049], [177_147, 531_441], [98_415, 137_781]],
+            count.Rounds.Take(7));
     }
 
     [Theory]
-    [InlineData(100, 4)]
-    [InlineData(10_000, 6)]
-    public async Task Rule_6_counts_in_as_few_rounds_as_the_brief_says(int total, int rounds)
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Rule_6_1_the_bounds_are_0_and_3_when_position_3_holds_no_title(int total)
     {
         var count = new FakeTitleCountKoha { Total = total };
 
         var result = await ExecuteAsync(count, "");
 
-        Assert.Equal(total, result.Value.Total);
-        Assert.InRange(count.Positions.Count, (8 * (rounds - 1)) + 1, 8 * rounds);
+        Assert.Equal(total, TotalOf(result));
+        Assert.Equal([[3, 9], [1, 2]], count.Rounds);
+    }
+
+    [Theory]
+    [InlineData(LargestPosition)]
+    [InlineData(20_000_000)]
+    public async Task Rule_6_1_returns_14348907_when_that_position_holds_a_title(int total)
+    {
+        var count = new FakeTitleCountKoha { Total = total };
+
+        var result = await ExecuteAsync(count, "");
+
+        Assert.Equal(LargestPosition, TotalOf(result));
+        Assert.Equal(8, count.Rounds.Count);
+        Assert.Equal([LargestPosition], count.Rounds[^1]);
+    }
+
+    [Fact]
+    public async Task Rule_6_2_splits_the_bounds_into_three_equal_parts_until_one_position_is_left()
+    {
+        var count = new FakeTitleCountKoha { Total = 30 };
+
+        var result = await ExecuteAsync(count, "");
+
+        Assert.Equal(30, TotalOf(result));
+        Assert.Equal([[3, 9], [27, 81], [45, 63], [33, 39], [29, 31], [30]], count.Rounds);
+    }
+
+    [Theory]
+    [InlineData(30, 6)]
+    [InlineData(100, 8)]
+    [InlineData(10_000, 14)]
+    [InlineData(LargestPosition - 1, 23)]
+    public async Task Rule_6_counts_in_about_as_many_rounds_as_the_brief_says(int total, int mostRounds)
+    {
+        var count = new FakeTitleCountKoha { Total = total };
+
+        var result = await ExecuteAsync(count, "");
+
+        Assert.Equal(total, TotalOf(result));
+        Assert.InRange(count.Rounds.Count, 1, mostRounds);
     }
 
     [Fact]
@@ -83,8 +118,7 @@ public sealed class CountTitlesUseCaseTests
 
         var result = await AdvancedAsync(lists, count, new TitleAdvancedSearchRequest { Publisher = "linking", Tag = "nothing", CopySource = "fair" });
 
-        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
-        Assert.Equal(0, result.Value.Total);
+        Assert.Equal(0, TotalOf(result));
         Assert.Equal(["searchList Publishers linking 1/100", "searchList Tags nothing 1/100"], lists.Calls);
         Assert.Empty(count.Positions);
     }
@@ -97,7 +131,7 @@ public sealed class CountTitlesUseCaseTests
 
         var result = await AdvancedAsync(lists, count, new TitleAdvancedSearchRequest { Publisher = "linking", Title = "Prince" });
 
-        Assert.Equal(12, result.Value.Total);
+        Assert.Equal(12, TotalOf(result));
         Assert.Equal(["searchList Publishers linking 1/100"], lists.Calls);
         Assert.Empty(count.Searches);
         Assert.All(count.AdvancedSearches, search =>
@@ -114,20 +148,25 @@ public sealed class CountTitlesUseCaseTests
 
         var result = await AdvancedAsync(new FakeTitleKoha(), count, new TitleAdvancedSearchRequest());
 
-        Assert.Equal(3, result.Value.Total);
+        Assert.Equal(3, TotalOf(result));
         Assert.Empty(count.AdvancedSearches);
         Assert.All(count.Searches, search => Assert.True(search.MatchesEveryTitle));
     }
 
-    [Fact]
-    public async Task Rule_6_4_a_failed_read_fails_the_count()
+    [Theory]
+    [InlineData(9)]
+    [InlineData(81)]
+    [InlineData(63)]
+    [InlineData(30)]
+    public async Task Rule_6_4_a_failed_read_fails_the_count_after_its_round(int failingPosition)
     {
         var failure = new KohaFailedException(KohaErrorDefinitions.Unavailable, "Koha timed out.");
-        var count = new FakeTitleCountKoha { Total = 100, FailingPosition = 64, Failure = failure };
+        var count = new FakeTitleCountKoha { Total = 30, FailingPosition = failingPosition, Failure = failure };
 
         var thrown = await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(count, "prince"));
 
         Assert.Same(failure, thrown);
+        Assert.Contains(failingPosition, count.Rounds[^1]);
     }
 
     public static TheoryData<string?, TitleAdvancedSearchRequest?, string> RefusedRequests => new()
@@ -149,8 +188,9 @@ public sealed class CountTitlesUseCaseTests
         var lists = new FakeTitleKoha();
         var count = new FakeTitleCountKoha { Total = 5 };
 
-        var result = await new CountTitlesUseCase(lists, count)
-            .ExecuteAsync(new CountTitlesRequest(text, advanced), TestContext.Current.CancellationToken);
+        var result = await count.RunAsync(
+            () => new CountTitlesUseCase(lists, count).ExecuteAsync(new CountTitlesRequest(text, advanced), Cancellation),
+            Cancellation);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error!.Definition.Code);
@@ -165,17 +205,27 @@ public sealed class CountTitlesUseCaseTests
 
         var result = await ExecuteAsync(count, $"  {new string('a', 100)}  ");
 
-        Assert.Equal(2, result.Value.Total);
+        Assert.Equal(2, TotalOf(result));
+    }
+
+    private static int TotalOf(ApplicationResult<TitleCountResponse> result)
+    {
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        return result.Value.Total;
     }
 
     private static Task<ApplicationResult<TitleCountResponse>> ExecuteAsync(FakeTitleCountKoha count, string text) =>
-        new CountTitlesUseCase(new FakeTitleKoha(), count)
-            .ExecuteAsync(new CountTitlesRequest(text), TestContext.Current.CancellationToken);
+        count.RunAsync(
+            () => new CountTitlesUseCase(new FakeTitleKoha(), count).ExecuteAsync(new CountTitlesRequest(text), Cancellation),
+            Cancellation);
 
     private static Task<ApplicationResult<TitleCountResponse>> AdvancedAsync(
         FakeTitleKoha lists,
         FakeTitleCountKoha count,
         TitleAdvancedSearchRequest advanced) =>
-        new CountTitlesUseCase(lists, count)
-            .ExecuteAsync(new CountTitlesRequest("", advanced), TestContext.Current.CancellationToken);
+        count.RunAsync(
+            () => new CountTitlesUseCase(lists, count).ExecuteAsync(new CountTitlesRequest("", advanced), Cancellation),
+            Cancellation);
+
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 }

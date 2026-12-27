@@ -1,18 +1,28 @@
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
+using System.Collections.Concurrent;
 
 namespace Minioasis.Application.Tests.Titles.TestDoubles;
 
 /// <summary>
 /// The library system as the count of titles sees it (brief 010, part 3, rule 6): it holds <see cref="Total"/> matching
-/// titles, so a position holds a title exactly when it is at most <see cref="Total"/>. It records every position asked
-/// for and the most reads that were waiting at the same time.
+/// titles, so a position holds a title exactly when it is at most <see cref="Total"/>.
 /// </summary>
+/// <remarks>
+/// <see cref="RunAsync{TResult}"/> runs the count on one thread and answers no read while the count can still run. So
+/// the reads that wait for an answer together are exactly the reads that the count sent at the same time, and each
+/// such group is recorded as one round. A broken count fails within <see cref="Limit"/> or <see cref="MostRounds"/>
+/// rounds instead of hanging the test run (TS-007).
+/// </remarks>
 internal sealed class FakeTitleCountKoha : ICountTitlesGateway
 {
-    private readonly Lock gate = new();
-    private readonly List<int> positions = [];
-    private int waiting;
+    /// <summary>More rounds than a correct count of any total needs.</summary>
+    public const int MostRounds = 40;
+
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+
+    private readonly List<(int Position, TaskCompletionSource<bool> Answer)> waiting = [];
+    private readonly List<int[]> rounds = [];
 
     public int Total
     {
@@ -30,68 +40,116 @@ internal sealed class FakeTitleCountKoha : ICountTitlesGateway
         get; set;
     }
 
-    /// <summary>The text search of every read, in no particular order within a round.</summary>
+    /// <summary>The text search of every read.</summary>
     public List<TitleSearch> Searches { get; } = [];
 
     /// <summary>The advanced search of every read.</summary>
     public List<TitleAdvancedSearch> AdvancedSearches { get; } = [];
 
-    public IReadOnlyList<int> Positions
-    {
-        get
-        {
-            lock (gate)
-            {
-                return [.. positions];
-            }
-        }
-    }
+    /// <summary>The positions of each round, in the order the count asked for them.</summary>
+    public IReadOnlyList<int[]> Rounds => rounds;
 
-    public int MostReadsAtOnce
-    {
-        get;
-        private set;
-    }
+    public IReadOnlyList<int> Positions => [.. rounds.SelectMany(round => round)];
 
     public Task<bool> HasTitleAtAsync(TitleSearch search, int position, CancellationToken cancellationToken)
     {
-        lock (gate)
-        {
-            Searches.Add(search);
-        }
-
-        return ReadAsync(position);
+        Searches.Add(search);
+        return Wait(position);
     }
 
     public Task<bool> HasTitleAtAsync(TitleAdvancedSearch search, int position, CancellationToken cancellationToken)
     {
-        lock (gate)
-        {
-            AdvancedSearches.Add(search);
-        }
-
-        return ReadAsync(position);
+        AdvancedSearches.Add(search);
+        return Wait(position);
     }
 
     /// <summary>
-    /// Counts the read as waiting until it yields once, so that reads that the caller starts together are counted
-    /// together.
+    /// Runs <paramref name="count"/>, answers its reads round by round, and returns its result, or fails after
+    /// <see cref="Limit"/>.
     /// </summary>
-    private async Task<bool> ReadAsync(int position)
+    public Task<TResult> RunAsync<TResult>(Func<Task<TResult>> count, CancellationToken cancellationToken) =>
+        Task.Run(() => Drive(count), cancellationToken).WaitAsync(Limit, cancellationToken);
+
+    private Task<bool> Wait(int position)
     {
-        lock (gate)
+        var answer = new TaskCompletionSource<bool>();
+        waiting.Add((position, answer));
+        return answer.Task;
+    }
+
+    private TResult Drive<TResult>(Func<Task<TResult>> count)
+    {
+        using var context = new OneThreadContext();
+        SynchronizationContext.SetSynchronizationContext(context);
+        try
         {
-            positions.Add(position);
-            waiting++;
-            MostReadsAtOnce = Math.Max(MostReadsAtOnce, waiting);
+            var task = count();
+            while (true)
+            {
+                context.RunQueued();
+                if (task.IsCompleted)
+                {
+                    return task.GetAwaiter().GetResult();
+                }
+
+                if (waiting.Count == 0)
+                {
+                    context.RunNext(Limit);
+                    continue;
+                }
+
+                if (rounds.Count == MostRounds)
+                {
+                    throw new InvalidOperationException($"The count did not end after {MostRounds} rounds.");
+                }
+
+                var round = waiting.ToArray();
+                waiting.Clear();
+                rounds.Add([.. round.Select(read => read.Position)]);
+                foreach (var (position, answer) in round)
+                {
+                    if (position == FailingPosition && Failure is { } failure)
+                    {
+                        answer.SetException(failure);
+                    }
+                    else
+                    {
+                        answer.SetResult(position <= Total);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(null);
+        }
+    }
+
+    /// <summary>Runs the continuations of the count on the thread of <see cref="Drive{TResult}"/>.</summary>
+    private sealed class OneThreadContext : SynchronizationContext, IDisposable
+    {
+        private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> queue = [];
+
+        public override void Post(SendOrPostCallback d, object? state) => queue.Add((d, state));
+
+        public void RunQueued()
+        {
+            while (queue.TryTake(out var work))
+            {
+                work.Callback(work.State);
+            }
         }
 
-        await Task.Yield();
-        lock (gate)
+        public void RunNext(TimeSpan limit)
         {
-            waiting--;
+            if (!queue.TryTake(out var work, limit))
+            {
+                throw new InvalidOperationException("The count waited for something other than a read.");
+            }
+
+            work.Callback(work.State);
         }
 
-        return position == FailingPosition && Failure is { } failure ? throw failure : position <= Total;
+        public void Dispose() => queue.Dispose();
     }
 }
