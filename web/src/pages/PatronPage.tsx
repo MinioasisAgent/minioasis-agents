@@ -909,7 +909,11 @@ function PatronActions({
     {
       key: "check-in",
       label: "Check in",
-      panel: <ReturnForm place="patron" onAnswer={onReturnAnswer} />,
+      panel: (
+        <div className="flex flex-col gap-4">
+          <ReturnForm place="patron" onAnswer={onReturnAnswer} />
+        </div>
+      ),
     },
     { key: "renew", label: "Renew", panel: <RenewBook renewals={renewals} /> },
     {
