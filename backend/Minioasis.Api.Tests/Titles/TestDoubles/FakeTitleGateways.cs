@@ -9,13 +9,14 @@ using System.Collections.Concurrent;
 namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
-/// The five gateways of the title capability that briefs 010 and 013 read or write, and the catalogue list gateways that
+/// The six gateways of the title capability that briefs 010 and 013 read or write, and the catalogue list gateways that
 /// read entries by number and search a list (brief 032), answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleGateways :
     IListMaterialTypesGateway,
     IAddTitleGateway,
     ISearchTitlesGateway,
+    ICountTitlesGateway,
     IGetTitleGateway,
     IAddCopyGateway,
     IReadCatalogueEntriesGateway,
@@ -56,6 +57,24 @@ internal sealed class FakeTitleGateways :
         new(40, "拼音", CatalogueList.Tags),
         new(41, "Poetry", CatalogueList.Tags),
     ];
+
+    /// <summary>The number of titles that match any search that the count asks about (brief 010, rule 6).</summary>
+    public int TitleCount
+    {
+        get; set;
+    }
+
+    /// <summary>The failure that every read of the count throws, or <c>null</c>.</summary>
+    public Exception? CountFailure
+    {
+        get; set;
+    }
+
+    /// <summary>The text search of every read of the count.</summary>
+    public ConcurrentQueue<TitleSearch> CountSearches { get; } = new();
+
+    /// <summary>The advanced search of every read of the count.</summary>
+    public ConcurrentQueue<TitleAdvancedSearch> CountAdvancedSearches { get; } = new();
 
     /// <summary>Every call, in order; empty when Koha was not called.</summary>
     public IReadOnlyList<string> Calls => [.. calls];
@@ -105,6 +124,18 @@ internal sealed class FakeTitleGateways :
         return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : []);
     }
 
+    public Task<bool> HasTitleAtAsync(TitleSearch search, int position, CancellationToken cancellationToken)
+    {
+        CountSearches.Enqueue(search);
+        return HasTitleAt(position);
+    }
+
+    public Task<bool> HasTitleAtAsync(TitleAdvancedSearch search, int position, CancellationToken cancellationToken)
+    {
+        CountAdvancedSearches.Enqueue(search);
+        return HasTitleAt(position);
+    }
+
     public Task<TitleWithCopies?> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         calls.Enqueue("getTitle");
@@ -144,5 +175,11 @@ internal sealed class FakeTitleGateways :
                 .Select(entry => new CatalogueEntry(entry.Id, entry.Name)),
         ];
         return Task.FromResult(new ListedPage<CatalogueEntry>(found.Count, found));
+    }
+
+    private Task<bool> HasTitleAt(int position)
+    {
+        calls.Enqueue("countTitles");
+        return CountFailure is { } failure ? Task.FromException<bool>(failure) : Task.FromResult(position <= TitleCount);
     }
 }
