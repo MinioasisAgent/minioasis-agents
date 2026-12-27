@@ -25,7 +25,8 @@ export const copyActionLabels: Readonly<Record<CopyAction, string>> = {
 /**
  * The actions that the menu of a copy with the statuses `status` offers, in
  * the menu's order. A copy that is on hold still has "Withdraw": the backend
- * refuses it, and staff see why.
+ * refuses it, and staff see why. A copy on loan has no "Mark lost": staff
+ * open its borrower's page and press "Lost" there (brief 027, decision 7).
  */
 export function copyActions(status: readonly string[]): CopyAction[] {
   const checkedOut = status.includes("checked_out");

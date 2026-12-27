@@ -45,6 +45,7 @@ const record: TitleRecord = {
       source: null,
       price: null,
       status: ["checked_out"],
+      borrower: null,
       checkoutCount: 7,
       lastCheckout: "2026-12-11",
       dateAdded: null,

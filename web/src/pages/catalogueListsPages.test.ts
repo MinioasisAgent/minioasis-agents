@@ -155,6 +155,8 @@ test("the title's page has Source after Shelf mark, and Add a copy has the Sourc
     // Brief 031, part 2, step 1.
     "Price",
     "Status",
+    // Brief 027, part 2, step 4.
+    "Borrower",
     "Checkouts",
     "Last checkout",
     // Brief 034, part 2, step 6.
@@ -182,6 +184,7 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
           source: { id: "3", name: "Donation", inList: true },
           price: 45.9,
           status: ["available"],
+          borrower: null,
           checkoutCount: 0,
           lastCheckout: null,
           dateAdded: "2026-12-01",
@@ -194,6 +197,7 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
           source: null,
           price: 45.9,
           status: ["available"],
+          borrower: null,
           checkoutCount: 0,
           lastCheckout: null,
           dateAdded: "2026-12-01",
