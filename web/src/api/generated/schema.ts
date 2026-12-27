@@ -1148,30 +1148,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Defer a charge
-         * @description Brief 030, rule 5. Adds the patron attribute DEFERRED with the charge number. The charge stays owed.
-         */
-        post: operations["deferCharge"];
-        /**
-         * Undo the deferral of a charge
-         * @description Brief 030, rule 5. Deletes every DEFERRED attribute with the charge number.
-         */
-        delete: operations["undeferCharge"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/patrons/{id}/termination": {
         parameters: {
             query?: never;
@@ -2028,8 +2004,6 @@ export interface components {
             payable: number;
             /** @description Credit that Koha has not set against a charge: Koha's outstanding_credits.total as a positive number. While it is above 0, payFines and waiveCharge are refused. Rounded to two decimal places. */
             unappliedCredit: number;
-            /** @description The sum of the owed amounts of the deferred charges (brief 030, step 7). */
-            deferredOwed: number;
         };
         /** @description One charge on the patron's account: a Koha debit. */
         Charge: {
@@ -2057,8 +2031,6 @@ export interface components {
             amount: number;
             /** @description The amount still owed. 0 when the charge is settled. Rounded to two decimal places. */
             owed: number;
-            /** @description Whether staff deferred this charge (brief 030, rule 5). Always false for a settled charge. */
-            deferred: boolean;
             /** @description True when Koha's status of the debit is UNRETURNED and its checkout_id is not null: the fine of a book still on loan, which Koha's nightly job raises (brief 037, rule 2). Such a charge cannot be paid or waived until the book is returned. */
             stillOnLoan: boolean;
         };
@@ -7752,8 +7724,7 @@ export interface operations {
                      * @example {
                      *       "owed": 7,
                      *       "payable": 5,
-                     *       "unappliedCredit": 0,
-                     *       "deferredOwed": 0
+                     *       "unappliedCredit": 0
                      *     }
                      */
                     "application/json": components["schemas"]["PatronFines"];
@@ -9191,218 +9162,6 @@ export interface operations {
                         status: 409;
                         /** @enum {unknown} */
                         code: "membership.type_booked" | "membership.changed";
-                    };
-                };
-            };
-            500: components["responses"]["ServerFailure"];
-            502: components["responses"]["ServerFailure"];
-            503: components["responses"]["ServerFailure"];
-        };
-    };
-    deferCharge: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
-                "X-Requested-With": components["parameters"]["RequestedWith"];
-            };
-            path: {
-                /**
-                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
-                 * @example 42
-                 */
-                id: string;
-                /**
-                 * @description Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.
-                 * @example 153
-                 */
-                chargeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. There is no body. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "status": 400,
-                     *       "title": "Invalid charge identifier",
-                     *       "detail": "The charge identifier must be a valid positive identifier.",
-                     *       "code": "fines.invalid_identifier",
-                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @constant */
-                        status: 400;
-                        /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "fines.invalid_identifier";
-                    };
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            /** @description Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "status": 404,
-                     *       "title": "Charge not found",
-                     *       "detail": "This patron has no such charge.",
-                     *       "code": "fines.charge_not_found",
-                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @constant */
-                        status: 404;
-                        /** @enum {unknown} */
-                        code: "patrons.not_found" | "fines.charge_not_found";
-                    };
-                };
-            };
-            /** @description Nothing is written. fines.already_deferred: the charge is already deferred. fines.already_settled: the charge owes nothing. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "status": 409,
-                     *       "title": "Already deferred",
-                     *       "detail": "This charge is already deferred.",
-                     *       "code": "fines.already_deferred",
-                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @constant */
-                        status: 409;
-                        /** @enum {unknown} */
-                        code: "fines.already_deferred" | "fines.already_settled";
-                    };
-                };
-            };
-            500: components["responses"]["ServerFailure"];
-            502: components["responses"]["ServerFailure"];
-            503: components["responses"]["ServerFailure"];
-        };
-    };
-    undeferCharge: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
-                "X-Requested-With": components["parameters"]["RequestedWith"];
-            };
-            path: {
-                /**
-                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
-                 * @example 42
-                 */
-                id: string;
-                /**
-                 * @description Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.
-                 * @example 153
-                 */
-                chargeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. There is no body. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "status": 400,
-                     *       "title": "Invalid charge identifier",
-                     *       "detail": "The charge identifier must be a valid positive identifier.",
-                     *       "code": "fines.invalid_identifier",
-                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @constant */
-                        status: 400;
-                        /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "fines.invalid_identifier";
-                    };
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            /** @description Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "status": 404,
-                     *       "title": "Charge not found",
-                     *       "detail": "This patron has no such charge.",
-                     *       "code": "fines.charge_not_found",
-                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @constant */
-                        status: 404;
-                        /** @enum {unknown} */
-                        code: "patrons.not_found" | "fines.charge_not_found";
-                    };
-                };
-            };
-            /** @description Nothing is written. fines.not_deferred: the charge is not deferred. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "status": 409,
-                     *       "title": "Not deferred",
-                     *       "detail": "This charge is not deferred.",
-                     *       "code": "fines.not_deferred",
-                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @constant */
-                        status: 409;
-                        /** @constant */
-                        code: "fines.not_deferred";
                     };
                 };
             };
