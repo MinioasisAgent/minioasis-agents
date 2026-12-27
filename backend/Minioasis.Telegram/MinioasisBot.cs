@@ -537,11 +537,26 @@ internal sealed class MinioasisBot(
         {
             var reservation = reservations.Value.Reservations[index];
             text.Append(CultureInfo.InvariantCulture, $"{index + 1}. <b>{Escape(reservation.Title)}</b>\n")
-                .Append(CultureInfo.InvariantCulture, $"    Reserved: {Date(reservation.ReservedOn)}\n");
+                .Append(CultureInfo.InvariantCulture, $"    Reserved: {Date(reservation.ReservedOn)}\n")
+                .Append(CultureInfo.InvariantCulture, $"    {State(reservation)}\n");
         }
 
         return await ReplyAsync(chatId, text.ToString().TrimEnd(), "listed", cancellationToken);
     }
+
+    /// <summary>
+    /// The state line of a reservation (step 6). A queued reservation shows its place and no date, because it does not
+    /// expire. Application gives every queued reservation its place; a book ready for collection whose last day Koha
+    /// does not hold shows no date.
+    /// </summary>
+    private static string State(PatronReservationResponse reservation) =>
+        reservation switch
+        {
+            { State: ReservationStates.Queued } => string.Create(CultureInfo.InvariantCulture, $"Number {reservation.QueuePosition} in the queue"),
+            { State: ReservationStates.ReadyForPickup, LastDay: { } lastDay } => $"Ready for collection until {Date(lastDay)}",
+            { State: ReservationStates.ReadyForPickup } => "Ready for collection",
+            _ => "Being set aside for you",
+        };
 
     private async Task<string> SetReminderAsync(long chatId, bool reminder, CancellationToken cancellationToken)
     {
@@ -759,7 +774,10 @@ internal sealed class MinioasisBot(
 
         if (result.IsSuccess)
         {
-            return await ReplyAsync(chatId, Reserved, "reserved", cancellationToken);
+            var text = result.Value is { State: ReservationStates.Queued, QueuePosition: { } position }
+                ? string.Create(CultureInfo.InvariantCulture, $"Reserved. You are number {position} in the queue. /reservation")
+                : Reserved;
+            return await ReplyAsync(chatId, text, "reserved", cancellationToken);
         }
 
         return await ReplyAsync(chatId, "Reservation failed: " + PatronText(Code(result.Error)), Code(result.Error), cancellationToken);
