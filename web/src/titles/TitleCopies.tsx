@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type SyntheticEvent } from "react";
 import { CircleCheckIcon } from "lucide-react";
 import type { Failure } from "@/api/failure";
+import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -287,6 +288,7 @@ export function TitleCopies({
         question={removeCopyQuestion}
         confirm="Remove"
         destructive
+        typed
         onClose={() => {
           setToRemove(undefined);
         }}
@@ -332,12 +334,16 @@ export function TitleCopies({
   );
 }
 
-/** The question before an action on `copy`, which shows while there is a copy. */
+/**
+ * The question before an action on `copy`, which shows while there is a copy.
+ * A `typed` question asks staff to type "confirm" (brief 014, part 2, step 7).
+ */
 function CopyQuestion({
   copy,
   question,
   confirm,
   destructive = false,
+  typed = false,
   onClose,
   onConfirm,
 }: {
@@ -346,9 +352,17 @@ function CopyQuestion({
   /** The text of the button that confirms. */
   confirm: string;
   destructive?: boolean;
+  typed?: boolean;
   onClose: () => void;
   onConfirm: (copy: Copy) => void;
 }) {
+  function confirmed() {
+    onClose();
+    if (copy !== undefined) {
+      onConfirm(copy);
+    }
+  }
+
   return (
     <Dialog
       open={copy !== undefined}
@@ -362,22 +376,25 @@ function CopyQuestion({
         <DialogHeader>
           <DialogTitle>{question(copyCell(copy?.barcode ?? null))}</DialogTitle>
         </DialogHeader>
-        <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>
-            Cancel
-          </DialogClose>
-          <Button
-            variant={destructive ? "destructive" : "default"}
-            onClick={() => {
-              onClose();
-              if (copy !== undefined) {
-                onConfirm(copy);
-              }
-            }}
-          >
-            {confirm}
-          </Button>
-        </DialogFooter>
+        {typed ? (
+          <ConfirmByTyping
+            actionLabel={confirm}
+            destructive={destructive}
+            onConfirm={confirmed}
+          />
+        ) : (
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancel
+            </DialogClose>
+            <Button
+              variant={destructive ? "destructive" : "default"}
+              onClick={confirmed}
+            >
+              {confirm}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );
