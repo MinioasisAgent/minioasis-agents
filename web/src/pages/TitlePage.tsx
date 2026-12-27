@@ -107,7 +107,7 @@ function TitleView({ id }: { id: string }) {
   return (
     <>
       <div className="flex flex-wrap items-start gap-8">
-        <TitleCover titleId={id} />
+        <TitleCover titleId={id} title={title?.title ?? undefined} />
         <dl
           aria-busy={title === undefined || undefined}
           className="grid min-w-80 flex-1 grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2"

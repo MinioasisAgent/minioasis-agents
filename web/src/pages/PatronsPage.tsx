@@ -234,7 +234,7 @@ function PatronsTable({
               {rowNumber(list, index)}
             </TableCell>
             <TableCell>
-              <PortraitThumbnail patronId={row.id} />
+              <PortraitThumbnail patronId={row.id} name={row.name.text} />
             </TableCell>
             <TableCell>
               <div className="truncate">

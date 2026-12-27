@@ -212,7 +212,7 @@ function TitlesTable({
               {rowNumber(list, index)}
             </TableCell>
             <TableCell>
-              <CoverThumbnail titleId={row.id} />
+              <CoverThumbnail titleId={row.id} title={row.title.text} />
             </TableCell>
             <TableCell>
               <div className="truncate">
