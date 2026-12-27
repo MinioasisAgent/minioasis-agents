@@ -9,7 +9,9 @@ import {
   formatDate,
   lateByLine,
   markedDamagedLine,
+  mayHaveBeenReturnedDamagedHomeSentence,
   mayHaveBeenReturnedDamagedSentence,
+  mayHaveBeenReturnedHomeSentence,
   mayHaveBeenReturnedSentence,
   formatDateTime,
   reloadsReturns,
@@ -17,6 +19,7 @@ import {
   returnedPanel,
   returnRows,
   returnView,
+  type ReturnView,
 } from "./returns";
 
 const bookReturn: BookReturn = {
@@ -480,5 +483,65 @@ describe("late rows of Recent check-ins (brief 044, part 2, step 7)", () => {
     );
 
     expect(rows.map((row) => row.late)).toEqual([true, false]);
+  });
+});
+
+describe("the tab Check in of the patron's page (brief 017, part 2, step 13)", () => {
+  /** Presses once on the tab with `outcome` as the answer, and returns the panel's view. */
+  async function pressOnTab(
+    outcome: Outcome<BookReturn>,
+    damaged: boolean,
+  ): Promise<ReturnView> {
+    const press = createReturnSender(() => Promise.resolve(outcome), "patron");
+    const pressed = press("30001", damaged);
+    if (pressed.kind !== "sent") throw new Error("not sent");
+    return pressed.answer;
+  }
+
+  test.each([
+    [false, mayHaveBeenReturnedHomeSentence],
+    [true, mayHaveBeenReturnedDamagedHomeSentence],
+  ])(
+    "after a server failure with Damaged %s, the panel sends staff to Recent check-ins on the page Check in, and the page reloads",
+    async (damaged, sentence) => {
+      const failure: Failure = {
+        kind: "internal",
+        status: 502,
+        traceId: "00-abc-01-00",
+      };
+
+      const view = await pressOnTab({ ok: false, failure }, damaged);
+
+      expect(view).toEqual({ kind: "failed", failure, sentence });
+      expect(reloadsReturns(view)).toBe(true);
+    },
+  );
+
+  test("a check-in of a book lent to another patron shows that patron, and the page reloads", async () => {
+    const other = { id: "77", cardNumber: "88", name: "Ah Kow Lim" };
+
+    const view = await pressOnTab(
+      { ok: true, data: { ...bookReturn, patron: other } },
+      false,
+    );
+
+    expect(view).toEqual({
+      kind: "returned",
+      bookReturn: { ...bookReturn, patron: other },
+    });
+    expect(reloadsReturns(view)).toBe(true);
+  });
+
+  test("a refusal changed no loan, so the page does not reload", async () => {
+    const failure = problem(
+      409,
+      "Not on loan",
+      "The book with barcode 30001 is not on loan.",
+    );
+
+    const view = await pressOnTab({ ok: false, failure }, true);
+
+    expect(view).toEqual({ kind: "refused", failure });
+    expect(reloadsReturns(view)).toBe(false);
   });
 });

@@ -24,8 +24,8 @@ import {
 
 /**
  * The return form and its result panel (brief 008, part 2, steps 3 to 9),
- * on two pages. Both have the box "Damaged" (brief 044, part 2, steps 1 and
- * 2, and brief 047, part 2, step 2).
+ * in three places. All three have the box "Damaged" (brief 044, part 2,
+ * steps 1 and 2, and brief 047, part 2, step 2).
  *
  * - `returnBooks`: the page "Check in", with the label "Barcode" and the
  *   focus when the page opens.
@@ -33,6 +33,9 @@ import {
  *   and brief 047, part 2, step 1), with the placeholder "Scan a barcode",
  *   no focus when the page opens, and its own sentences after a server
  *   failure.
+ * - `patron`: the tab "Check in" of the patron's page (brief 017, part 2,
+ *   step 13), as `home`, except that it takes the focus when it is drawn,
+ *   that is, when staff choose the tab.
  *
  * `onAnswer` receives each answer, so that the page reloads what it shows.
  */
@@ -44,6 +47,8 @@ export function ReturnForm({
   onAnswer: (view: ReturnView) => void;
 }) {
   const onReturnBooks = place === "returnBooks";
+  // On the home page, the cursor starts in "Find a patron" (brief 043, part 2, step 2).
+  const takesFocus = place !== "home";
   const inputId = useId();
   const messageId = `${inputId}-message`;
   const [barcode, setBarcode] = useState("");
@@ -98,7 +103,7 @@ export function ReturnForm({
             className="w-80"
             id={inputId}
             type="text"
-            autoFocus={onReturnBooks}
+            autoFocus={takesFocus}
             autoComplete="off"
             placeholder={onReturnBooks ? undefined : "Scan a barcode"}
             aria-label={onReturnBooks ? undefined : "Barcode"}
