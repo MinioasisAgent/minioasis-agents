@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { CircleCheckIcon } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import type { Failure } from "@/api/failure";
+import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LoadFailure } from "@/components/LoadFailure";
 import { useLoad } from "@/lib/useLoad";
@@ -9,9 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -196,20 +195,14 @@ function TitleActions({ id }: { id: string }) {
           <DialogHeader>
             <DialogTitle>{removeTitleQuestion}</DialogTitle>
           </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
-              Cancel
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setConfirming(false);
-                void remove();
-              }}
-            >
-              Remove
-            </Button>
-          </DialogFooter>
+          <ConfirmByTyping
+            actionLabel="Remove"
+            destructive
+            onConfirm={() => {
+              setConfirming(false);
+              void remove();
+            }}
+          />
         </DialogContent>
       </Dialog>
     </div>

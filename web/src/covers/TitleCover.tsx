@@ -1,11 +1,10 @@
 import { useRef, useState } from "react";
+import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -115,20 +114,14 @@ export function TitleCover({
           <DialogHeader>
             <DialogTitle>{removeQuestion}</DialogTitle>
           </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
-              Cancel
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setConfirming(false);
-                cover.remove();
-              }}
-            >
-              Remove
-            </Button>
-          </DialogFooter>
+          <ConfirmByTyping
+            actionLabel="Remove"
+            destructive
+            onConfirm={() => {
+              setConfirming(false);
+              cover.remove();
+            }}
+          />
         </DialogContent>
       </Dialog>
     </div>
