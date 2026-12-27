@@ -2,6 +2,7 @@ using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Application.Titles.UseCases;
+using System.Diagnostics;
 using Xunit;
 
 namespace Minioasis.Koha.Tests.TestKoha;
@@ -71,10 +72,13 @@ public sealed class TitleCountTestKohaChecks
         string text,
         TitleAdvancedSearchRequest? advanced)
     {
+        var watch = Stopwatch.StartNew();
         ApplicationResult<TitleCountResponse> count = await host.Resolve<CountTitlesUseCase>()
             .ExecuteAsync(new CountTitlesRequest(text, advanced), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(count.IsSuccess, $"Expected a total, got {count.Error?.Definition.Code}.");
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"Counted {count.Value.Total} titles for the text \"{text.Trim()}\"{(advanced is null ? "" : " and an advanced search")} in {watch.Elapsed.TotalSeconds:0.00} seconds.");
         return (count.Value.Total, await ListAsync(host, text, advanced));
     }
 
