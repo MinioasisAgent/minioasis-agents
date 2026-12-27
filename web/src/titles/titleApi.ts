@@ -6,6 +6,8 @@ import {
   type MaterialType,
   type NewCopy,
   type NewTitle,
+  type TitleCount,
+  type TitleCountRequest,
   type TitleCreated,
   type TitleRecord,
   type TitleSearch,
@@ -60,6 +62,16 @@ export function searchTitles(
 ): Promise<Outcome<TitleSearchResult>> {
   return settle(() =>
     api.POST("/api/v1/titles/search", { body: search, signal }),
+  );
+}
+
+/** Counts the titles that a text or advanced search matches (brief 010, part 3, rule 6). */
+export function countTitles(
+  search: TitleCountRequest,
+  signal: AbortSignal,
+): Promise<Outcome<TitleCount>> {
+  return settle(() =>
+    api.POST("/api/v1/titles/count", { body: search, signal }),
   );
 }
 

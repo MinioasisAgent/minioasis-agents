@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
 import { emptySearchQuery } from "@/lib/searchQuery";
 import type { TitleListEntry } from "@/titles/answers";
+import { countToRun, titleCountMemory } from "@/titles/titleCount";
 import { titlesMemory, titlesView } from "@/titles/titlesList";
 import { TitlesPage } from "./TitlesPage";
 
@@ -100,6 +101,8 @@ test("the titles list draws the field, the order line, Add title, and the table'
   expect(html).not.toMatch(/<th\b[^>]*>Added</);
   expect(html).not.toContain("<td");
   expect(html).not.toMatch(/\sdisabled[=\s>]/);
+  // No total before the rows and their count (step 6).
+  expect(html).not.toContain("Total:");
 });
 
 test("Back to the titles list shows the same text, page, and rows, with the page number only and Next while more titles follow (steps 4, 5, and 7)", () => {
@@ -115,8 +118,9 @@ test("Back to the titles list shows the same text, page, and rows, with the page
   expect(html).toContain(">2026-12-10</td>");
   // The row is the 21st of the list, on page 2.
   expect(html).toMatch(/>21<\/td>/);
+  // Until the count answers, there is no total (step 6).
   expect(html).toContain(">Page 2</p>");
-  expect(html).not.toMatch(/Showing|Page 2 of/);
+  expect(html).not.toMatch(/Showing|Page 2 of|Total:/);
   expect(disabled(button(html, "Previous"))).toBe(false);
   expect(disabled(button(html, "Next"))).toBe(false);
 
@@ -124,12 +128,34 @@ test("Back to the titles list shows the same text, page, and rows, with the page
   expect(titlesPage("new visit")).not.toContain('value="prince"');
 });
 
-test("Next is disabled when no more titles follow", () => {
+test("a first page with fewer titles than the page size shows its rows as the total, and Next is disabled (steps 2, 5, and 6)", () => {
   const html = rememberedTitlesPage("last", "", 1, false, [prince]);
 
-  expect(html).toContain(">Page 1</p>");
+  expect(html).toContain(">Total: 1 title</span>");
+  expect(html).toContain(">Showing 1 to 1 of 1. Page 1 of 1.</p>");
   expect(disabled(button(html, "Previous"))).toBe(true);
   expect(disabled(button(html, "Next"))).toBe(true);
+});
+
+test("Back to a later page shows the counted total beside the field and below the table, and Next follows the total (steps 2, 5, and 8)", () => {
+  const search = { text: "prince", page: 2, pageSize: 20 };
+  const run = countToRun({ ...search, hasMore: true, rows: [] }, undefined);
+  titleCountMemory.remember("counted", {
+    search: run?.search ?? "",
+    total: 21,
+  });
+  const html = rememberedTitlesPage("counted", "prince", 2, true, [prince]);
+
+  expect(html).toMatch(
+    /<span[^>]*>Total: 21 titles<\/span><span[^>]*>Newest first, so a title that was just added is at the top.<\/span>/,
+  );
+  expect(html).toContain(">Showing 21 to 21 of 21. Page 2 of 2.</p>");
+  expect(disabled(button(html, "Previous"))).toBe(false);
+  expect(disabled(button(html, "Next"))).toBe(true);
+
+  // The count of another history entry is not shown.
+  const other = rememberedTitlesPage("other", "prince", 2, true, [prince]);
+  expect(other).not.toContain("Total:");
 });
 
 test("a search that matches no title and a library without titles show different messages in place of the table (step 6)", () => {
