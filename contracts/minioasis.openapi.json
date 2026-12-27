@@ -5002,6 +5002,97 @@
         }
       }
     },
+    "/api/v1/titles/count": {
+      "post": {
+        "operationId": "countTitles",
+        "summary": "Count the titles that a title search matches",
+        "description": "Brief 010, part 3, rule 6. Koha's list of titles sends no total, so the backend asks Koha whether a title exists at a position, with GET /biblios, _page set to the position, _per_page=1, and the same q and order as searchTitles, without x-koha-embed. It sends at most 8 such reads at the same time, in rounds that narrow the bounds of the total. For a filled list field of advanced, it first searches that list as searchTitles does; a field that matches no entry gives the total 0 without a title read. A failed read fails the whole count, and nothing is returned in part.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TitleCountRequest"
+              },
+              "example": {
+                "text": "little prince"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The count ran. total is the number of titles that searchTitles matches for the same text or advanced search, over all its pages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleCount"
+                },
+                "example": {
+                  "total": 1284
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. The codes, titles, and details are those of searchTitles, without titles.invalid_page.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "invalid_request",
+                            "titles.invalid_search",
+                            "titles.invalid_date_range"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid search",
+                  "detail": "Type at most 100 characters.",
+                  "code": "titles.invalid_search"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
     "/api/v1/titles/{id}": {
       "get": {
         "operationId": "getTitle",
@@ -11794,7 +11885,7 @@
       },
       "TitleSearchResult": {
         "type": "object",
-        "description": "One page of the result of a title search (brief 010, part 3). It holds no total, because Koha's list of titles sends none (brief 010, decision 1).",
+        "description": "One page of the result of a title search (brief 010, part 3). It holds no total, because Koha's list of titles sends none; countTitles counts the matches (brief 010, part 3, rule 6, and decision 1).",
         "required": [
           "hasMore",
           "titles"
@@ -11810,6 +11901,41 @@
             "items": {
               "$ref": "#/components/schemas/TitleListEntry"
             }
+          }
+        }
+      },
+      "TitleCountRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A title search to count (brief 010, part 3, rule 6): the text and advanced search of TitleSearch, without a page.",
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What staff typed: words of a title, an author, an ISBN, an ISSN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title."
+          },
+          "advanced": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TitleAdvancedSearch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The advanced search (brief 025). When it is given and not null, text must be empty after trimming."
+          }
+        }
+      },
+      "TitleCount": {
+        "type": "object",
+        "description": "The number of titles that a title search matches (brief 010, part 3, rule 6).",
+        "required": ["total"],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The number of matching titles over all pages."
           }
         }
       },

@@ -616,6 +616,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/titles/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count the titles that a title search matches
+         * @description Brief 010, part 3, rule 6. Koha's list of titles sends no total, so the backend asks Koha whether a title exists at a position, with GET /biblios, _page set to the position, _per_page=1, and the same q and order as searchTitles, without x-koha-embed. It sends at most 8 such reads at the same time, in rounds that narrow the bounds of the total. For a filled list field of advanced, it first searches that list as searchTitles does; a field that matches no entry gives the total 0 without a title read. A failed read fails the whole count, and nothing is returned in part.
+         */
+        post: operations["countTitles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/titles/{id}": {
         parameters: {
             query?: never;
@@ -1781,11 +1801,23 @@ export interface components {
              */
             copyStatus?: "checked_out" | "lost" | "withdrawn" | "damaged" | "not_for_loan" | null;
         };
-        /** @description One page of the result of a title search (brief 010, part 3). It holds no total, because Koha's list of titles sends none (brief 010, decision 1). */
+        /** @description One page of the result of a title search (brief 010, part 3). It holds no total, because Koha's list of titles sends none; countTitles counts the matches (brief 010, part 3, rule 6, and decision 1). */
         TitleSearchResult: {
             /** @description true when at least one more title follows this page. */
             hasMore: boolean;
             titles: components["schemas"]["TitleListEntry"][];
+        };
+        /** @description A title search to count (brief 010, part 3, rule 6): the text and advanced search of TitleSearch, without a page. */
+        TitleCountRequest: {
+            /** @description What staff typed: words of a title, an author, an ISBN, an ISSN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
+            text: string;
+            /** @description The advanced search (brief 025). When it is given and not null, text must be empty after trimming. */
+            advanced?: components["schemas"]["TitleAdvancedSearch"] | null;
+        };
+        /** @description The number of titles that a title search matches (brief 010, part 3, rule 6). */
+        TitleCount: {
+            /** @description The number of matching titles over all pages. */
+            total: number;
         };
         /** @description One title in the titles list (brief 010). */
         TitleListEntry: {
@@ -5918,6 +5950,70 @@ export interface operations {
                         status: 400;
                         /** @enum {unknown} */
                         code: "invalid_request" | "titles.invalid_search" | "titles.invalid_date_range" | "titles.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    countTitles: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "little prince"
+                 *     }
+                 */
+                "application/json": components["schemas"]["TitleCountRequest"];
+            };
+        };
+        responses: {
+            /** @description The count ran. total is the number of titles that searchTitles matches for the same text or advanced search, over all its pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1284
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TitleCount"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. The codes, titles, and details are those of searchTitles, without titles.invalid_page. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid search",
+                     *       "detail": "Type at most 100 characters.",
+                     *       "code": "titles.invalid_search"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "invalid_request" | "titles.invalid_search" | "titles.invalid_date_range";
                     };
                 };
             };
