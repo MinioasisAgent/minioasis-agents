@@ -69,7 +69,7 @@ Staff see every title in one paged list, newest first, and find a title by typin
    3. A list field of the advanced search that matches no entry gives the total 0, without a title read, as it gives no titles in `searchTitles` (brief 032, part 3).
    4. When a read fails, the backend returns the failure, not a partial count.
 
-   For 30 titles this takes about 5 rounds and 10 reads; for 10,000 titles, about 14 rounds and 28 reads. On the test Koha one round takes about 0.35 seconds. A title added or removed while the backend counts may make the total differ by that title.
+   For 30 titles this takes 6 rounds and 11 reads; for 10,000 titles, about 14 rounds and 28 reads. On the test Koha one round takes about 0.35 seconds. A title added or removed while the backend counts may make the total differ by that title.
 
 The test Koha check (`TS-013`) shows rules 1, 3, 4, and 6, including a search of two words that match different fields, and a total that equals the number of titles that `searchTitles` returns over all pages for the same text.
 
