@@ -8,6 +8,7 @@
 - **Changes data in Koha:** no
 - **Changed on 2026-12-26:** a portrait is first created lossless, as brief 012 now says, so it has no starting quality of its own (part 2, step 2).
 - **Changed on 2026-12-27:** staff confirm the removal of a portrait by typing "confirm" (brief 014, part 2, step 7) (part 2, step 6).
+- **Changed on 2026-12-27:** staff can click any portrait to see it enlarged, in its standard image, as brief 012, part 2, step 8, says for a cover (part 2, step 10; tundx, 2026-12-27). The home page's portraits enlarge too, and the patron's name there stays the link to the patron's page (brief 043, part 2, step 6).
 - **Related:** Built after brief 015 and before briefs 016 and 017. It reuses the storage and the photo preparation of brief 012. Step 2 holds tundx's image rules of 2026-12-09, which `docs/ROADMAP.md` held until now. `docs/ROADMAP.md` keeps the decision to name every patron file by the Koha patron number.
 
 ## 1. Goal
@@ -25,6 +26,7 @@ Staff can give a patron an optional portrait when they add the patron, and add, 
 7. **A failed save or removal** on the patron's page is shown as brief 003, part 2, step 9, with "Try again", as brief 012, part 2, step 5, says. Retrying is always safe. If the storage is unavailable, the box shows "Portrait unavailable", and the rest of the page works.
 8. **The patrons list** shows each thumbnail in its column "Portrait": a grey tile "No portrait" when there is none, and "Unavailable" when it cannot be loaded. This step is built with brief 016, which adds the column, as brief 012, step 7, did for later lists. Step 6 places the portrait on the patron's page as that page stands when this brief is built, and brief 017 moves it to its final place.
 9. **The answer to the add is lost.** Koha may hold the patron, but no portrait is uploaded. The failure and the text of brief 006, step 9, apply. If the patron was added, staff add the portrait on the patron's page.
+10. **Enlarge a portrait.** Staff can click every portrait that Minioasis shows: the portrait on the patron's page, every thumbnail on the Patrons list and on the home page, and the portrait just chosen on "Add patron" before it is saved. The click opens the window of brief 012, part 2, step 8, which shows the standard image of step 2, at most 480 × 640 pixels, with the same loading, failure, and closing behavior. The window's heading is the patron's name, or "Portrait" when the portrait is not saved yet, and a failed load shows "Portrait unavailable". A box that shows "No portrait" or "Unavailable" cannot be clicked.
 
 ## 3. The API and the rules
 
