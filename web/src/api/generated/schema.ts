@@ -625,7 +625,7 @@ export interface paths {
         };
         /**
          * Get a title and its copies
-         * @description Briefs 013, 027, 031, 032, 050, and 051. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, and Koha's item types. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed, it also reads that patron's UNRETURNED overdue debits once and, unless the operation already holds them, the patron's category and Koha's circulation rules for the fine cap of that category, to decide whether the copy counts as lost (brief 051, rule 4). No patron data is added to the answer.
+         * @description Briefs 013, 027, 031, 032, 050, and 051. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, and Koha's item types. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed, it also reads that patron's UNRETURNED overdue debits once and, unless the operation already holds them, the patron's category and Koha's circulation rules for the fine cap of that category, to decide whether the copy counts as lost (brief 051, rule 4). Each copy on loan carries its borrower, the patron of its current loan, which Koha embeds in the same request for the items (brief 027, rule 5); no other patron data is added to the answer.
          */
         get: operations["getTitle"];
         /**
@@ -1900,6 +1900,8 @@ export interface components {
             price: number | null;
             /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 051, rule 4) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
             status: string[];
+            /** @description The patron of the item's current loan, from Koha's embedded checkout.patron, as in a return (brief 008), or null when the item is not on loan or Koha's response embeds no patron (brief 027, rule 5). */
+            borrower: components["schemas"]["ReturnPerson"] | null;
             /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. */
             checkoutCount: number;
             /**
@@ -6015,6 +6017,11 @@ export interface operations {
                      *             "checked_out",
                      *             "on_hold"
                      *           ],
+                     *           "borrower": {
+                     *             "id": "5",
+                     *             "cardNumber": "123",
+                     *             "name": "Ali bin Ahmad"
+                     *           },
                      *           "checkoutCount": 7,
                      *           "lastCheckout": "2026-12-11",
                      *           "dateAdded": "2026-12-01",
