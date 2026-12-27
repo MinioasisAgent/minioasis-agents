@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-25
+- **Last Updated:** 2026-12-26
 
 # State
 
@@ -9,6 +9,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Current work
 
+- Reserving while a copy is on the shelf, "To fetch from the shelf" with "Set aside", non-priority reservations, and the spare-copy check-out (briefs 007, 021, 023, 038, and 045, changed on 2026-12-26) are built and checked, but not yet `built`: the test Koha checks of "Check out anyway" (brief 045) and of renewals (brief 021) cannot run, because the test Koha's patron type `FREE` has no reservation or renewal limit. They fail the same way on `master`. The new checks of this change passed on the test Koha, and the checker repeated the two blocked checks by hand with type `RESCHECK`. The `ready/` branch is created once those checks pass or the maintainer allows it. It changes data in Koha, so manual acceptance is required. Reservations placed before this change, and reservations written by the data migration without Koha's flag `non_priority`, still stop renewals (brief 023, decision 11).
 - Loading the rest of a list box on scrolling (brief 026, step 5, and brief 032, step 4, changed on 2026-12-25) is `built` (2026-12-25). Transfer `ready/026-scroll-list` right after `ready/032-author-and-language`; it holds every capability before it on `master`. It changes no data in Koha, so the maintainer may skip manual acceptance. It also corrects a bug: typing one character into a closed box opened the whole list and did not search for the text. Not proven: browsers other than Chromium, and lists of thousands of entries.
 - The compulsory author and language of a title (brief 032, changed on 2026-12-25) is `built` (2026-12-25). Transfer `ready/032-author-and-language` right after `ready/013-isbn-issn-check`; it holds every capability before it on `master`. It changes which titles Minioasis writes to Koha, so manual acceptance is required. Staff who hold a title without an author, such as a magazine, tick "This title has no author". An older title without a language needs one before staff can save an edit of it.
 - The complete check of the ISBN and the ISSN (briefs 013, 014, and 048, changed on 2026-12-24) is `built` (2026-12-24). Transfer `ready/013-isbn-issn-check` right after `ready/055-withdraw-a-copy`; it holds every capability before it on `master`. It changes which titles Minioasis writes to Koha, so manual acceptance is required. Staff who hold a book that is printed with a wrong ISBN tick "This book has no ISBN". The data migration may write an ISBN or ISSN with a wrong check digit: Edit title keeps it until staff change it. Not proven: how many titles in the production Koha hold such a number.

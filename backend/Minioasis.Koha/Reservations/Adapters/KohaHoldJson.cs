@@ -15,9 +15,9 @@ internal static class KohaHoldJson
 
     /// <summary>
     /// A hold object with a positive <c>hold_id</c> and <c>patron_id</c>, a <c>hold_date</c>, a whole-number
-    /// <c>priority</c>, and a <c>status</c> that is a string or <c>null</c>. The title and the barcode come from the
-    /// embedded <c>biblio</c> and <c>item</c> when Koha embeds them. Anything else is <c>null</c>, which the caller
-    /// reports as an invalid response.
+    /// <c>priority</c>, a <c>status</c> that is a string or <c>null</c>, and a <c>suspended</c> that is a boolean or is
+    /// missing, which counts as not suspended. The title and the barcode come from the embedded <c>biblio</c> and
+    /// <c>item</c> when Koha embeds them. Anything else is <c>null</c>, which the caller reports as an invalid response.
     /// </summary>
     public static StoredReservation? ReadHold(JsonElement hold)
     {
@@ -29,7 +29,8 @@ internal static class KohaHoldJson
             || !hold.TryGetProperty("priority", out var priority)
             || priority.ValueKind != JsonValueKind.Number
             || !priority.TryGetInt32(out var place)
-            || (hold.TryGetProperty("status", out var status) && status.ValueKind is not (JsonValueKind.Null or JsonValueKind.String)))
+            || (hold.TryGetProperty("status", out var status) && status.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
+            || (hold.TryGetProperty("suspended", out var suspended) && suspended.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
         {
             return null;
         }
@@ -44,7 +45,8 @@ internal static class KohaHoldJson
             place,
             PositiveNumber(hold, "item_id"),
             Embedded(hold, "item") is { } item ? TextOrNull(item, "external_id") : null,
-            Date(hold, "expiration_date"));
+            Date(hold, "expiration_date"),
+            suspended.ValueKind == JsonValueKind.True);
     }
 
     /// <summary>A JSON array of holds that <see cref="ReadHold"/> can read; anything else is <c>null</c>.</summary>

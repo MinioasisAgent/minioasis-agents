@@ -1,4 +1,5 @@
 using Minioasis.Application.Items.Models;
+using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
@@ -16,9 +17,12 @@ namespace Minioasis.Api.Tests.Reservations.TestDoubles;
 internal sealed class FakeReservationGateways :
     IGetPatronGateway,
     IListPatronReservationsGateway,
+    ITitleShelfGateway,
     IPlaceReservationGateway,
     ICancelReservationGateway,
-    IListReadyReservationsGateway
+    IListReadyReservationsGateway,
+    IListReservationsToFetchGateway,
+    ISetAsideCopyGateway
 {
     private int calls;
     private int writes;
@@ -37,7 +41,7 @@ internal sealed class FakeReservationGateways :
         get; set;
     } = new TitleCopies(
         "The Little Prince",
-        [new TitleCopy(ItemId.TryCreate(1010, out var item) ? item : throw new InvalidOperationException(), 0, 0, 0, CheckedOut: true)]);
+        [Copy(1010, checkedOut: true)]);
 
     public IReadOnlyList<StoredReservation> TitleReservations { get; set; } = [];
 
@@ -48,10 +52,27 @@ internal sealed class FakeReservationGateways :
 
     public ListedPage<ReadyReservation> Ready { get; set; } = new ListedPage<ReadyReservation>(0, []);
 
+    /// <summary>Every current reservation, for the list to fetch from the shelf.</summary>
+    public IReadOnlyList<ReservationWithPatron> AllReservations { get; set; } = [];
+
+    /// <summary>The copy that the barcode of Set aside finds; <c>null</c> is a barcode that no copy has.</summary>
+    public CopyOfTitle? FoundCopy
+    {
+        get; set;
+    } = new CopyOfTitle(TitleId.TryCreate(977, out var title) ? title : throw new InvalidOperationException(), Copy(1012, checkedOut: false));
+
+    public SetAsideCopyGatewayResult SetAside { get; set; } = SetAsideCopyGatewayResult.NotSetAside;
+
+    /// <summary>The exception that every read of the title's shelf throws, if any.</summary>
+    public Exception? ShelfFailure
+    {
+        get; set;
+    }
+
     /// <summary>The number of calls to any of the gateways, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
 
-    /// <summary>The number of writes: reservations placed and cancelled.</summary>
+    /// <summary>The number of writes: reservations placed and cancelled, and copies set aside.</summary>
     public int Writes => writes;
 
     public PatronId? LastPatronId
@@ -91,7 +112,11 @@ internal sealed class FakeReservationGateways :
             priority,
             null,
             barcode,
-            lastDay);
+            lastDay,
+            Suspended: false);
+
+    public static TitleCopy Copy(int itemId, bool checkedOut) =>
+        new(ItemId.TryCreate(itemId, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(itemId)), 0, 0, 0, checkedOut, $"MO-{itemId}");
 
     public Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
@@ -111,14 +136,16 @@ internal sealed class FakeReservationGateways :
     {
         Interlocked.Increment(ref calls);
         LastTitleId = titleId;
-        return Task.FromResult(Copies);
+        return ShelfFailure is null ? Task.FromResult(Copies) : Task.FromException<TitleCopies?>(ShelfFailure);
     }
 
     public Task<IReadOnlyList<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastTitleId = titleId;
-        return Task.FromResult(TitleReservations);
+        return ShelfFailure is null
+            ? Task.FromResult(TitleReservations)
+            : Task.FromException<IReadOnlyList<StoredReservation>>(ShelfFailure);
     }
 
     public Task<PlaceReservationGatewayResult> PlaceReservationAsync(PatronId patronId, TitleId titleId, CancellationToken cancellationToken)
@@ -143,5 +170,24 @@ internal sealed class FakeReservationGateways :
         Interlocked.Increment(ref calls);
         LastPage = page;
         return Task.FromResult(Ready);
+    }
+
+    public Task<IReadOnlyList<ReservationWithPatron>> ListReservationsAsync(CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        return Task.FromResult(AllReservations);
+    }
+
+    public Task<CopyOfTitle?> FindCopyAsync(Barcode barcode, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        return Task.FromResult(FoundCopy);
+    }
+
+    public Task<SetAsideCopyGatewayResult> SetAsideAsync(Barcode barcode, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        Interlocked.Increment(ref writes);
+        return Task.FromResult(SetAside);
     }
 }

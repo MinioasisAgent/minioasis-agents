@@ -12,6 +12,7 @@ using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Reservations.TestDoubles;
 using Minioasis.Application.Tests.Shared.TestDoubles;
 using System.Globalization;
 using Xunit;
@@ -243,6 +244,7 @@ public sealed class CheckOutAnywayTests
                 standing ?? PatronStandings.Of(),
                 checkOut,
                 anyway,
+                new FakeTitleShelfGateway(),
                 LostBookCharges.Of(),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(new CheckOutBookRequest("42", barcode, CheckOutAnyway: true), TestContext.Current.CancellationToken);

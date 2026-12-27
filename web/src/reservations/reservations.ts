@@ -11,20 +11,24 @@ import {
   type SearchListView,
 } from "@/lib/searchList";
 import { searchesForSomething, type AdvancedForm } from "@/lib/searchQuery";
-import { dash, patronLink } from "@/patrons/display";
+import { dash, patronLink, patronText } from "@/patrons/display";
 import type { TitleSearchResult } from "@/titles/answers";
 import { noMatchMessage } from "@/titles/titlesList";
 import type {
   PatronReservation,
   PatronReservations,
+  PlacedReservation,
   ReadyReservation,
+  ReservationToFetch,
+  SetAsideCopy,
 } from "./answers";
 
 /**
  * What the tab "Reservations" of the patron's page and the page "Ready for
  * pickup" show (brief 023, part 2). This is presentation only: whether a
- * title may be reserved or a reservation cancelled, the order of the lists,
- * the place in the queue, and the last day are all the backend's.
+ * title may be reserved, a reservation cancelled, or a copy set aside, the
+ * order of the lists, the place in the queue, which copies are on the shelf,
+ * and the last day are all the backend's.
  */
 
 export const noReservationsMessage = "No reservations.";
@@ -34,6 +38,13 @@ export const moreTitlesMessage = "More titles match. Type more words.";
 export const readyIntro =
   "A reservation ends in the night after its last day, and the book then goes to the next patron in the queue. Put back on the shelf any book on the pickup shelf that this list no longer shows. If a book is still listed after its last day, tell the maintainer.";
 export const noReadyMessage = "No books are ready for pickup.";
+export const copyOnShelfSentence =
+  'A copy is on the shelf. Fetch it, then press "Set aside" on the page "Ready for pickup".';
+export const toFetchIntro =
+  "Take a copy off the shelf, then press Set aside beside its barcode.";
+export const noToFetchMessage = "No books to fetch.";
+export const takeCopyFirstSentence = "Take this copy off the shelf first.";
+export const checkListsSentence = "Check the lists below before you try again.";
 
 /** "Find a title" shows the first 50 titles that match (brief 025, step 9). */
 export const findTitlesPageSize = 50;
@@ -108,16 +119,18 @@ export function cancelQuestion(title: string): string {
 }
 
 /**
- * The line after a reservation is placed (step 3). The title is the
- * backend's; `pressedTitle`, the title of the row that staff pressed, stands
- * in when the answer holds none.
+ * The line after a reservation is placed (step 3), with the sentence about
+ * the shelf when the backend says that a copy is on the shelf. The title is
+ * the backend's; `pressedTitle`, the title of the row that staff pressed,
+ * stands in when the answer holds none.
  */
 export function reservedLine(
-  reservation: PatronReservation,
+  reservation: PlacedReservation,
   pressedTitle: string,
 ): string {
   const title = reservation.title ?? pressedTitle;
-  return `Reserved: ${shown(title)}. The patron is number ${placeText(reservation.queuePosition)} in the queue.`;
+  const line = `Reserved: ${shown(title)}. The patron is number ${placeText(reservation.queuePosition)} in the queue.`;
+  return reservation.copyOnShelf ? `${line} ${copyOnShelfSentence}` : line;
 }
 
 /** The line after a reservation is cancelled (step 4). */
@@ -126,18 +139,20 @@ export function cancelledLine(title: string): string {
 }
 
 /**
- * What the tab shows below "Find a title" after "Reserve" or "Cancel":
+ * What the tab shows below "Find a title" after "Reserve" or "Cancel", and
+ * the page "Ready for pickup" after "Set aside":
  * - `none`: nothing, before the first press and while a request runs.
- * - `done`: the line of step 3 or 4.
+ * - `done`: the line of step 3, 4, or 12.
  * - `refused`: a Problem Details answer that says nothing changed, such as
  *   the 400, 404, and 409 answers of part 3, shown with its title and detail
  *   (step 5).
  * - `failed`: a server failure or no usable answer, after which the
  *   reservation may or may not have changed; shown with
- *   `checkReservationsSentence` (step 6).
+ *   `checkReservationsSentence` (step 6), or `checkListsSentence` after
+ *   "Set aside" (step 12).
  *
- * After every answer, the table loads again. Only `done` after "Reserve"
- * clears the field.
+ * After every answer, the table, or both lists, load again. Only `done`
+ * after "Reserve" clears the field.
  */
 export type ActionView =
   | { kind: "none" }
@@ -268,4 +283,58 @@ export function readyRows(reservations: ReadyReservation[]): ReadyRow[] {
     readySince: shown(reservation.readySince),
     lastDay: shown(reservation.lastDay),
   }));
+}
+
+/** "Total: 2 titles" above the list of step 11. */
+export function toFetchTotalLine(total: number): string {
+  return `Total: ${formatCount(total)} ${total === 1 ? "title" : "titles"}`;
+}
+
+/** One copy on the shelf, with its barcode as staff see it (step 11). */
+export interface CopyToFetch {
+  barcode: string;
+  /** The barcode, which opens the title's page (brief 052, part 2, step 2). */
+  barcodeLink: LinkCell;
+}
+
+/** One row of "To fetch from the shelf", with every value as staff see it (step 11). */
+export interface ToFetchRow {
+  key: string;
+  /** The title, which opens the title's page (brief 052, part 2, step 2). */
+  title: LinkCell;
+  copies: CopyToFetch[];
+  /** "{name} ({card number})", which opens the patron's page. */
+  patron: LinkCell;
+  reservedOn: string;
+}
+
+/** The rows in the order of the answer, oldest reservation first. */
+export function toFetchRows(titles: ReservationToFetch[]): ToFetchRow[] {
+  return titles.map((entry) => ({
+    key: entry.titleId,
+    title: titlePageLink(entry.titleId, shown(entry.title)),
+    copies: entry.barcodes.map((barcode) => ({
+      barcode,
+      barcodeLink: titlePageLink(entry.titleId, shown(barcode)),
+    })),
+    patron: patronLink(entry.patron),
+    reservedOn: shown(entry.reservedOn),
+  }));
+}
+
+/**
+ * "Set aside" asks this first (step 12), followed by
+ * `takeCopyFirstSentence`. `patron` is the row's Patron, "{name} ({card
+ * number})", or a dash when Koha no longer holds the patron.
+ */
+export function setAsideQuestion(barcode: string, patron: string): string {
+  return `Set aside ${barcode} for ${patron}?`;
+}
+
+/** The line, shown in bold, after a copy is set aside (step 12). */
+export function setAsideLine(copy: SetAsideCopy): string {
+  const put = `Put ${copy.barcode} on the reservation shelf.`;
+  return copy.patron === null
+    ? `Set aside. ${put}`
+    : `Set aside for ${patronText(copy.patron)}. ${put}`;
 }

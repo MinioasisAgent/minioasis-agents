@@ -25,9 +25,6 @@ public static class ReservationErrorDefinitions
     public static readonly ApplicationErrorDefinition NoCopies =
         new("reservations.no_copies", ApplicationErrorCategory.Conflict);
 
-    public static readonly ApplicationErrorDefinition CopyOnShelf =
-        new("reservations.copy_on_shelf", ApplicationErrorCategory.Conflict);
-
     public static readonly ApplicationErrorDefinition AlreadyReserved =
         new("reservations.already_reserved", ApplicationErrorCategory.Conflict);
 
@@ -49,4 +46,19 @@ public static class ReservationErrorDefinitions
 
     public static readonly ApplicationErrorDefinition ReadyForPickup =
         new("reservations.ready_for_pickup", ApplicationErrorCategory.Conflict);
+
+    /// <summary>The barcode given to Set aside is empty or too long (rule 11).</summary>
+    public static readonly ApplicationErrorDefinition InvalidBarcode =
+        new("reservations.invalid_barcode", ApplicationErrorCategory.Validation);
+
+    /// <summary>No copy has the barcode given to Set aside. The placeholder <c>{barcode}</c> holds it (rule 11).</summary>
+    public static readonly ApplicationErrorDefinition CopyNotFound =
+        new("reservations.copy_not_found", ApplicationErrorCategory.NotFound);
+
+    /// <summary>
+    /// The copy is not on the shelf, its title has no reservation in the queue, or the library system did not set it
+    /// aside. The placeholder <c>{barcode}</c> holds the barcode (rule 11).
+    /// </summary>
+    public static readonly ApplicationErrorDefinition CannotSetAside =
+        new("reservations.cannot_set_aside", ApplicationErrorCategory.Conflict);
 }

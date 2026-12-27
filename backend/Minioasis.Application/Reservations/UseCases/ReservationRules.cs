@@ -42,6 +42,18 @@ internal static class ReservationRules
     /// <summary>A copy can be lent when it is not lost, not withdrawn, and not marked "not for loan" (rule 3).</summary>
     public static bool CanBeLent(TitleCopy copy) => copy.LostStatus == 0 && copy.Withdrawn == 0 && copy.NotForLoanStatus == 0;
 
+    /// <summary>
+    /// A copy is on the shelf when it can be lent, is not checked out, and none of <paramref name="reservations"/> names
+    /// it (rule 10). <paramref name="reservations"/> must hold every current reservation of the copy's title.
+    /// </summary>
+    public static bool IsOnShelf(TitleCopy copy, IEnumerable<StoredReservation> reservations) =>
+        CanBeLent(copy)
+        && !copy.CheckedOut
+        && !reservations.Any(reservation => reservation.ItemId == copy.ItemId.Value);
+
+    /// <summary>A reservation waits in the queue when it has no status and is not suspended (rules 10 and 11).</summary>
+    public static bool IsQueued(StoredReservation reservation) => reservation.Status is null && !reservation.Suspended;
+
     public static ReadyReservationResponse ToResponse(ReadyReservation reservation)
     {
         return new ReadyReservationResponse(

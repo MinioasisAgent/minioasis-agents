@@ -17,6 +17,7 @@ namespace Minioasis.Application.Reservations.Models;
 /// <param name="ItemId">The number of the copy that the reservation names, or <c>null</c> when it names none.</param>
 /// <param name="Barcode">The barcode of that copy, or <c>null</c> when the read did not include it or it has none.</param>
 /// <param name="LastDay">The last day on which the patron can collect the book, or <c>null</c>.</param>
+/// <param name="Suspended">Whether the reservation is suspended, so that the library system does not fill it now.</param>
 public sealed record StoredReservation(
     ReservationId Id,
     PatronId PatronId,
@@ -27,4 +28,5 @@ public sealed record StoredReservation(
     int Priority,
     int? ItemId,
     string? Barcode,
-    DateOnly? LastDay);
+    DateOnly? LastDay,
+    bool Suspended);

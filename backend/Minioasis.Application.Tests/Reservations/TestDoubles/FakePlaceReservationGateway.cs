@@ -9,7 +9,7 @@ namespace Minioasis.Application.Tests.Reservations.TestDoubles;
 internal sealed class FakePlaceReservationGateway(
     TitleCopies? copies,
     IReadOnlyList<StoredReservation> titleReservations,
-    PlaceReservationGatewayResult placed) : IPlaceReservationGateway
+    PlaceReservationGatewayResult placed) : ITitleShelfGateway, IPlaceReservationGateway
 {
     private int copyReads;
     private int reservationReads;

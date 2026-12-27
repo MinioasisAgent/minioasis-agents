@@ -9,9 +9,12 @@ using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Reservations.Abstractions;
+using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
+using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Application.Loans.UseCases;
 
@@ -23,13 +26,15 @@ namespace Minioasis.Application.Loans.UseCases;
 /// The request is checked without a call to Koha (rule 1). The patron is read first, because Koha's availability
 /// request answers 500 for a patron that does not exist (rule 2). A terminated patron, and a patron who owes at least
 /// the deposit, are refused before anything is written (brief 030, rule 3). Without "check out anyway", the gateway then
-/// makes the one write (brief 045, rule 1). No write is ever repeated (part 5; EX-010).
+/// makes the one write (brief 045, rule 1); a copy refused only for a reservation is still checked out when enough
+/// spare copies stay on the shelf (brief 045, rule 6). No write is ever repeated (part 5; EX-010).
 /// </remarks>
 public sealed class CheckOutBookUseCase(
     IGetPatronGateway patronGateway,
     PatronStanding standing,
     ICheckOutBookGateway checkOutGateway,
     ICheckOutAnywayGateway anywayGateway,
+    ITitleShelfGateway shelf,
     LostBookCharge lostCharge,
     TimeProvider timeProvider) : IUseCase<CheckOutBookRequest, LoanResponse>
 {
@@ -69,6 +74,10 @@ public sealed class CheckOutBookUseCase(
         var result = request.CheckOutAnyway
             ? await CheckOutAnywayAsync(patronId, barcode, cancellationToken)
             : await checkOutGateway.CheckOutBookAsync(patronId, barcode, cancellationToken);
+        if (!request.CheckOutAnyway && result.Outcome == CheckOutBookOutcome.Reserved)
+        {
+            result = await CheckOutSpareCopyAsync(patronId, barcode, cancellationToken);
+        }
         if (result.IsCheckedOut)
         {
             // A new loan is not late, so its copy does not count as lost (brief 051, rule 4).
@@ -127,6 +136,47 @@ public sealed class CheckOutBookUseCase(
             CheckOutAvailabilityOutcome.SetAsideForAnother => CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved),
             _ => throw new InvalidOperationException($"The gateway returned the unknown availability {availability.Outcome}."),
         };
+    }
+
+    /// <summary>
+    /// Checks out a copy that Koha refused only because of a reservation in the queue, when enough other copies of the
+    /// title stay on the shelf for the other patrons who wait (brief 045, rule 6). The availability is read again,
+    /// because the refusal of brief 007 does not say whether the reservation was the only reason. The copy is checked
+    /// out with the confirmation of that answer when the copies on the shelf other than this one are at least as many as
+    /// the other patrons' reservations in the queue, and no reservation in the queue names this copy. Otherwise, and when
+    /// Koha's answer has any other reason, the loan is refused as reserved, and staff can use "check out anyway".
+    /// </summary>
+    private async Task<CheckOutBookGatewayResult> CheckOutSpareCopyAsync(
+        PatronId patronId,
+        Barcode barcode,
+        CancellationToken cancellationToken)
+    {
+        var reserved = CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved);
+        var copy = await anywayGateway.FindCopyAsync(barcode, cancellationToken);
+        if (copy?.BibliographicRecordId is not { } titleNumber || !TitleId.TryCreate(titleNumber, out var titleId))
+        {
+            return reserved;
+        }
+
+        var availability = await anywayGateway.CheckAvailabilityAsync(patronId, copy, cancellationToken);
+        if (!availability.IsReservedForAnother
+            || await shelf.ListTitleCopiesAsync(titleId, cancellationToken) is not { } copies)
+        {
+            return reserved;
+        }
+
+        var reservations = await shelf.ListTitleReservationsAsync(titleId, cancellationToken);
+        var queued = reservations.Where(ReservationRules.IsQueued).ToList();
+        if (queued.Any(reservation => reservation.ItemId == copy.ItemId.Value))
+        {
+            return reserved;
+        }
+
+        var waiting = queued.Count(reservation => reservation.PatronId != patronId);
+        var spare = copies.Copies.Count(other => other.ItemId != copy.ItemId && ReservationRules.IsOnShelf(other, reservations));
+        return spare >= waiting
+            ? await anywayGateway.CheckOutAsync(patronId, copy, availability.ConfirmationToken, cancellationToken)
+            : reserved;
     }
 
     /// <summary>

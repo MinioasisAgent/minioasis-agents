@@ -13,6 +13,8 @@ internal static class ReservationEndpoints
         endpoints.MapPost("/api/v1/patrons/{id}/reservations", PlaceReservationAsync);
         endpoints.MapDelete("/api/v1/patrons/{id}/reservations/{reservationId}", CancelReservationAsync);
         endpoints.MapGet("/api/v1/reservations/ready", ListReadyReservationsAsync);
+        endpoints.MapGet("/api/v1/reservations/to-fetch", ListReservationsToFetchAsync);
+        endpoints.MapPost("/api/v1/reservations/set-aside", SetAsideCopyAsync);
         return endpoints;
     }
 
@@ -59,4 +61,26 @@ internal static class ReservationEndpoints
         var request = new ListReadyReservationsRequest(context.Request.Query["page"], context.Request.Query["pageSize"]);
         return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
     }
+
+    /// <summary>
+    /// Lists one page of the reserved titles with a copy on the shelf. The query parameters reach Application as text,
+    /// which decides whether they are whole numbers in range (brief 023, part 3, rule 1; CD-002).
+    /// </summary>
+    private static async Task<IResult> ListReservationsToFetchAsync(
+        ListReservationsToFetchUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var request = new ListReservationsToFetchRequest(context.Request.Query["page"], context.Request.Query["pageSize"]);
+        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
+    }
+
+    private static async Task<IResult> SetAsideCopyAsync(
+        SetAsideCopyRequestBody body,
+        SetAsideCopyUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(new SetAsideCopyRequest(body.Barcode), cancellationToken), context);
 }

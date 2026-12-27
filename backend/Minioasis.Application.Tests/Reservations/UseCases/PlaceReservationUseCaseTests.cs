@@ -40,7 +40,7 @@ public sealed class PlaceReservationUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            new PatronReservationResponse("36", "977", "The Little Prince", new DateOnly(2026, 12, 10), "queued", 2, null, null),
+            new PlacedReservationResponse("36", "977", "The Little Prince", new DateOnly(2026, 12, 10), "queued", 2, null, null, CopyOnShelf: false),
             result.Value);
         Assert.Equal(42, patrons.LastPatronId!.Value);
         Assert.Equal(42, gateway.LastPatronId!.Value);
@@ -160,9 +160,9 @@ public sealed class PlaceReservationUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_023_4_a_copy_on_the_shelf_refuses_the_reservation_and_nothing_is_written()
+    public async Task Rule_023_4_a_copy_on_the_shelf_does_not_stop_the_reservation_and_is_reported()
     {
-        // 1010 is on loan and 1011 is lost, so only 1012 decides: it can be lent and is not on loan.
+        // 1010 is on loan and 1011 is lost, so only 1012 decides: it can be lent and is not on loan (rule 10).
         var gateway = Gateway(copies: new TitleCopies(
             "The Little Prince",
             [
@@ -173,14 +173,15 @@ public sealed class PlaceReservationUseCaseTests
 
         var result = await ExecuteAsync(gateway, "977");
 
-        Assert.Equal("reservations.copy_on_shelf", result.Error!.Definition.Code);
-        Assert.Equal(0, gateway.Writes);
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.CopyOnShelf);
+        Assert.Equal(1, gateway.Writes);
     }
 
     [Fact]
-    public async Task Rule_023_4_a_copy_that_a_current_reservation_names_is_not_on_the_shelf()
+    public async Task Rule_023_10_a_copy_that_a_current_reservation_names_is_not_on_the_shelf()
     {
-        // 1012 is not on loan, but it is set aside for patron 7, so the title can be reserved.
+        // 1012 is not on loan, but it is set aside for patron 7.
         var gateway = Gateway(
             copies: new TitleCopies(
                 "The Little Prince",
@@ -190,19 +191,27 @@ public sealed class PlaceReservationUseCaseTests
         var result = await ExecuteAsync(gateway, "977");
 
         Assert.True(result.IsSuccess);
+        Assert.False(result.Value.CopyOnShelf);
         Assert.Equal(1, gateway.Writes);
     }
 
-    [Fact]
-    public async Task Rule_023_4_a_lost_copy_that_is_not_on_loan_is_not_on_the_shelf()
+    [Theory]
+    [InlineData(2, 0, 0)]
+    [InlineData(0, 1, 0)]
+    [InlineData(0, 0, -1)]
+    public async Task Rule_023_10_a_copy_that_cannot_be_lent_is_not_on_the_shelf(int lost, int withdrawn, int notForLoan)
     {
         var gateway = Gateway(copies: new TitleCopies(
             "The Little Prince",
-            [ReservationRecords.Copy(1010), ReservationRecords.Copy(1011, lost: 2, checkedOut: false)]));
+            [
+                ReservationRecords.Copy(1010),
+                ReservationRecords.Copy(1011, lost: lost, withdrawn: withdrawn, notForLoan: notForLoan, checkedOut: false),
+            ]));
 
         var result = await ExecuteAsync(gateway, "977");
 
         Assert.True(result.IsSuccess);
+        Assert.False(result.Value.CopyOnShelf);
     }
 
     [Fact]
@@ -312,15 +321,15 @@ public sealed class PlaceReservationUseCaseTests
         Assert.Equal(0, gateway.Writes);
     }
 
-    private static Task<ApplicationResult<PatronReservationResponse>> ExecuteAsync(FakePlaceReservationGateway gateway, string titleId) =>
+    private static Task<ApplicationResult<PlacedReservationResponse>> ExecuteAsync(FakePlaceReservationGateway gateway, string titleId) =>
         ExecuteAsync(new FakeGetPatronGateway(Patron), gateway, "42", titleId);
 
-    private static Task<ApplicationResult<PatronReservationResponse>> ExecuteAsync(
+    private static Task<ApplicationResult<PlacedReservationResponse>> ExecuteAsync(
         FakeGetPatronGateway patrons,
         FakePlaceReservationGateway gateway,
         string patronId,
         string? titleId,
         PatronStanding? standing = null) =>
-        new PlaceReservationUseCase(patrons, standing ?? PatronStandings.Of(), gateway)
+        new PlaceReservationUseCase(patrons, standing ?? PatronStandings.Of(), gateway, gateway)
             .ExecuteAsync(new PlaceReservationRequest(patronId, titleId), TestContext.Current.CancellationToken);
 }

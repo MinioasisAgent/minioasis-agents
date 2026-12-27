@@ -160,7 +160,7 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void Resolves_the_four_reservation_gateways_to_their_koha_adapters()
+    public void Resolves_the_seven_reservation_gateways_to_their_koha_adapters()
     {
         using var services = BuildServices();
         using var scope = services.CreateScope();
@@ -169,6 +169,9 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.IsType<KohaPlaceReservationAdapter>(scope.ServiceProvider.GetRequiredService<IPlaceReservationGateway>());
         Assert.IsType<KohaCancelReservationAdapter>(scope.ServiceProvider.GetRequiredService<ICancelReservationGateway>());
         Assert.IsType<KohaListReadyReservationsAdapter>(scope.ServiceProvider.GetRequiredService<IListReadyReservationsGateway>());
+        Assert.IsType<KohaTitleShelfAdapter>(scope.ServiceProvider.GetRequiredService<ITitleShelfGateway>());
+        Assert.IsType<KohaListReservationsToFetchAdapter>(scope.ServiceProvider.GetRequiredService<IListReservationsToFetchGateway>());
+        Assert.IsType<KohaSetAsideCopyAdapter>(scope.ServiceProvider.GetRequiredService<ISetAsideCopyGateway>());
     }
 
     [Fact]

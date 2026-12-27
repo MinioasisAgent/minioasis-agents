@@ -746,7 +746,7 @@ internal sealed class MinioasisBot(
         string titleId,
         CancellationToken cancellationToken)
     {
-        ApplicationResult<PatronReservationResponse> result;
+        ApplicationResult<PlacedReservationResponse> result;
         try
         {
             result = await services.GetRequiredService<PlaceReservationUseCase>()
@@ -1014,7 +1014,6 @@ internal sealed class MinioasisBot(
         "renewals.patron_expired" or "reservations.patron_expired" => "Your membership has expired.",
         "renewals.patron_owes" or "reservations.patron_owes" => "You owe the library money. Please pay at the library.",
         "reservations.already_reserved" => "You have already reserved this book.",
-        "reservations.copy_on_shelf" => "A copy is on the shelf. Please borrow it at the library.",
         "reservations.limit_reached" => "You have reached your reservation limit.",
         "reservations.no_copies" => "This book has no copies.",
         _ => ContactLibrary,

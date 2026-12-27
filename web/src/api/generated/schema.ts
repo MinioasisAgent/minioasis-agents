@@ -979,7 +979,7 @@ export interface paths {
         put?: never;
         /**
          * Reserve a title for a patron
-         * @description Brief 023. Reads the patron, the title's items, and the title's current holds, then writes one hold for the title with the library of MINIOASIS_KOHA_LIBRARY_ID as the pickup library. Koha's overrides are never sent. A repeat after a lost answer is refused with reservations.already_reserved, so it is safe (brief 023, part 5).
+         * @description Brief 023. Reads the patron, the title's items, and the title's current holds (matched exactly by biblio_id), then writes one non-priority hold for the title with the library of MINIOASIS_KOHA_LIBRARY_ID as the pickup library, so that the hold never stops a renewal (brief 023, decision 11). A copy on the shelf does not stop the reservation (decision 3). Koha's overrides are never sent. A repeat after a lost answer is refused with reservations.already_reserved, so it is safe (brief 023, part 5).
          */
         post: operations["placeReservation"];
         delete?: never;
@@ -1022,6 +1022,46 @@ export interface paths {
         get: operations["listReadyReservations"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/to-fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reserved titles that have a copy on the shelf
+         * @description Brief 023, rule 10. Reads every hold in one request, keeps the queued holds that are not suspended, reads each such title's items once, and keeps each title with at least one copy on the shelf. The backend orders the rows by the date of the first hold in the queue, oldest first, and pages them. Changes nothing.
+         */
+        get: operations["listReservationsToFetch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/set-aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a copy on the shelf aside for the first patron in its title's queue
+         * @description Brief 023, rule 11. Reads the copy by its exact barcode and the title's holds (matched exactly by biblio_id), and refuses without a write unless the copy is on the shelf and the title has a queued hold that is not suspended. Then sends one check-in to Koha with the confirmation for a copy that is not on loan, which makes Koha set the copy aside. Never repeated by the backend. A repeat after a lost answer is refused with reservations.cannot_set_aside, so it is safe (brief 023, part 5).
+         */
+        post: operations["setAsideCopy"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2103,6 +2143,70 @@ export interface components {
             name: string;
             /** @description The mobile number as Koha holds it (Koha's phone), or null. */
             mobile: string | null;
+        };
+        /** @description A reservation just placed (brief 023, part 2, step 3): the fields of PatronReservation, and whether a copy of the title is on the shelf. */
+        PlacedReservation: {
+            /** @description Koha's hold_id, as a decimal string. */
+            id: string;
+            /** @description Koha's biblio_id, as a decimal string. null when Koha no longer holds the title. */
+            titleId: string | null;
+            /** @description The title, or null when Koha holds none. */
+            title: string | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: Koha's hold_date.
+             */
+            reservedOn: string;
+            /**
+             * @description queued when Koha's status is null; readyForPickup when it is W; settingAside for any other status.
+             * @enum {string}
+             */
+            state: "queued" | "readyForPickup" | "settingAside";
+            /** @description Koha's priority when the state is queued; otherwise null. */
+            queuePosition: number | null;
+            /** @description The barcode of the set-aside copy when the state is readyForPickup; otherwise null. */
+            barcode: string | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: Koha's expiration_date when the state is readyForPickup, the last day on which the patron can collect the book; otherwise null.
+             */
+            lastDay: string | null;
+            /** @description true when the title has a copy on the shelf as brief 023, rule 10, defines it: a copy that can be lent, is not on loan, and that no hold names. Read before the write, so it can be out of date. */
+            copyOnShelf: boolean;
+        };
+        /** @description A reserved title with at least one copy on the shelf (brief 023, part 2, step 11; rule 10). */
+        ReservationToFetch: {
+            /** @description Koha's biblio_id, as a decimal string. */
+            titleId: string;
+            /** @description The title, or null when Koha holds none. */
+            title: string | null;
+            /** @description The barcodes of the title's copies on the shelf. */
+            barcodes: string[];
+            /** @description The patron first in the title's queue (the hold with the lowest priority), or null when Koha no longer holds the patron. */
+            patron: components["schemas"]["ReturnPerson"] | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: Koha's hold_date of that hold.
+             */
+            reservedOn: string;
+        };
+        /** @description One page of reserved titles with a copy on the shelf (brief 023, part 2, step 11). */
+        ReservationsToFetchPage: {
+            /** @description The number of all such titles. */
+            total: number;
+            titles: components["schemas"]["ReservationToFetch"][];
+        };
+        /** @description A copy to set aside for the first patron in its title's queue (brief 023, rule 11). */
+        CopyToSetAside: {
+            /** @description The copy's barcode. White space around it is removed before the check of 1 to 32 characters. */
+            barcode: string;
+        };
+        /** @description A copy that Koha has set aside (brief 023, part 2, step 12). */
+        SetAsideCopy: {
+            /** @description The barcode, without the white space around it. */
+            barcode: string;
+            /** @description The patron for whom Koha set the copy aside, or null when Koha's response embeds none. */
+            patron: components["schemas"]["ReturnPerson"] | null;
         };
         /** @description A book that Koha has set aside and that its patron has not collected (brief 023, part 2, step 7). */
         ReadyReservation: {
@@ -8247,7 +8351,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The reservation is placed. The answer is the new reservation, with the patron's place in the queue. */
+            /** @description The reservation is placed. The answer is the new reservation, with the patron's place in the queue, and whether a copy of the title is on the shelf. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -8262,10 +8366,11 @@ export interface operations {
                      *       "state": "queued",
                      *       "queuePosition": 2,
                      *       "barcode": null,
-                     *       "lastDay": null
+                     *       "lastDay": null,
+                     *       "copyOnShelf": true
                      *     }
                      */
-                    "application/json": components["schemas"]["PatronReservation"];
+                    "application/json": components["schemas"]["PlacedReservation"];
                 };
             };
             /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. invalid_request: the content type is not application/json, the body is not a JSON object, or titleId is missing or not a string; title "Invalid request", detail "The request is not in the form that Minioasis expects." reservations.invalid_identifier: titleId is not a valid Koha number; title "Invalid identifier", detail "The identifier must be a valid positive identifier." */
@@ -8325,9 +8430,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 409,
-                     *       "title": "Copy on the shelf",
-                     *       "detail": "A copy of this title is on the shelf. Check out that copy instead.",
-                     *       "code": "reservations.copy_on_shelf",
+                     *       "title": "Already reserved",
+                     *       "detail": "This patron has already reserved this title.",
+                     *       "code": "reservations.already_reserved",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -8335,7 +8440,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "reservations.patron_expired" | "reservations.no_copies" | "reservations.copy_on_shelf" | "reservations.already_reserved" | "reservations.limit_reached" | "reservations.patron_owes" | "reservations.patron_blocked" | "reservations.refused" | "patrons.terminated" | "patrons.owes_deposit";
+                        code: "reservations.patron_expired" | "reservations.no_copies" | "reservations.already_reserved" | "reservations.limit_reached" | "reservations.patron_owes" | "reservations.patron_blocked" | "reservations.refused" | "patrons.terminated" | "patrons.owes_deposit";
                     };
                 };
             };
@@ -8522,6 +8627,199 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listReservationsToFetch: {
+        parameters: {
+            query: {
+                /** @description The page number, counted from 1. */
+                page: number;
+                /** @description The number of titles on one page, from 1 to 100. */
+                pageSize: number;
+            };
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles and the number of all of them. titles is empty when there are none, and also for a page past the end, where total is still the true count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "titles": [
+                     *         {
+                     *           "titleId": "233",
+                     *           "title": "The Little Prince",
+                     *           "barcodes": [
+                     *             "MO-0001",
+                     *             "MO-0002"
+                     *           ],
+                     *           "patron": {
+                     *             "id": "42",
+                     *             "cardNumber": "1043",
+                     *             "name": "Mei Ling Tan"
+                     *           },
+                     *           "reservedOn": "2026-12-26"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReservationsToFetchPage"];
+                };
+            };
+            /** @description reservations.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100. Koha is not called. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid page",
+                     *       "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                     *       "code": "reservations.invalid_page",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "reservations.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    setAsideCopy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "MO-0001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CopyToSetAside"];
+            };
+        };
+        responses: {
+            /** @description Koha set the copy aside. patron is the patron for whom it waits, or null when Koha's response embeds none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "barcode": "MO-0001",
+                     *       "patron": {
+                     *         "id": "42",
+                     *         "cardNumber": "1043",
+                     *         "name": "Mei Ling Tan"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SetAsideCopy"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string; title "Invalid request", detail "The request is not in the form that Minioasis expects." reservations.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters; title "Invalid barcode", detail "The barcode must have from 1 to 32 characters." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "The barcode must have from 1 to 32 characters.",
+                     *       "code": "reservations.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "invalid_request" | "reservations.invalid_barcode";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description reservations.copy_not_found: Koha has no copy with this barcode; title "Copy not found", detail "No copy has the barcode {barcode}." Nothing is written. With the code not_found, the path matches no route. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Copy not found",
+                     *       "detail": "No copy has the barcode MO-0001.",
+                     *       "code": "reservations.copy_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "reservations.copy_not_found" | "not_found";
+                    };
+                };
+            };
+            /** @description reservations.cannot_set_aside: the copy is on loan, cannot be lent, is already set aside, or its title has no reservation in the queue; or Koha refused the check-in (412, or 403 checkin_blocked); or the reservation ended between the read and the write. Title "Cannot set aside", detail "The copy {barcode} cannot be set aside now. The lists below show the current state." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Cannot set aside",
+                     *       "detail": "The copy MO-0001 cannot be set aside now. The lists below show the current state.",
+                     *       "code": "reservations.cannot_set_aside",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "reservations.cannot_set_aside";
+                    };
+                };
+            };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

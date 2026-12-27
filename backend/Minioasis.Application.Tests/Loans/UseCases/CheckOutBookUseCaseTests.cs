@@ -8,11 +8,13 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Reservations.TestDoubles;
 using Minioasis.Application.Tests.Shared.TestDoubles;
 using System.Globalization;
 using Xunit;
@@ -266,29 +268,38 @@ public sealed class CheckOutBookUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_045_1_without_check_out_anyway_makes_the_loan_of_brief_007_and_never_overrides()
+    public async Task Rule_045_1_without_check_out_anyway_a_copy_set_aside_for_another_patron_stays_reserved_and_is_never_overridden()
     {
         var checkOut = new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved));
-        var anyway = new FakeCheckOutAnywayGateway();
+        var anyway = SetAsideForAnother();
+        var shelf = new FakeTitleShelfGateway();
 
-        var result = await ExecuteAsync(new FakeGetPatronGateway(Patron), checkOut, new CheckOutBookRequest("42", "MO-0001", CheckOutAnyway: false), anyway: anyway);
+        var result = await ExecuteAsync(new FakeGetPatronGateway(Patron), checkOut, new CheckOutBookRequest("42", "MO-0001", CheckOutAnyway: false), anyway: anyway, shelf: shelf);
 
         Assert.Same(LoanErrorDefinitions.Reserved, result.Error!.Definition);
         Assert.Equal(1, checkOut.Calls);
-        Assert.Empty(anyway.Calls);
+        Assert.Equal(["find MO-0001", "availability 42 232"], anyway.Calls);
+        Assert.Empty(shelf.Calls);
     }
+
+    /// <summary>Koha's availability for a copy set aside for another patron, which never lets brief 045, rule 6, check it out.</summary>
+    private static FakeCheckOutAnywayGateway SetAsideForAnother() =>
+        new(CheckOutAvailabilityGatewayResult.SetAsideForAnother(
+            ReservationId.TryCreate(5, out var reservationId) ? reservationId : throw new InvalidOperationException()));
 
     private static Task<ApplicationResult<LoanResponse>> ExecuteAsync(
         FakeGetPatronGateway patrons,
         FakeCheckOutBookGateway checkOut,
         CheckOutBookRequest request,
         PatronStanding? standing = null,
-        FakeCheckOutAnywayGateway? anyway = null) =>
+        FakeCheckOutAnywayGateway? anyway = null,
+        FakeTitleShelfGateway? shelf = null) =>
         new CheckOutBookUseCase(
                 patrons,
                 standing ?? PatronStandings.Of(),
                 checkOut,
-                anyway ?? new FakeCheckOutAnywayGateway(),
+                anyway ?? SetAsideForAnother(),
+                shelf ?? new FakeTitleShelfGateway(),
                 LostBookCharges.Of(),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(request, TestContext.Current.CancellationToken);
