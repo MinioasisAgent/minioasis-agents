@@ -126,7 +126,7 @@ test("the dialog opens with an empty field below the line, and the action button
 
 test("removing a cover photo asks staff to type confirm (brief 012, part 2, step 6)", () => {
   const html = renderToStaticMarkup(
-    createElement(TitleCover, { titleId: "1" }),
+    createElement(TitleCover, { titleId: "1", title: "The Hobbit" }),
   );
 
   expect(typedActions(html)).toEqual(["Remove"]);
@@ -136,6 +136,7 @@ test("removing a patron's portrait asks staff to type confirm (brief 018, part 2
   const html = renderToStaticMarkup(
     createElement(PatronPortrait, {
       patronId: "1",
+      name: "Lim, Ah Kow",
       onSaved: () => undefined,
     }),
   );
