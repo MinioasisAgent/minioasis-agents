@@ -25,7 +25,7 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// passes each field on when it is a string that is not empty and as <c>null</c> otherwise, so that a record that
 /// lacks a field is still shown. The path, the method, and the header come from <c>getPatron</c> in
 /// <c>contracts/patrons.openapi.json</c> (EX-001), and only the fields that part 3 and brief 017 name, the booked
-/// patron type of brief 029, and the termination and the deferrals of brief 030, are read from the answer.
+/// patron type of brief 029, and the termination of brief 030, are read from the answer.
 /// </remarks>
 internal sealed class KohaGetPatronAdapter(
     IHttpClientFactory httpClientFactory,
@@ -115,7 +115,6 @@ internal sealed class KohaGetPatronAdapter(
             NextPatronTypeId: nextType?.PatronTypeId,
             NextPatronTypeFrom: nextType?.From,
             Termination: KohaPatronJson.Termination(patron),
-            Deferrals: KohaPatronJson.Deferrals(patron),
             LastModified: KohaLoanJson.DateTime(patron, "updated_on"));
     }
 }

@@ -11,9 +11,8 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
-/// Shows what a patron owes and the unapplied credit (brief 022, rule 2), what can be paid now (brief 037, rule 2), and
-/// what the deferred charges owe (brief 030, step 7), from one read of the patron's account. Minioasis calculates no
-/// fine (brief 037, rule 1): what is owed includes the fine so far of each late book, which Koha's nightly job raises.
+/// Shows what a patron owes and the unapplied credit (brief 022, rule 2), and what can be paid now (brief 037, rule 2),
+/// from one read of the patron's account. Minioasis calculates no fine (brief 037, rule 1): what is owed includes the fine so far of each late book, which Koha's nightly job raises.
 /// </summary>
 public sealed class GetPatronFinesUseCase(
     FinesPatronReader patrons,
@@ -28,7 +27,7 @@ public sealed class GetPatronFinesUseCase(
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
         }
 
-        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
+        var (_, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
@@ -39,8 +38,7 @@ public sealed class GetPatronFinesUseCase(
         return ApplicationResult<PatronFinesResponse>.Success(new PatronFinesResponse(
             FinesRules.Round(account.Owed),
             FinesRules.Round(FinesRules.Payable(account)),
-            FinesRules.Round(account.UnappliedCredit),
-            FinesRules.Round(FinesRules.DeferredOwed(patron!, account))));
+            FinesRules.Round(account.UnappliedCredit)));
     }
 
     private static ApplicationResult<PatronFinesResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>

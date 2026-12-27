@@ -156,8 +156,6 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(ListPatronCreditsUseCase))]
     [InlineData(typeof(PayFinesUseCase))]
     [InlineData(typeof(WaiveChargeUseCase))]
-    [InlineData(typeof(DeferChargeUseCase))]
-    [InlineData(typeof(UndeferChargeUseCase))]
     public void Registers_each_fines_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
@@ -198,8 +196,6 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(CopyWithdrawnStatusChange))]
     [InlineData(typeof(FinesPatronReader))]
     [InlineData(typeof(LostLoanReader))]
-    [InlineData(typeof(DeferralCleanup))]
-    [InlineData(typeof(DeferralChargeReader))]
     [InlineData(typeof(MembershipReader))]
     public void Registers_each_step_that_use_cases_share_per_request(Type step)
     {
