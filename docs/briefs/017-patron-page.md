@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-10
+- **Last Updated:** 2026-12-27
 
 # 017 — The patron's page, edited in place
 
 - **Status:** built
 - **Size:** normal. The page writes to Koha, so it is not small. It is not risky, because it reuses the single Koha call of brief 009 to save and the single call of brief 007 to check out, and staff may repeat either.
 - **Changes data in Koha:** yes
+- **Changed on 2026-12-27:** the tab area gains the tab "Check in" (part 2, step 13; tundx, 2026-12-27). The frontend reuses the existing route `POST /api/v1/returns`, so the API and the backend do not change.
 - **Related:** Built after briefs 015, 018, and 016. It replaces the patron's page of brief 003, step 8, and the edit page of brief 009, and it rearranges "Check out" and "Books on loan" of brief 007. Each save keeps the rules of brief 009, and each check-out keeps the rules of brief 007.
 
 ## 1. Goal
@@ -26,6 +27,7 @@ Staff see a patron's details, change them in place, and check out books on one c
 10. **Below the details,** a bordered area has one tab, "Check out", which holds the barcode form of brief 007 with brief 015's wording. Other tabs, such as renewing or paying a fine, come with their own briefs.
 11. **"Books on loan ({N})"** follows the form, with the columns #, Cover, Title, Barcode, Checkout date, Due date, and State, compact as brief 015 says. The loan limit bounds it, so it is shown whole (`FE-008`).
 12. The address `/patrons/{id}/edit` no longer exists and shows the "Not found" page, as brief 015, decision 2, says for old addresses.
+13. **A "Check in" tab** sits right after "Check out", so the tabs read "Check out", "Check in", "Renew", "Fines", and "Reservations". It holds the form of the home page's card "Check in" (brief 043, part 2, step 2, and brief 047, part 2, steps 1 to 4): the barcode field with the placeholder "Scan a barcode", the button, the box "Damaged", the answer panel in its colours (brief 044), and the home page's sentences after a server failure, which point to Recent check-ins on the page Check in. When the tab is chosen, the cursor is in its barcode field. The tab checks in any book on loan, including a book lent to another patron, exactly as the page Check in does (tundx, 2026-12-27), because the book is back at the desk whoever borrowed it; the answer panel names the borrower. After every answer that may have changed a loan, that is, a check-in or a server failure, the page loads again "Books on loan", the summary card with the status and "Owes", and the label of the tab "Fines".
 
 ## 3. The API and the rules
 
