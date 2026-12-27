@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import type { Failure } from "@/api/failure";
+import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
@@ -9,9 +10,7 @@ import { AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -294,23 +293,17 @@ export function CatalogueListSection({
               {removeEntryQuestion(toRemove?.name ?? "")}
             </DialogTitle>
           </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
-              Cancel
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                const target = toRemove;
-                setToRemove(undefined);
-                if (target !== undefined) {
-                  void remove(target);
-                }
-              }}
-            >
-              Remove
-            </Button>
-          </DialogFooter>
+          <ConfirmByTyping
+            actionLabel="Remove"
+            destructive
+            onConfirm={() => {
+              const target = toRemove;
+              setToRemove(undefined);
+              if (target !== undefined) {
+                void remove(target);
+              }
+            }}
+          />
         </DialogContent>
       </Dialog>
     </section>
