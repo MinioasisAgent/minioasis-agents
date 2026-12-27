@@ -9,6 +9,7 @@ import {
 } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import type { Failure } from "@/api/failure";
+import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
@@ -311,12 +312,7 @@ export function FinesTab({
         <ConfirmDialog
           title={confirming.title}
           question={confirming.question}
-          confirmLabel={
-            confirming.action.kind === "payment" ? "Record payment" : "Waive"
-          }
-          runningLabel={
-            confirming.action.kind === "payment" ? "Recording…" : "Waiving…"
-          }
+          kind={confirming.action.kind}
           running={running}
           onConfirm={() => void confirm()}
           onCancel={() => {
@@ -360,27 +356,31 @@ function AnswerPanel({ answer }: { answer: FinesAnswerView }) {
 }
 
 /**
- * The dialogs "Take payment" and "Waive charge" (steps 3 and 5). While the
- * request runs, the dialog says what is happening, cannot be closed, and
- * ignores a further press (FE-007).
+ * The dialogs "Take payment" and "Waive charge" (steps 3 and 5). Staff
+ * confirm a waiver by typing "confirm" (brief 014, part 2, step 7); a payment
+ * keeps the plain question. While the request runs, the dialog says what is
+ * happening, cannot be closed, and ignores a further press (FE-007).
  */
-function ConfirmDialog({
+export function ConfirmDialog({
   title,
   question,
-  confirmLabel,
-  runningLabel,
+  kind,
   running,
   onConfirm,
   onCancel,
 }: {
   title: string;
   question: string;
-  confirmLabel: string;
-  runningLabel: string;
+  kind: FinesAction["kind"];
   running: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const status = (
+    <p role="status" className="text-small text-muted-foreground">
+      {running ? (kind === "payment" ? "Recording…" : "Waiving…") : ""}
+    </p>
+  );
   return (
     <Dialog
       open
@@ -396,15 +396,22 @@ function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{question}</DialogDescription>
         </DialogHeader>
-        <DialogFooter className="items-center">
-          <p role="status" className="text-small text-muted-foreground">
-            {running ? runningLabel : ""}
-          </p>
-          <Button variant="outline" disabled={running} onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button onClick={onConfirm}>{confirmLabel}</Button>
-        </DialogFooter>
+        {kind === "waiver" ? (
+          <ConfirmByTyping
+            actionLabel="Waive"
+            cancelDisabled={running}
+            status={status}
+            onConfirm={onConfirm}
+          />
+        ) : (
+          <DialogFooter className="items-center">
+            {status}
+            <Button variant="outline" disabled={running} onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button onClick={onConfirm}>Record payment</Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );
