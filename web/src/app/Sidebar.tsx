@@ -1,6 +1,5 @@
 import {
   BookmarkCheckIcon,
-  BookOpenIcon,
   BookPlusIcon,
   HistoryIcon,
   LibraryIcon,
@@ -12,6 +11,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { NavLink } from "react-router";
+import { ElephantIcon } from "@/app/ElephantIcon";
 
 const entryClassName =
   "flex h-8 items-center gap-2 overflow-hidden rounded-md px-2 text-body whitespace-nowrap text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand";
@@ -27,7 +27,7 @@ export function Sidebar() {
     <div className="flex flex-col gap-0.5 p-3">
       <div className="flex items-center gap-2 p-2 text-label font-semibold text-foreground">
         <span className="grid size-7 place-items-center rounded-lg bg-brand text-on-brand">
-          <BookOpenIcon aria-hidden="true" className="size-4" />
+          <ElephantIcon aria-hidden="true" className="size-4" />
         </span>
         Minioasis
       </div>
