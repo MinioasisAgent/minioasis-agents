@@ -1,4 +1,6 @@
-import { dash } from "@/patrons/display";
+import type { LinkCell } from "@/lib/links";
+import { dash, patronLink } from "@/patrons/display";
+import type { Copy } from "./answers";
 
 /**
  * How the title's page and the titles list show a copy's status, the
@@ -35,6 +37,15 @@ export function copyStatusText(status: readonly string[]): string {
       Object.hasOwn(statusWords, code) ? statusWords[code] : code,
     )
     .join(", ");
+}
+
+/**
+ * The borrower of a copy on loan, written and linked as "Return books" writes
+ * a patron (brief 027, part 2, step 4; brief 049), or nothing for a copy that
+ * is not on loan, whose cell stays empty.
+ */
+export function borrowerCell(borrower: Copy["borrower"]): LinkCell | undefined {
+  return borrower === null ? undefined : patronLink(borrower);
 }
 
 /** The date of the last checkout, `YYYY-MM-DD`, or "Never". */

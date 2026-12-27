@@ -56,6 +56,7 @@ const copy = (id: string, barcode: string, status: string[]): Copy => ({
   source: null,
   price: null,
   status,
+  borrower: null,
   checkoutCount: 0,
   lastCheckout: null,
   dateAdded: null,
