@@ -101,6 +101,8 @@ const copyColumns: TableColumn[] = [
   { key: "price", header: "Price", className: "text-right" },
   // Brief 027, part 2, step 1.
   { key: "status", header: "Status" },
+  // Brief 027, part 2, step 4.
+  { key: "borrower", header: "Borrower" },
   {
     key: "checkouts",
     header: "Checkouts",

@@ -1,5 +1,6 @@
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Application.Titles.UseCases;
@@ -13,7 +14,7 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The check of brief 027, part 3, against the test Koha (TS-013). It runs the use cases of Application with the Koha
+/// The check of brief 027, part 3, against the test Koha (TS-013), with the borrower of rule 5. It runs the use cases of Application with the Koha
 /// integration, as Api does. It creates a title with one copy and a patron, checks the copy out and returns it, and
 /// deletes them all. It needs the item type <c>TEST</c> and the patron type <c>FREE</c> (<c>koha-config.md</c>), and
 /// skips itself when the five MINIOASIS_TEST_KOHA_* variables are absent.
@@ -29,7 +30,7 @@ public sealed class CopyStatusTestKohaChecks
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
 
     [Fact]
-    public async Task Rules_027_1_to_4_a_copy_shows_checked_out_while_lent_and_available_after_the_return_with_its_checkout()
+    public async Task Rules_027_1_to_5_a_copy_shows_checked_out_and_its_borrower_while_lent_and_available_without_one_after_the_return()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -66,6 +67,7 @@ public sealed class CopyStatusTestKohaChecks
         // Before any loan: Koha's status is "available", and nothing was checked out.
         var before = await GetTitleAsync(host, titleId);
         AssertCopy(before, ["available"], 0, null);
+        Assert.Null(Assert.Single(before.Copies).Borrower);
         Assert.Equal((0, (DateOnly?)null), (before.CheckoutCount, before.LastCheckout));
 
         // Rule 4: the last modified time is Koha's timestamp of the title, at the offset that Koha wrote.
@@ -85,6 +87,12 @@ public sealed class CopyStatusTestKohaChecks
         AssertCopy(lent, ["checked_out"], 1, today);
         Assert.Equal((1, (DateOnly?)today), (lent.CheckoutCount, lent.LastCheckout));
 
+        // Rule 5: Koha embeds the loan's patron in the same answer, and the borrower is that patron, named as in a return.
+        var (cardNumber, name) = await PatronAsync(client, patron);
+        Assert.Equal(
+            new ReturnPersonResponse(patron.ToString(CultureInfo.InvariantCulture), cardNumber, name),
+            Assert.Single(lent.Copies).Borrower);
+
         // The titles list reads the same counts from the embedded items, and the same timestamp (brief 010, step 4).
         var found = await host.Resolve<SearchTitlesUseCase>()
             .ExecuteAsync(new SearchTitlesRequest(unique, 1, 20), Cancellation)
@@ -101,6 +109,7 @@ public sealed class CopyStatusTestKohaChecks
         var returned = await GetTitleAsync(host, titleId);
         AssertCopy(returned, ["available"], 1, today);
         Assert.Equal((1, (DateOnly?)today), (returned.CheckoutCount, returned.LastCheckout));
+        Assert.Null(Assert.Single(returned.Copies).Borrower);
     }
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
@@ -119,6 +128,20 @@ public sealed class CopyStatusTestKohaChecks
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the title, got {result.Error?.Definition.Code}.");
         return result.Value;
+    }
+
+    /// <summary>
+    /// The patron's <c>cardnumber</c>, which Koha may have generated, and the name as a return builds it from
+    /// <c>firstname</c> and <c>surname</c>, read from Koha without the application.
+    /// </summary>
+    private static async Task<(string? CardNumber, string Name)> PatronAsync(HttpClient client, int patronId)
+    {
+        using var response = await client.GetAsync($"patrons/{patronId}", Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var record = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        string? Text(string name) =>
+            record.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        return (Text("cardnumber"), $"{Text("firstname")} {Text("surname")}");
     }
 
     /// <summary>Koha's own <c>timestamp</c> of the title, read as JSON without the application, with its offset.</summary>

@@ -2,7 +2,13 @@ import { expect, test, vi } from "vitest";
 import { createApiClient } from "@/api/client";
 import { createSignInRecovery } from "@/api/signInRecovery";
 import { fakeStorage } from "@/test/fakeStorage";
-import { deleteCover, loadCover, loadThumbnail, putCover } from "./coverApi";
+import {
+  deleteCover,
+  loadCover,
+  loadStandardCover,
+  loadThumbnail,
+  putCover,
+} from "./coverApi";
 
 // Node's Request needs an absolute address. In the browser a relative one
 // resolves against the page's own address.
@@ -105,6 +111,23 @@ test("the title's page loads the standard image, and a missing cover shows no co
     kind: "none",
   });
   expect(requests[0]?.url).toBe(`${origin}/api/v1/titles/42/cover/standard`);
+});
+
+test("an enlarged cover is the standard image, which a click loads (step 8)", async () => {
+  const bytes = new Uint8Array([0x52, 0x49, 0x46, 0x46]);
+  const { client, requests } = clientAnswering(() =>
+    Promise.resolve(
+      new Response(bytes, {
+        status: 200,
+        headers: { "Content-Type": "image/webp" },
+      }),
+    ),
+  );
+
+  const image = await loadStandardCover("7", signal(), client);
+
+  expect(image.kind).toBe("photo");
+  expect(requests[0]?.url).toBe(`${origin}/api/v1/titles/7/cover/standard`);
 });
 
 test("the two images are sent as the parts standard and thumbnail of one multipart body (step 4)", async () => {

@@ -158,7 +158,7 @@ export function ReturnsTable({
                 {rowNumber(shown, index)}
               </TableCell>
               <TableCell>
-                <CoverThumbnail titleId={row.titleId} />
+                <CoverThumbnail titleId={row.titleId} title={row.title.text} />
               </TableCell>
               <TableCell className="tabular-nums">{row.returnedAt}</TableCell>
               <TableCell className="font-medium">

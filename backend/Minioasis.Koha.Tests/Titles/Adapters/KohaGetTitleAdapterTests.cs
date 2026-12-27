@@ -39,7 +39,7 @@ public sealed class KohaGetTitleAdapterTests
                 Assert.Equal(HttpMethod.Get, items.Method);
                 Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items?_per_page=-1"), items.Uri);
                 Assert.Equal("application/json", Assert.Single(items.Headers.Accept).MediaType);
-                Assert.Equal(["_status,checkout"], items.Headers.GetValues("x-koha-embed"));
+                Assert.Equal(["_status,checkout.patron"], items.Headers.GetValues("x-koha-embed"));
                 Assert.Null(items.Body);
             });
     }
@@ -234,6 +234,32 @@ public sealed class KohaGetTitleAdapterTests
         Assert.Equal(new DateTimeOffset(2026, 12, 27, 23, 59, 0, TimeSpan.FromHours(8)), loans[0]!.DueAt);
         Assert.Equal(TimeSpan.FromHours(8), loans[0]!.DueAt.Offset);
         Assert.Equal([null, null], loans.Skip(1));
+    }
+
+    [Fact]
+    public async Task Rule_027_5_each_copy_on_loan_has_the_patron_that_koha_embeds_in_its_checkout_or_none()
+    {
+        const string due = "2026-12-27T23:59:00+08:00";
+        using var host = new KohaTestHost(api: Answers(
+            KohaTitles.Marc(KohaTitles.CompleteRecord),
+            KohaTitles.BiblioJson(),
+            KohaTitles.Items(
+                KohaTitles.CopyJson(
+                    30,
+                    status: """["checked_out"]""",
+                    checkout: KohaTitles.CheckoutJson(7, due, """{"patron_id":7,"cardnumber":"123","firstname":"Ali","surname":"bin Ahmad","email":"ali@example.org"}""")),
+                KohaTitles.CopyJson(31, status: """["checked_out"]""", checkout: KohaTitles.CheckoutJson(8, due, """{"patron_id":8,"cardnumber":null,"firstname":"","surname":"Tan"}""")),
+                KohaTitles.CopyJson(32, status: """["checked_out"]""", checkout: KohaTitles.CheckoutJson(9, due, "null")),
+                KohaTitles.CopyJson(33, status: """["checked_out"]""", checkout: KohaTitles.CheckoutJson(10, due)),
+                KohaTitles.CopyJson(34, checkout: "null"))));
+
+        var result = await GetAsync(host);
+
+        var borrowers = result!.Copies.Select(copy => copy.Loan?.Borrower).ToList();
+        Assert.Equal((7, "123", "Ali", "bin Ahmad"), (borrowers[0]!.Id.Value, borrowers[0]!.CardNumber, borrowers[0]!.FirstName, borrowers[0]!.LastName));
+        Assert.Equal((8, null, null, "Tan"), (borrowers[1]!.Id.Value, borrowers[1]!.CardNumber, borrowers[1]!.FirstName, borrowers[1]!.LastName));
+        Assert.Equal([null, null, null], borrowers.Skip(2));
+        Assert.Equal([9, 10], result.Copies.Skip(2).Take(2).Select(copy => copy.Loan!.PatronId.Value));
     }
 
     [Fact]

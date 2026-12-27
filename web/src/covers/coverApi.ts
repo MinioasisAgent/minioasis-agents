@@ -18,6 +18,8 @@ import {
 
 export const noCoverPhotoText = "No cover photo";
 export const unavailableText = "Unavailable";
+/** What the title's page and the enlarged cover show when the standard image cannot be loaded. */
+export const coverUnavailableText = "Cover photo unavailable";
 
 /**
  * The thumbnail of the title `titleId`, the title's Koha number. A row whose
@@ -32,6 +34,15 @@ export function loadThumbnail(
     return Promise.resolve({ kind: "none" });
   }
   return loadCover(titleId, "thumbnail", signal, client);
+}
+
+/** The standard image of the cover of the title `titleId`, which the title's page and the enlarged cover show. */
+export function loadStandardCover(
+  titleId: string,
+  signal: AbortSignal,
+  client: ApiClient = api,
+): Promise<StoredImage> {
+  return loadCover(titleId, "standard", signal, client);
 }
 
 /**
