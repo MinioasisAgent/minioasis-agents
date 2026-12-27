@@ -1,13 +1,42 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
-import { expect, test } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { expect, test, vi } from "vitest";
 import { Sidebar } from "@/app/Sidebar";
 import { LinkedText } from "@/components/LinkedText";
 import { HomePage, RecentPatronItem } from "@/pages/HomePage";
+import { PatronsPage } from "@/pages/PatronsPage";
+import { TitlePage } from "@/pages/TitlePage";
 import { patronLink } from "@/patrons/display";
+import type { ReadyReservationPage } from "@/reservations/answers";
+import type { TitleRecord } from "@/titles/answers";
+import { editTitleChoices } from "@/titles/editTitle";
+import { EditTitleForm } from "@/titles/EditTitleForm";
 import { PartlySavedPanel } from "@/titles/TitleForm";
 import { titlePageLink } from "./links";
+
+/**
+ * The page of books ready for pickup that the home page's load gives, while a
+ * test sets one. The server renderer runs no effect, so no load ever ends;
+ * without this, the card "Ready for pickup" draws no "See all".
+ */
+const ready = vi.hoisted(() => ({
+  page: undefined as ReadyReservationPage | undefined,
+}));
+
+vi.mock("@/lib/useLoad", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/useLoad")>();
+  return {
+    ...original,
+    useLoad: ((load) =>
+      load?.name === "loadReady" && ready.page !== undefined
+        ? {
+            state: { state: "loaded", data: ready.page },
+            reload: () => undefined,
+          }
+        : original.useLoad(load)) as typeof original.useLoad,
+  };
+});
 
 /**
  * Brief 052, rule 5: every link to the page of a title or a patron opens in a
@@ -18,6 +47,37 @@ import { titlePageLink } from "./links";
 /** Draws `element` inside a router, as the application does, so that links can draw. */
 function draw(element: ReactElement) {
   return renderToStaticMarkup(createElement(MemoryRouter, null, element));
+}
+
+/** Draws `element` as the page at `path`, which matches the route `pattern`. */
+function drawPage(path: string, pattern: string, element: ReactElement) {
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: [path] },
+      createElement(
+        Routes,
+        null,
+        createElement(Route, { path: pattern, element }),
+      ),
+    ),
+  );
+}
+
+/** The opening tag of the one link whose text ends with `text`, after any icon. */
+function linkWithText(html: string, text: string) {
+  const links = [
+    ...html.matchAll(/(<a\b[^>]*>)((?:(?!<\/a>)[\s\S])*?)<\/a>/g),
+  ].filter(([, , content = ""]) => content.replace(/<[^>]*>/g, "") === text);
+  expect(links).toHaveLength(1);
+  return links[0]?.[1] ?? "";
+}
+
+/** Checks that the one link with `text` goes to `href` in the same tab. */
+function expectSameTabLink(html: string, text: string, href: string) {
+  const link = linkWithText(html, text);
+  expect(link).toContain(`href="${href}"`);
+  expect(link).not.toMatch(newTabPattern);
 }
 
 /** The opening tag of each link to `href`. */
@@ -111,7 +171,8 @@ test("no entry of the left menu opens a new tab (step 10)", () => {
 test("the home page's cards that open a list and its buttons open in the same tab (step 10)", () => {
   const html = draw(createElement(HomePage));
 
-  // A count card, and the card links "Open History" and "See all".
+  // The count card "Ready for pickup", and the card link "Open History".
+  // "See all" draws only with data, so the next test checks it.
   expectSameTab(html, "/ready-for-pickup");
   expectSameTab(html, "/history");
   // The buttons "Add patron" and "Add title".
@@ -120,4 +181,58 @@ test("the home page's cards that open a list and its buttons open in the same ta
   );
   expectSameTab(html, "/patrons/new");
   expectSameTab(html, "/titles/new");
+});
+
+test("See all on the home card Ready for pickup opens in the same tab (step 10)", () => {
+  ready.page = { total: 7, reservations: [] };
+  try {
+    const html = draw(createElement(HomePage));
+
+    expectSameTabLink(html, "See all 7", "/ready-for-pickup");
+  } finally {
+    ready.page = undefined;
+  }
+});
+
+test("Add patron on the Patrons list opens in the same tab (step 10)", () => {
+  const html = drawPage("/patrons", "/patrons", createElement(PatronsPage));
+
+  expectSameTabLink(html, "Add patron", "/patrons/new");
+});
+
+test("Edit on a title's page opens in the same tab (step 10)", () => {
+  const html = drawPage("/titles/12", "/titles/:id", createElement(TitlePage));
+
+  expectSameTabLink(html, "Edit", "/titles/12/edit");
+});
+
+test("Cancel on Edit title opens in the same tab (step 10)", () => {
+  const title: TitleRecord = {
+    id: "12",
+    title: "The Little Prince",
+    materialType: null,
+    isbn: null,
+    issn: null,
+    classMark: null,
+    author: null,
+    publisher: null,
+    series: null,
+    subject: null,
+    languages: [],
+    tags: [],
+    binding: null,
+    dateAdded: null,
+    lastModified: null,
+    checkoutCount: 0,
+    lastCheckout: null,
+    copies: [],
+  };
+  const html = draw(
+    createElement(EditTitleForm, {
+      title,
+      choices: editTitleChoices(title, [], []),
+    }),
+  );
+
+  expectSameTabLink(html, "Cancel", "/titles/12");
 });
