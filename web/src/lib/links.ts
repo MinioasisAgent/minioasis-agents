@@ -22,6 +22,14 @@ export interface LinkCell {
 export const recordLinkClassName =
   "font-medium text-brand underline-offset-4 hover:underline";
 
+/**
+ * What makes a link to the page of a title or a patron open that page in a
+ * new browser tab, so that the page staff clicked on stays open as it was
+ * (brief 052, part 2, step 10, and decision 9). The menu, the home page cards
+ * that open a list, and the buttons do not use it.
+ */
+export const newTab = { target: "_blank", rel: "noopener noreferrer" } as const;
+
 /** `text`, which opens `path`; plain text without a path. A dash is never a link (step 3). */
 export function linkCell(path: string | undefined, text: string): LinkCell {
   return { link: text === dash ? undefined : path, text };
