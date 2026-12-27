@@ -130,6 +130,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(ListLanguagesUseCase))]
     [InlineData(typeof(AddTitleUseCase))]
     [InlineData(typeof(SearchTitlesUseCase))]
+    [InlineData(typeof(CountTitlesUseCase))]
     [InlineData(typeof(GetTitleUseCase))]
     [InlineData(typeof(AddCopyUseCase))]
     [InlineData(typeof(UpdateTitleUseCase))]

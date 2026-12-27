@@ -102,7 +102,9 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IHistoryGateway, KohaHistoryAdapter>();
         services.AddScoped<IListMaterialTypesGateway, KohaListMaterialTypesAdapter>();
         services.AddScoped<IAddTitleGateway, KohaAddTitleAdapter>();
-        services.AddScoped<ISearchTitlesGateway, KohaSearchTitlesAdapter>();
+        services.AddScoped<KohaSearchTitlesAdapter>();
+        services.AddScoped<ISearchTitlesGateway>(provider => provider.GetRequiredService<KohaSearchTitlesAdapter>());
+        services.AddScoped<ICountTitlesGateway>(provider => provider.GetRequiredService<KohaSearchTitlesAdapter>());
         services.AddScoped<IGetTitleGateway, KohaGetTitleAdapter>();
         services.AddScoped<IAddCopyGateway, KohaAddCopyAdapter>();
         services.AddScoped<IUpdateTitleGateway, KohaUpdateTitleAdapter>();
