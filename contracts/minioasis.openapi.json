@@ -5006,7 +5006,7 @@
       "get": {
         "operationId": "getTitle",
         "summary": "Get a title and its copies",
-        "description": "Briefs 013, 027, 031, 032, 050, and 051. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, and Koha's item types. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed, it also reads that patron's UNRETURNED overdue debits once and, unless the operation already holds them, the patron's category and Koha's circulation rules for the fine cap of that category, to decide whether the copy counts as lost (brief 051, rule 4). No patron data is added to the answer.",
+        "description": "Briefs 013, 027, 031, 032, 050, and 051. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, and Koha's item types. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed, it also reads that patron's UNRETURNED overdue debits once and, unless the operation already holds them, the patron's category and Koha's circulation rules for the fine cap of that category, to decide whether the copy counts as lost (brief 051, rule 4). Each copy on loan carries its borrower, which Koha embeds with the items (brief 027, rule 5).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -5095,7 +5095,12 @@
                       "checkoutCount": 7,
                       "lastCheckout": "2026-12-11",
                       "dateAdded": "2026-12-01",
-                      "lastModified": "2026-12-11T16:20:05+08:00"
+                      "lastModified": "2026-12-11T16:20:05+08:00",
+                      "borrower": {
+                        "id": "42",
+                        "cardNumber": "123",
+                        "name": "Ali bin Ahmad"
+                      }
                     }
                   ]
                 }
@@ -12147,7 +12152,8 @@
           "checkoutCount",
           "lastCheckout",
           "dateAdded",
-          "lastModified"
+          "lastModified",
+          "borrower"
         ],
         "properties": {
           "id": {
@@ -12221,6 +12227,17 @@
             ],
             "format": "date-time",
             "description": "Koha's timestamp of the item, with its offset from UTC unchanged, or null when Koha holds none. Koha also changes it at each loan and return (brief 034, decision 4)."
+          },
+          "borrower": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReturnPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The patron of the copy's current loan (brief 027, rule 5), from Koha's embedded checkout.patron, or null when the copy is not on loan or Koha's response embeds no patron."
           }
         }
       },
