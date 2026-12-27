@@ -36,6 +36,7 @@ class Forward(BaseHTTPRequestHandler):
             if k.lower() not in SKIP:
                 self.send_header(k, v)
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Connection", "close")  # HTTP/1.0 closes after each answer; say so, or a client reuses it
         self.end_headers()
         self.wfile.write(data)
 

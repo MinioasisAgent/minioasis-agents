@@ -26,6 +26,11 @@ export const orderLine =
 /** The label of the list's field, which "Find a title" on the home page follows (brief 043, part 2, step 2; brief 050, part 2, step 4). */
 export const titleSearchLabel = "Title, author, ISBN, ISSN or barcode";
 
+/** "Total: N titles" beside the field, as on the patrons list (step 2). */
+export function totalText(total: number): string {
+  return `Total: ${formatCount(total)} ${total === 1 ? "title" : "titles"}`;
+}
+
 export const noMatchMessage = "No title matches this search.";
 export const noTitlesMessage = "No titles yet.";
 

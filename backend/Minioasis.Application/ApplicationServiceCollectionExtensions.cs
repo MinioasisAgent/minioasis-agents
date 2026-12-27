@@ -55,6 +55,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ListLanguagesUseCase>();
         services.AddScoped<AddTitleUseCase>();
         services.AddScoped<SearchTitlesUseCase>();
+        services.AddScoped<CountTitlesUseCase>();
         services.AddScoped<GetTitleUseCase>();
         services.AddScoped<AddCopyUseCase>();
         services.AddScoped<UpdateTitleUseCase>();
