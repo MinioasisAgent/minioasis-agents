@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-27
 
 # 033 — Catalogue lists: series, tags, rename, and removal
 
 - **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because a rename and a removal are each one Koha write that either records the change or records nothing.
 - **Changes data in Koha:** yes
+- **Changed on 2026-12-27:** staff confirm the removal of an entry by typing "confirm" (brief 014, part 2, step 7) (part 2, step 3).
 - **Related:** It changes the page "Catalogue lists" of brief 026, and is built after brief 032, which makes titles and copies hold the entry's number.
 
 ## 1. Goal
@@ -16,7 +17,7 @@ Staff keep all four catalogue lists on one page: they rename an entry, and every
 
 1. **The page "Catalogue lists"** (`/catalogue-lists`) shows four sections in two rows: "Publishers" and "Sources", then "Series" and "Tags". Series and Tags work as brief 026, steps 2 to 4, describe for Publishers, with "Total: 42 series" and "Total: 42 tags".
 2. **Rename.** Each row gains the button "Rename" before "Remove". It turns the name into a field with "Save" and "Cancel", and Enter saves. "Save" is enabled when the name has 1 to 255 characters and differs from the old name (`FE-007`). After a save, the table reloads. A name that another entry of the list holds shows "{name} is already in the list." under the field. An entry that is gone shows "This entry was already removed." and the table reloads. After a server failure or no usable response, the failure is followed by "The name may have been changed. Look for it in the list." and the table reloads.
-3. **Remove** asks "Remove {name} from the list?" with "Remove" and "Cancel". An entry that a title or copy still uses is not removed, and the page shows "Titles or copies still use {name}. Change them first." under the table. Otherwise it works as brief 026, step 4, describes.
+3. **Remove** asks "Remove {name} from the list?" with "Remove" and "Cancel", and staff confirm by typing as brief 014, part 2, step 7, says. An entry that a title or copy still uses is not removed, and the page shows "Titles or copies still use {name}. Change them first." under the table. Otherwise it works as brief 026, step 4, describes.
 
 ## 3. The API and the rules
 

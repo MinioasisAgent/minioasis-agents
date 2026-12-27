@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-26
+- **Last Updated:** 2026-12-27
 
 # 023 — Reservations
 
@@ -7,6 +7,7 @@
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky: each reservation, cancellation, set-aside, and save of a patron type is one Koha request, a repeated reservation or set-aside is refused, a set-aside never touches a loan or a charge, and no money is involved.
 - **Changes data in Koha:** yes
 - **Changed on 2026-12-26:** a title can be reserved while a copy is on the shelf, and staff fetch such copies from the list "To fetch from the shelf" (part 2, steps 3 and 11 to 13; part 3, rules 4, 10, and 11; decisions 3 and 10). Every reservation is placed as non-priority, so that it never stops a renewal (rule 5; decision 11).
+- **Changed on 2026-12-27:** staff confirm the cancellation of a reservation by typing "confirm" (brief 014, part 2, step 7) (part 2, step 4).
 - **Related briefs:** 004 (the patron types page), 007 (check out a reserved book), 008 (a returned book is set aside), 010 (the title search), 017 and 020 (the patron's page).
 
 The Koha behavior in this brief comes from Koha's source at `v26.11.00`: `Koha/REST/V1/Holds.pm` (`add`, `delete`), `Koha/REST/V1/Checkins.pm` (`add`), `C4/Reserves.pm` (`CanBookBeReserved`, `CanItemBeReserved`, `CancelExpiredReserves`), `Koha/Hold.pm` (`cancel`, `set_waiting`), and `debian/koha-core.koha-common.cron.daily`. Koha calls a reservation a "hold". This brief calls a book that Koha has set aside for its patron "ready for pickup".
@@ -22,7 +23,7 @@ Staff reserve a title for a patron whenever the title has a copy that can be len
 1. **The patron's reservations.** The tab shows the table "Reservations ({N})" with the columns #, Title, Reserved on, and State, oldest first. State is "Number {n} in the queue", "Ready for pickup until {last day} ({barcode})", or "Being set aside" for any other state that Koha reports. A row whose state is "Number {n} in the queue" has a "Cancel" button in a last column without a heading. Without reservations, the tab shows "No reservations." If the table cannot be loaded, the tab shows the failure with a "Try again" button.
 2. **Find a title.** Above the table is the field "Find a title". While it is empty, no titles are shown. While staff type, the tab shows the first five titles that match, with the search of brief 010, rule 1, and the columns Title, Author, ISBN, and Copies, and a "Reserve" button on each row. If more titles match, it says "More titles match. Type more words." If none match, it says "No title matches this search."
 3. **Reserve.** While the request is in progress, the button reads "Reserving…", and every "Reserve" and "Cancel" button ignores further presses (`FE-007`). When the reservation is placed, the tab says "Reserved: {title}. The patron is number {n} in the queue.", clears the field, and reloads the table. If a copy of the title is on the shelf (rule 10 defines it), the message adds: "A copy is on the shelf. Fetch it, then press "Set aside" on the page "Ready for pickup"."
-4. **Cancel.** "Cancel" asks "Cancel the reservation of {title}?" with "Cancel reservation" and "Keep". While the request is in progress, the button reads "Cancelling…". When it succeeds, the tab says "Reservation cancelled: {title}." and reloads the table.
+4. **Cancel.** "Cancel" asks "Cancel the reservation of {title}?" with "Cancel reservation" and "Keep", and staff confirm by typing as brief 014, part 2, step 7, says. In this dialog, "Keep" takes the place of "Cancel". While the request is in progress, the button reads "Cancelling…". When it succeeds, the tab says "Reservation cancelled: {title}." and reloads the table.
 5. **Refused.** For a 400, 404, or 409 response to "Reserve" or "Cancel" (part 3), the tab shows its title and detail and reloads the table. After "Reserve", the field keeps its text.
 6. **Failure.** When Koha fails, times out, or cannot be reached, the tab shows the failure as brief 003, part 2, step 9, defines it, then "Check the reservations below before you try again." and reloads the table.
 
