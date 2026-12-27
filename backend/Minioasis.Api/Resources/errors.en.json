@@ -526,14 +526,6 @@
     "title": "Book not checked in",
     "detail": "This fine is still growing, because the book has not been checked in. Waive it after it is checked in."
   },
-  "fines.already_deferred": {
-    "title": "Already deferred",
-    "detail": "This charge is already deferred."
-  },
-  "fines.not_deferred": {
-    "title": "Not deferred",
-    "detail": "This charge is not deferred."
-  },
   "fines.unapplied_credit": {
     "title": "Credit not applied",
     "detail": "This patron has {amount} of credit that has not been set against the charges. Tell the maintainer."

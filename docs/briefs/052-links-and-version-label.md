@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-21
+- **Last Updated:** 2026-12-27
 
 # 052 — Links on every title, barcode, and patron, and a version label
 
 - **Status:** built
 - **Size:** small. The feature changes no data in Koha. It adds links to values that pages already show, adds one response field that the backend already reads from Koha, and adds a fixed label to the page header.
 - **Changes data in Koha:** no
+- **Changed on 2026-12-27:** every link to the page of a title or a patron opens in a new browser tab (part 2, step 10; tundx, 2026-12-27). The API and the backend do not change.
 - **Related briefs:** This brief changes the pages and cards of briefs 007, 008, 016, 017, 022, 023, 034, 043, and 044. It keeps the form of a patron that brief 049, step 1, sets: "{first name} {last name} ({card number})".
 
 ## 1. Goal
@@ -40,6 +41,10 @@ Staff open the page of any title, copy, or patron that a page shows with one cli
 6. **The Fines tab** keeps the text "{title} ({barcode})" in the column "Book". The whole text is one link to the title's page.
 7. **These stay plain text:** the record's own page (the heading of a patron's page, the heading of a title's page, and the barcodes in that title's "Copies" and on its edit page), the words of a message or a question in a dialog, such as "Checked out: {title} ({barcode}), due {due date}.", and the Telegram bot.
 
+**Opening a link**
+
+10. **A new tab.** Every link to the page of a title or a patron, on every page of Minioasis, opens that page in a new browser tab, and the page that staff clicked on stays open as it was. This covers every link of step 4, the column "Borrower" of a title's "Copies" (brief 027), and the link "Open the title's page" on "Add title" (brief 013). The left menu, the cards of the home page that open a list, and every button, such as "Add patron", "Edit", and "Cancel", still open their page in the same tab.
+
 **Version label**
 
 8. **The header** of every page shows the text "v 0.1.0" directly to the left of the theme button (the moon or sun icon at the top right), in the small text size and the muted colour. It is not a link and not a button.
@@ -62,6 +67,7 @@ No route is added. One response field is added. The build commits this change to
 2. Every value that step 4 marks "Link" or "Already" is a link to the page that step 2 names, with the style of step 1 on its whole text, when the response holds the record's id. It is plain text when the id is `null`, and a dash is never a link.
 3. The Patrons list writes each patron as step 5 says.
 4. The header shows exactly "v 0.1.0" to the left of the theme button on every page (steps 8 and 9).
+5. Every link of step 10 opens in a new tab, and the menu, the home page cards, and the buttons do not (step 10).
 
 ## 4. Decisions
 
@@ -77,6 +83,7 @@ tundx asked on 2026-12-21 that on all pages, titles, barcodes, and patron names 
 | 6. Messages, dialog questions, a record's own page, and the Telegram bot get no links. | Links in every text. | A link inside a sentence of a message is easy to miss and could take staff away from an unfinished action. A link to the page that is already open does nothing. The Telegram bot is not a page of Minioasis. |
 | 7. The link colour is the brand colour of each theme. | A new light blue. | The brand colour is the light blue `#90CAF9` in the dark theme and the dark blue `#0D47A1` in the light theme. A light blue on the white background of the light theme would be hard to read. |
 | 8. The version label is fixed text in the frontend. | Reading the version from `web/package.json` or from the backend. | tundx asked that it always show "v 0.1.0". Its text is tundx's, with a space after "v". When releases get version numbers, a later brief connects the label to them. `web/package.json` keeps its own version. |
+| 9. Only links to a title or a patron open a new tab (step 10). | Every link, the menu and the buttons included. | tundx asked on 2026-12-27 that links open a new page, and chose this option. Staff can look up a book or a patron without losing the page they are working on, such as Return books or a patron's page. A new tab for each menu click would pile up tabs, and a "Cancel" in a new tab would leave the form open in the old one. |
 
 **Not included:** a page for a copy; marking the copy in a title's "Copies" when staff arrive from a barcode; links in the Telegram bot.
 

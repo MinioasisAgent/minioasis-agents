@@ -6,8 +6,7 @@ using Minioasis.Application.Fines.UseCases;
 namespace Minioasis.Api.Fines.Endpoints;
 
 /// <summary>
-/// The routes of brief 022: what a patron owes, the charges and the credits, a payment, and a waiver; and the deferral
-/// of a charge of brief 030. The query
+/// The routes of brief 022: what a patron owes, the charges and the credits, a payment, and a waiver. The query
 /// parameters reach Application as text, which decides whether they are whole numbers in range (CD-002).
 /// </summary>
 internal static class FineEndpoints
@@ -19,8 +18,6 @@ internal static class FineEndpoints
         endpoints.MapGet("/api/v1/patrons/{id}/fines/credits", ListPatronCreditsAsync);
         endpoints.MapPost("/api/v1/patrons/{id}/fines/payment", PayFinesAsync);
         endpoints.MapPost("/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver", WaiveChargeAsync);
-        endpoints.MapPost("/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral", DeferChargeAsync);
-        endpoints.MapDelete("/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral", UndeferChargeAsync);
         return endpoints;
     }
 
@@ -71,22 +68,4 @@ internal static class FineEndpoints
         HttpContext context,
         CancellationToken cancellationToken) =>
         mapper.MapNoContent(await useCase.ExecuteAsync(new WaiveChargeRequest(id, chargeId), cancellationToken), context);
-
-    private static async Task<IResult> DeferChargeAsync(
-        string id,
-        string chargeId,
-        DeferChargeUseCase useCase,
-        ApplicationResultHttpMapper mapper,
-        HttpContext context,
-        CancellationToken cancellationToken) =>
-        mapper.MapNoContent(await useCase.ExecuteAsync(new ChargeDeferralRequest(id, chargeId), cancellationToken), context);
-
-    private static async Task<IResult> UndeferChargeAsync(
-        string id,
-        string chargeId,
-        UndeferChargeUseCase useCase,
-        ApplicationResultHttpMapper mapper,
-        HttpContext context,
-        CancellationToken cancellationToken) =>
-        mapper.MapNoContent(await useCase.ExecuteAsync(new ChargeDeferralRequest(id, chargeId), cancellationToken), context);
 }

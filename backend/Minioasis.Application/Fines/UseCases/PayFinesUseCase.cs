@@ -15,13 +15,11 @@ namespace Minioasis.Application.Fines.UseCases;
 /// read for the unapplied credit, then the owed charges immediately before the write. The charges still on loan (brief
 /// 037, rule 2) are left owed. The payment is sent only when there is no unapplied credit and the total of the other
 /// owed charges, in cents, is the amount that staff saw; it names exactly those charges, so that Koha sets it against
-/// them only. So a repeated press after a lost answer writes nothing (brief 022, part 5). After Koha has recorded the
-/// payment, the deferrals of the charges that it settled are deleted (brief 030, rule 5).
+/// them only. So a repeated press after a lost answer writes nothing (brief 022, part 5).
 /// </summary>
 public sealed class PayFinesUseCase(
     FinesPatronReader patrons,
-    IPatronAccountGateway accounts,
-    DeferralCleanup deferrals) : IUseCase<PayFinesRequest, FinesRecordedResponse>
+    IPatronAccountGateway accounts) : IUseCase<PayFinesRequest, FinesRecordedResponse>
 {
     public async Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(
         PayFinesRequest request,
@@ -37,7 +35,7 @@ public sealed class PayFinesUseCase(
             return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
-        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
+        var (_, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
@@ -73,7 +71,6 @@ public sealed class PayFinesUseCase(
         }
 
         await accounts.PayChargesAsync(patronId, payable, payableCharges, cancellationToken);
-        await deferrals.RemoveAsync(patronId, patron!, payableCharges, cancellationToken);
         return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }
 

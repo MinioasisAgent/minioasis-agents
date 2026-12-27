@@ -133,7 +133,7 @@ public sealed class KohaSearchPatronsAdapterTests
             [{ "patron_id": 51, "category_id": "M3", "expired": false, "account_balance": 12.5,
                "extended_attributes": [ { "type": "TERMINATED", "value": "2027-02-01 rules" } ] },
              { "patron_id": 52, "category_id": "M3", "expired": false, "account_balance": -2,
-               "extended_attributes": [ { "type": "DEFERRED", "value": "153" } ] }]
+               "extended_attributes": [ { "type": "OTHER", "value": "153" } ] }]
             """;
         using var host = new KohaTestHost(api: Answer(() => Patrons(Patron, "2")));
 

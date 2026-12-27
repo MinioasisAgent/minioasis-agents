@@ -29,15 +29,24 @@ export const mayHaveBeenReturnedDamagedSentence =
 export const mayHaveBeenReturnedDamagedHomeSentence =
   "The book may have been checked in and marked damaged. Look for it in Recent check-ins on the page Check in. If it is not there, tick Damaged and scan it again.";
 
-/** The page that holds the return form: "Check in", or the home page's card "Check in". */
-export type ReturnPlace = "returnBooks" | "home";
+/**
+ * The place that holds the return form: the page "Check in", the home page's
+ * card "Check in" (brief 043, part 2, step 2), or the tab "Check in" of the
+ * patron's page (brief 017, part 2, step 13).
+ */
+export type ReturnPlace = "returnBooks" | "home" | "patron";
 
-/** The sentence that follows a server failure, by the page and by whether Damaged was ticked when the return was sent. */
+/**
+ * The sentence that follows a server failure, by the place and by whether
+ * Damaged was ticked when the return was sent. Only the page "Check in" shows
+ * Recent check-ins, so the home page and the patron's page name that page
+ * (brief 017, part 2, step 13).
+ */
 export function mayHaveBeenReturnedSentenceFor(
   place: ReturnPlace,
   damaged: boolean,
 ): string {
-  if (place === "home") {
+  if (place !== "returnBooks") {
     return damaged
       ? mayHaveBeenReturnedDamagedHomeSentence
       : mayHaveBeenReturnedHomeSentence;

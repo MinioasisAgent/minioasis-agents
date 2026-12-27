@@ -80,10 +80,6 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ListPatronCreditsUseCase>();
         services.AddScoped<PayFinesUseCase>();
         services.AddScoped<WaiveChargeUseCase>();
-        services.AddScoped<DeferralCleanup>();
-        services.AddScoped<DeferralChargeReader>();
-        services.AddScoped<DeferChargeUseCase>();
-        services.AddScoped<UndeferChargeUseCase>();
         services.AddScoped<ListPatronReservationsUseCase>();
         services.AddScoped<PlaceReservationUseCase>();
         services.AddScoped<CancelReservationUseCase>();

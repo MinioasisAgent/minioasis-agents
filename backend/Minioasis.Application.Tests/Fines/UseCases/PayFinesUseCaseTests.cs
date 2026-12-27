@@ -179,52 +179,14 @@ public sealed class PayFinesUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_030_5_after_the_payment_the_deferrals_of_the_charges_it_settled_are_deleted_and_a_growing_fine_stays_deferred()
-    {
-        var account = new FakePatronAccountGateway
-        {
-            OwedCharges = Owed(Charge(153, 3m), Charge(154, 2m), FakePatronAccountGateway.GrowingFineOf(4m, 4m, id: 155, checkoutId: 71)),
-        };
-        var marks = new FakePatronMarkGateway();
-
-        var result = await ExecuteAsync(
-            account,
-            "42",
-            5m,
-            FinesPatrons.Patron(deferrals: [new(7, 153), new(8, 99), new(9, 155)]),
-            marks);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(["undefer 7"], marks.Writes);
-    }
-
-    [Fact]
-    public async Task Rule_030_5_a_failed_deletion_after_the_payment_changes_nothing_in_the_answer()
-    {
-        var account = new FakePatronAccountGateway
-        {
-            OwedCharges = Owed(Charge(153, 5m)),
-        };
-        var marks = new FakePatronMarkGateway { RemoveFailure = KohaFailure.Unavailable() };
-
-        var result = await ExecuteAsync(account, "42", 5m, FinesPatrons.Patron(deferrals: [new(7, 153)]), marks);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(1, account.Writes);
-    }
-
-    [Fact]
-    public async Task Part_022_5_a_failed_payment_reaches_the_caller_and_deletes_no_deferral()
+    public async Task Part_022_5_a_failed_payment_reaches_the_caller()
     {
         var account = new FakePatronAccountGateway { OwedCharges = Owed(Charge(153, 5m)) };
         account.FailWrites(KohaFailure.Unavailable());
-        var marks = new FakePatronMarkGateway();
 
-        await Assert.ThrowsAsync<KohaFailedException>(
-            () => ExecuteAsync(account, "42", 5m, FinesPatrons.Patron(deferrals: [new(7, 153)]), marks));
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(account, "42", 5m));
 
         Assert.Equal(["account", "owed", "pay charges"], account.Calls);
-        Assert.Empty(marks.Writes);
     }
 
     private static AccountCharge Charge(int id, decimal owed) => FakePatronAccountGateway.ChargeOf("MANUAL", owed, owed, id);
@@ -245,11 +207,9 @@ public sealed class PayFinesUseCaseTests
         FakePatronAccountGateway account,
         string id,
         decimal? amount,
-        FakeGetPatronGateway? patron = null,
-        FakePatronMarkGateway? marks = null) =>
+        FakeGetPatronGateway? patron = null) =>
         new PayFinesUseCase(
             new FinesPatronReader(patron ?? FinesPatrons.Patron(), FinesPatrons.Categories()),
-            account,
-            new DeferralCleanup(marks ?? new FakePatronMarkGateway()))
+            account)
             .ExecuteAsync(new PayFinesRequest(id, amount), TestContext.Current.CancellationToken);
 }

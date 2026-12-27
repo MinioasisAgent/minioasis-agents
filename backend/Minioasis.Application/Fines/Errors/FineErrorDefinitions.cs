@@ -30,14 +30,6 @@ public static class FineErrorDefinitions
     public static readonly ApplicationErrorDefinition BookNotReturned =
         new("fines.book_not_returned", ApplicationErrorCategory.Conflict);
 
-    /// <summary>The charge is already deferred (brief 030, part 3).</summary>
-    public static readonly ApplicationErrorDefinition AlreadyDeferred =
-        new("fines.already_deferred", ApplicationErrorCategory.Conflict);
-
-    /// <summary>The charge is not deferred (brief 030, part 3).</summary>
-    public static readonly ApplicationErrorDefinition NotDeferred =
-        new("fines.not_deferred", ApplicationErrorCategory.Conflict);
-
     /// <summary>The placeholder <c>{amount}</c> holds the unapplied credit, with two decimal places.</summary>
     public static readonly ApplicationErrorDefinition UnappliedCredit =
         new("fines.unapplied_credit", ApplicationErrorCategory.Conflict);

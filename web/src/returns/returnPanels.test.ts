@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
 import { ReturnBooksPage, ReturnsTable } from "@/pages/ReturnBooksPage";
-import { ReturnedAlert } from "./ReturnForm";
+import { ReturnedAlert, ReturnForm } from "./ReturnForm";
 import type { BookReturn, RecentReturn } from "./answers";
 
 /**
@@ -59,6 +59,29 @@ test("an unticked Damaged box sits to the right of Check in (step 1)", () => {
   expect(html).toMatch(/<input\b[^>]*type="checkbox"[^>]*\/>Damaged<\/label>/);
   expect(html).not.toMatch(/<input\b[^>]*type="checkbox"[^>]*checked/);
 });
+
+test.each([
+  ["patron", true],
+  ["home", false],
+] as const)(
+  "the form in place %s has the home card's field and Damaged box, and takes the focus: %s (brief 017, part 2, step 13)",
+  (place, focus) => {
+    const html = draw(
+      createElement(ReturnForm, { place, onAnswer: () => undefined }),
+    );
+
+    const field = /<input\b[^>]*placeholder="Scan a barcode"[^>]*>/.exec(
+      html,
+    )?.[0];
+    expect(field).toContain('aria-label="Barcode"');
+    expect(/autofocus/i.test(field ?? "")).toBe(focus);
+    expect(html).not.toMatch(/<label\b[^>]*>Barcode<\/label>/);
+    expect(html).toContain(">Check in</button>");
+    expect(html).toMatch(
+      /<input\b[^>]*type="checkbox"[^>]*\/>Damaged<\/label>/,
+    );
+  },
+);
 
 test.each([
   [0, false, "border-success", "Checked in"],
