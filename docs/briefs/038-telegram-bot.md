@@ -1,10 +1,11 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-26
+- **Last Updated:** 2026-12-27
 
 # 038 — Telegram bot for patrons
 
 - **Status:** built
 - **Changed on 2026-12-26:** the text for `reservations.copy_on_shelf` is removed, because brief 023 no longer refuses a reservation while a copy is on the shelf (brief 023, decision 3). A patron can now reserve such a title from the bot, and the reminder of step 11 tells the patron when staff have set the copy aside.
+- **Changed on 2026-12-27:** `/reservation` shows the state of each reservation, and the answer to "Reserve this book" gives the patron's place in the queue (steps 6 and 9; tundx, 2026-12-27). A reservation that waits in the queue shows no date, because it does not expire.
 - **Size:** normal. The bot renews loans and places reservations in Koha, so it is not small. It is not risky, because each of those writes is one existing use case that either succeeds or changes nothing, and the patron can simply send the command again.
 - **Changes data in Koha:** yes, through the existing use cases `RenewLoanUseCase` and `PlaceReservationUseCase` only. The bot stores nothing in Koha.
 
@@ -21,10 +22,24 @@ The bot behaves like the old system's bot (`MinioasisBot.java`, the hotfixed ver
 3. `reg#<card number>#<mobile>` (also `Reg#`) registers the chat. A chat that is already registered receives "Already registered.", and its link does not change (rule 2). Otherwise the backend finds the patron by card number and compares the mobile (rule 1). On a match it saves the link and answers "Registration successful." Otherwise it answers "Registration failed: no member found with this card number and mobile."
 4. `/due` lists the patron's loans with title, due date, number of renewals, and an "(overdue)" mark, followed by the card number, the membership expiry date, and today's date.
 5. `/renew` renews every loan of the patron, one at a time, through `RenewLoanUseCase`. The patron receives one line for each loan: "renewed, due <date>", or "not renewed:" followed by the patron text for the refusal code (table in part 3). The last line is "Check your loans: /due".
-6. `/reservation` lists the patron's reservations with title and reservation date, or "You have no reservation."
+6. `/reservation` lists the patron's reservations, or answers "You have no reservation." Each reservation shows its title, its reservation date, and one line for its state, as `ListPatronReservationsUseCase` reports it:
+    - waiting in the queue: "Number {n} in the queue", where {n} is the patron's place, so that 1 means nobody is ahead. The line is the same whether every copy is checked out or a copy is on the shelf and not yet set aside;
+    - ready for collection: "Ready for collection until {last day}";
+    - any other state: "Being set aside for you".
+
+    For example:
+
+    ```
+    1. The Hobbit
+        Reserved: 2026-12-20
+        Number 3 in the queue
+    2. Dune
+        Reserved: 2026-12-18
+        Ready for collection until 2027-01-02
+    ```
 7. `/search <words>` searches titles by title and author; `/publisher <words>` searches by publisher. The answer shows five titles per page, numbered, with buttons for the numbers and for the previous and next pages. A page button edits the same message. Telegram limits a button's data to 64 bytes, so the bot keeps each chat's last search words in memory, and a page button carries only the page number. A page button of an earlier search, or one pressed after the backend restarted, answers "Please search again."
 8. A number button shows the title: title, author, publisher, and one status line for each copy. The bot sends the standard cover photo (the same size as the title page) with this text when the title has a cover; otherwise, or if the cover cannot be read, it sends the text alone. The answer always has a "Reserve this book" button. Whether the title may be reserved is decided by `PlaceReservationUseCase` when the button is pressed, so the bot holds no rule about it.
-9. "Reserve this book" places a reservation through `PlaceReservationUseCase` for the registered patron, and answers "Reserved. /reservation", or "Reservation failed:" followed by the patron text for the refusal code (table in part 3). An unregistered chat receives "Member not found. Send /register first."
+9. "Reserve this book" places a reservation through `PlaceReservationUseCase` for the registered patron, and answers "Reserved. You are number {n} in the queue. /reservation" when the new reservation waits in the queue, "Reserved. /reservation" in any other state, or "Reservation failed:" followed by the patron text for the refusal code (table in part 3). An unregistered chat receives "Member not found. Send /register first."
 10. `/settings` shows the reminder setting and the commands `/reminder_on` and `/reminder_off`, which switch the daily loan reminder on or off and answer "Reminder ON" or "Reminder OFF".
 11. Every day at 21:00 sharp, at the library's local time (`MINIOASIS_TIME_ZONE`), the bot sends three reminders, in this order:
     - To each registered patron with the reminder switched on, the loans that are overdue or due within `MINIOASIS_TELEGRAM_REMINDER_DAYS` days (3 if unset), with "Reminder: books not yet due can be renewed with /renew. Overdue books cannot be renewed; please return them to the library."
