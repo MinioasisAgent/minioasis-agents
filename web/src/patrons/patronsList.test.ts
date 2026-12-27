@@ -35,6 +35,7 @@ describe("a row of the table (step 4)", () => {
     expect(patronRow(patron)).toEqual({
       id: "42",
       name: { link: "/patrons/42", text: "Tan, Mei Ling 陈美玲 (0123)" },
+      portraitHeading: "Tan, Mei Ling 陈美玲",
       genderAndIdNumber: "Female · 900101-01-1234",
       mobile: "012-345 6789",
       patronType: "Adult",
@@ -61,6 +62,7 @@ describe("a row of the table (step 4)", () => {
     expect(row).toMatchObject({
       // A dash is never a link (brief 052, rule 2).
       name: { link: undefined, text: dash },
+      portraitHeading: dash,
       genderAndIdNumber: `${dash} · ${dash}`,
       mobile: dash,
       membership: `${dash} to ${dash}`,
@@ -92,6 +94,17 @@ describe("a row of the table (step 4)", () => {
     expect(
       name({ firstName: null, lastName: null, chineseName: null }),
     ).toEqual({ link: "/patrons/42", text: "0123" });
+  });
+
+  test("the enlarged portrait's heading is the patron's name without the card number, as on the patron's page (brief 018, part 2, step 10)", () => {
+    const heading = (changes: Partial<PatronSummary>) =>
+      patronRow({ ...patron, ...changes }).portraitHeading;
+    expect(heading({})).toBe("Tan, Mei Ling 陈美玲");
+    expect(heading({ chineseName: null })).toBe("Tan, Mei Ling");
+    // Without a name, a dash, as on the patron's page; never the card number.
+    expect(
+      heading({ firstName: null, lastName: null, chineseName: null }),
+    ).toBe(dash);
   });
 
   test("keeps the backend's state, which colours the row (brief 030, step 6)", () => {
