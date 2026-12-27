@@ -38,6 +38,7 @@ internal sealed class FakeKoha :
     IListPatronTypeLimitsGateway,
     IPatronAccountGateway,
     IListReadyReservationsGateway,
+    IListPatronReservationsGateway,
     IMembershipGateway,
     IFindItemByBarcodeGateway,
     IRenewLoanGateway,
@@ -52,6 +53,9 @@ internal sealed class FakeKoha :
     public Dictionary<int, List<CurrentLoan>> Loans { get; } = [];
 
     public List<ReadyReservation> Ready { get; } = [];
+
+    /// <summary>The current reservations of each patron, by patron id; a patron not named here has none.</summary>
+    public Dictionary<int, List<StoredReservation>> Reservations { get; } = [];
 
     /// <summary>The titles that every title search finds.</summary>
     public List<FoundTitle> Titles { get; } = [];
@@ -179,6 +183,12 @@ internal sealed class FakeKoha :
     {
         ThrowIfUnavailable();
         return Task.FromResult(new ListedPage<ReadyReservation>(Ready.Count, [.. Ready.Skip((page.Number - 1) * page.Size).Take(page.Size)]));
+    }
+
+    public Task<IReadOnlyList<StoredReservation>?> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken)
+    {
+        ThrowIfUnavailable();
+        return Task.FromResult<IReadOnlyList<StoredReservation>?>(Reservations.GetValueOrDefault(patronId.Value) ?? []);
     }
 
     public Task<RenewLoanGatewayResult> RenewLoanAsync(LoanId loanId, CancellationToken cancellationToken)

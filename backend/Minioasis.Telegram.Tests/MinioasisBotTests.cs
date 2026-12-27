@@ -60,6 +60,7 @@ public sealed class MinioasisBotTests : IDisposable
         services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
         services.AddSingleton<IPatronAccountGateway>(koha);
         services.AddSingleton<IListReadyReservationsGateway>(koha);
+        services.AddSingleton<IListPatronReservationsGateway>(koha);
         services.AddSingleton<IMembershipGateway>(koha);
         services.AddSingleton<IFindItemByBarcodeGateway>(koha);
         services.AddSingleton<IRenewLoanGateway>(koha);
@@ -424,27 +425,86 @@ public sealed class MinioasisBotTests : IDisposable
     }
 
     [Fact]
-    public async Task Reserve_this_book_reserves_for_the_linked_patron()
+    public async Task Reservation_lists_each_reservation_with_its_state()
+    {
+        // Step 6: the place in the queue without a date, the last day of a book ready for collection, and any other
+        // state as being set aside.
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Reservations[77] =
+        [
+            Stored(3, 77, "Emma", new DateOnly(2026, 12, 12), "T", 0, null),
+            Stored(1, 77, "The Hobbit", new DateOnly(2026, 12, 10), null, 3, null),
+            Stored(2, 77, "Dune", new DateOnly(2026, 12, 11), "W", 0, new DateOnly(2027, 1, 2)),
+        ];
+
+        await SendAsync(10, "/reservation");
+
+        Assert.Equal(
+            [
+                "1. <b>The Hobbit</b>\n    Reserved: 2026-12-10\n    Number 3 in the queue\n"
+                + "2. <b>Dune</b>\n    Reserved: 2026-12-11\n    Ready for collection until 2027-01-02\n"
+                + "3. <b>Emma</b>\n    Reserved: 2026-12-12\n    Being set aside for you",
+            ],
+            telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task Reservation_ready_for_collection_without_a_last_day_shows_no_date()
+    {
+        // Koha's waiting reservation may hold no expiration date; the bot then shows the state without one.
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Reservations[77] = [Stored(2, 77, "Dune", new DateOnly(2026, 12, 11), "W", 0, null)];
+
+        await SendAsync(10, "/reservation");
+
+        Assert.Equal(["1. <b>Dune</b>\n    Reserved: 2026-12-11\n    Ready for collection"], telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task Reservation_without_any_reservation_says_so()
     {
         await chats.AddAsync(10, 77, Now, CancellationToken.None);
 
+        await SendAsync(10, "/reservation");
+
+        Assert.Equal([MinioasisBot.NoReservation], telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task Reserve_this_book_reserves_for_the_linked_patron_and_gives_the_place_in_the_queue()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Placement = PlaceReservationGatewayResult.Placed(Stored(1, 77, "Title", Today, null, 4, null));
+
         await PressAsync(10, 3, "reserve:5");
 
-        Assert.Equal([MinioasisBot.Reserved], telegram.TextsTo(10));
+        Assert.Equal(["Reserved. You are number 4 in the queue. /reservation"], telegram.TextsTo(10));
         Assert.Equal([(77, 5)], koha.PlacementsAsked);
     }
 
     [Fact]
     public async Task Reserve_this_book_reserves_a_title_whose_copy_is_on_the_shelf()
     {
-        // Brief 023, decision 3, through the same use case as the staff screens (brief 038, rule 4).
+        // Brief 023, decision 3, through the same use case as the staff screens (brief 038, rule 4). The new
+        // reservation waits in the queue as number 1 (step 9).
         await chats.AddAsync(10, 77, Now, CancellationToken.None);
         koha.CopyOnShelf = true;
 
         await PressAsync(10, 3, "reserve:5");
 
-        Assert.Equal([MinioasisBot.Reserved], telegram.TextsTo(10));
+        Assert.Equal(["Reserved. You are number 1 in the queue. /reservation"], telegram.TextsTo(10));
         Assert.Equal([(77, 5)], koha.PlacementsAsked);
+    }
+
+    [Fact]
+    public async Task Reserve_this_book_that_does_not_wait_in_the_queue_gives_no_place()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Placement = PlaceReservationGatewayResult.Placed(Stored(1, 77, "Title", Today, "W", 0, Today.AddDays(7)));
+
+        await PressAsync(10, 3, "reserve:5");
+
+        Assert.Equal([MinioasisBot.Reserved], telegram.TextsTo(10));
     }
 
     [Fact]
@@ -541,6 +601,13 @@ public sealed class MinioasisBotTests : IDisposable
         ReservationId.TryCreate(id, out var reservationId);
         PatronId.TryCreate(patronId, out var patron);
         return new ReadyReservation(reservationId!, 5, title, null, new ReadyPatron(patron!, "300", "First", "Last", null), Today, Today.AddDays(7));
+    }
+
+    private static StoredReservation Stored(int id, int patronId, string title, DateOnly reservedOn, string? status, int priority, DateOnly? lastDay)
+    {
+        ReservationId.TryCreate(id, out var reservationId);
+        PatronId.TryCreate(patronId, out var patron);
+        return new StoredReservation(reservationId!, patron!, 5, title, reservedOn, status, priority, null, null, lastDay, Suspended: false);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
