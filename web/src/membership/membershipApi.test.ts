@@ -127,7 +127,6 @@ describe("the facts of the dialog Terminate (brief 030, step 8)", () => {
     owed: 12.35,
     payable: 12.35,
     unappliedCredit: 0,
-    deferredOwed: 0,
   };
   const loan = {
     itemId: "1",

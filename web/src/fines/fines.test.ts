@@ -5,15 +5,12 @@ import { dash } from "@/patrons/display";
 import type { Charge, PatronFines } from "./answers";
 import {
   chargeRows,
-  deferredPart,
-  owesNotice,
   creditRows,
   finesAnswerView,
   finesSummary,
   finesTabLabel,
-  noticeAmountOfCharges,
-  noticeAmountOfFines,
   notReturnedPart,
+  owesNotice,
   paidAfterReturnLine,
   payableAmount,
   payerName,
@@ -25,7 +22,6 @@ import {
 } from "./fines";
 
 const fines: PatronFines = {
-  deferredOwed: 0,
   owed: 5,
   payable: 5,
   unappliedCredit: 0,
@@ -42,7 +38,6 @@ const failed: FinesState = { state: "failed", failure: noAnswer };
 const reloading: FinesState = { state: "loading", data: fines };
 
 const charge: Charge = {
-  deferred: false,
   id: "71",
   date: "2026-12-11T10:15:00+08:00",
   kind: "overdue",
@@ -254,7 +249,6 @@ describe("the tables (steps 8 and 9)", () => {
         owedAmount: 2.5,
         owing: true,
         stillOnLoan: false,
-        deferred: false,
       },
     ]);
   });
@@ -344,28 +338,6 @@ describe("the tables (steps 8 and 9)", () => {
   });
 });
 
-describe("deferred charges (brief 030, part 2, step 7)", () => {
-  test("a row says whether its charge is deferred", () => {
-    expect(chargeRows([{ ...charge, deferred: true }])[0]?.deferred).toBe(true);
-  });
-
-  test("Owes adds the deferred part only when some of it is deferred", () => {
-    expect(deferredPart(loaded({ deferredOwed: 2.5 }))).toBe(
-      ", of which deferred: 2.50",
-    );
-    expect(deferredPart(loaded())).toBe("");
-    expect(deferredPart(failed)).toBe("");
-  });
-
-  test("the Check out notice shows its amount, and there is none when it is 0 or not known", () => {
-    expect(owesNotice(2.7)).toBe(
-      "This patron owes 2.70. Take payment on the Fines tab, or defer the charges.",
-    );
-    expect(owesNotice(0)).toBeUndefined();
-    expect(owesNotice(undefined)).toBeUndefined();
-  });
-});
-
 describe("fines of books not yet returned (brief 037, part 2)", () => {
   test("Owes adds the part for books not yet returned only when there is one (step 1)", () => {
     expect(notReturnedPart(loaded({ owed: 7.2, payable: 5 }))).toBe(
@@ -375,25 +347,22 @@ describe("fines of books not yet returned (brief 037, part 2)", () => {
     expect(notReturnedPart(failed)).toBe("");
   });
 
-  test("while nothing is deferred, the Check out notice counts what can be paid now (step 3)", () => {
-    expect(noticeAmountOfFines({ ...fines, owed: 7, payable: 5 })).toBe(5);
+  test("the Check out notice shows payable, every charge that can be paid now (step 3, and brief 030, part 2, step 7)", () => {
+    expect(owesNotice(loaded({ owed: 7, payable: 2.7 }))).toBe(
+      "This patron owes 2.70. Take payment on the Fines tab.",
+    );
   });
 
-  test("while something is deferred, the amounts alone do not give the Check out notice (step 3)", () => {
-    expect(
-      noticeAmountOfFines({ ...fines, owed: 7, payable: 5, deferredOwed: 1 }),
-    ).toBeUndefined();
+  test("while the amounts load again, the notice keeps the last amount", () => {
+    expect(owesNotice(reloading)).toBe(
+      "This patron owes 5.00. Take payment on the Fines tab.",
+    );
   });
 
-  test("from the owed charges, the notice counts those that can be paid now and are not deferred (step 3)", () => {
-    expect(
-      noticeAmountOfCharges([
-        { ...charge, owed: 1.1 },
-        { ...charge, owed: 2.2 },
-        { ...charge, owed: 4, deferred: true },
-        { ...charge, owed: 8, stillOnLoan: true },
-        { ...charge, owed: 16, stillOnLoan: true, deferred: true },
-      ]),
-    ).toBe(3.3);
+  test("there is no Check out notice when nothing can be paid now, or the amounts are not known", () => {
+    expect(owesNotice(loaded({ owed: 2, payable: 0 }))).toBeUndefined();
+    expect(owesNotice(loaded({ owed: 0, payable: 0 }))).toBeUndefined();
+    expect(owesNotice(notLoaded)).toBeUndefined();
+    expect(owesNotice(failed)).toBeUndefined();
   });
 });
