@@ -64,7 +64,7 @@ function drawPage(path: string, pattern: string, element: ReactElement) {
   );
 }
 
-/** The opening tag of the one link whose text ends with `text`, after any icon. */
+/** The opening tag of the one link whose text, without any icon, is `text`. */
 function linkWithText(html: string, text: string) {
   const links = [
     ...html.matchAll(/(<a\b[^>]*>)((?:(?!<\/a>)[\s\S])*?)<\/a>/g),
