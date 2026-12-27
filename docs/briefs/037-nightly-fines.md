@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-15
+- **Last Updated:** 2026-12-27
 
 # 037 — Nightly fines from Koha
 
 - **Status:** built
 - **Size:** normal. It changes what staff see as owed and which copies count as lost, so it is not small. It is not risky, because Minioasis writes nothing new to Koha: Koha's own nightly job writes the fines.
 - **Changes data in Koha:** no new kind of write. `payFines` now names the charges that it pays, so that it never pays the fine of a book still at home (rule 5).
+- **Changed on 2026-12-27:** brief 030 no longer lets staff defer a charge, so steps 1, 3, and 4 no longer mention deferred charges. This change is not built yet; it is built with brief 030's change of the same date.
 - **Related:** brief 022 (fines and payments), brief 030 (suspension on what the patron owes), brief 031 (a late copy that counts as lost), brief 036 (rejected by this brief).
 
 ## 1. Goal
@@ -14,10 +15,10 @@ Koha updates the fine of every late book once a night, a few minutes after midni
 
 ## 2. What staff do and see
 
-1. **"Owes"** on the patron's page and on the Fines tab includes the fine so far of each late book still at home. A book due yesterday shows its first day's fine from 00:05 today. On the Fines tab, "Owes" adds "of which for books not yet returned: {amount}" when that amount is above 0, in the same way as brief 030, step 7, adds the deferred amount.
+1. **"Owes"** on the patron's page and on the Fines tab includes the fine so far of each late book still at home. A book due yesterday shows its first day's fine from 00:05 today. On the Fines tab, "Owes" adds "of which for books not yet returned: {amount}" when that amount is above 0.
 2. **The table "Charges"** of the Fines tab (brief 022, step 8) shows the fine of a book still at home as the charge "Overdue fine (book not returned)", with its amount so far. When the book is returned, Koha fixes the amount, and the charge shows "Overdue fine" as before.
-3. **Paying** (brief 022, steps 3 and 4) takes every charge that is owed except the fines of books still at home, which are paid after the return (decision 6). The button shows that amount, "Pay {payable}", and is shown only when it is above 0. The dialog says "Record a payment of {payable} from {first name} {last name}? This pays every charge below that is owed, except the fines of books not yet returned." When the patron owes only fines of books still at home, the tab shows "Fines of books not yet returned are paid after the return." in place of the button. On the Check out tab, the amount of brief 030, step 7, counts only the charges that can be paid now and are not deferred.
-4. **Waiving.** A charge "Overdue fine (book not returned)" has no "Waive" button. It can be waived once the book is returned (tundx, 2026-12-15, decision card). A book that never comes back therefore never has its fine waived. "Defer" (brief 030, step 7) stays on such a charge, and a deferred growing fine stays deferred as it grows, until it is paid after the return. The Date column of such a charge shows when the nightly job last raised it.
+3. **Paying** (brief 022, steps 3 and 4) takes every charge that is owed except the fines of books still at home, which are paid after the return (decision 6). The button shows that amount, "Pay {payable}", and is shown only when it is above 0. The dialog says "Record a payment of {payable} from {first name} {last name}? This pays every charge below that is owed, except the fines of books not yet returned." When the patron owes only fines of books still at home, the tab shows "Fines of books not yet returned are paid after the return." in place of the button. On the Check out tab, the amount of brief 030, step 7, counts only the charges that can be paid now, which is the amount `payable`.
+4. **Waiving.** A charge "Overdue fine (book not returned)" has no "Waive" button. It can be waived once the book is returned (tundx, 2026-12-15, decision card). A book that never comes back therefore never has its fine waived. The Date column of such a charge shows when the nightly job last raised it.
 5. **The table "Late books not yet returned"** of brief 022, step 10, and its line "These amounts are estimates…" are removed, because "Charges" now lists those fines.
 6. **Books on loan, and the copies of a title.** A late book keeps its red row and "Overdue" (brief 024). It shows "Lost" (brief 031, step 5) when Koha's fine so far for that loan has reached the copy's price.
 7. **When Koha cannot be reached,** each page fails as it does today.
