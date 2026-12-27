@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { CircleCheckIcon } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import type { Failure } from "@/api/failure";
+import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LoadFailure } from "@/components/LoadFailure";
 import { useLoad } from "@/lib/useLoad";
@@ -9,9 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -107,7 +106,7 @@ function TitleView({ id }: { id: string }) {
   return (
     <>
       <div className="flex flex-wrap items-start gap-8">
-        <TitleCover titleId={id} />
+        <TitleCover titleId={id} title={title?.title ?? undefined} />
         <dl
           aria-busy={title === undefined || undefined}
           className="grid min-w-80 flex-1 grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2"
@@ -196,20 +195,14 @@ function TitleActions({ id }: { id: string }) {
           <DialogHeader>
             <DialogTitle>{removeTitleQuestion}</DialogTitle>
           </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
-              Cancel
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setConfirming(false);
-                void remove();
-              }}
-            >
-              Remove
-            </Button>
-          </DialogFooter>
+          <ConfirmByTyping
+            actionLabel="Remove"
+            destructive
+            onConfirm={() => {
+              setConfirming(false);
+              void remove();
+            }}
+          />
         </DialogContent>
       </Dialog>
     </div>

@@ -1,9 +1,10 @@
 import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { EnlargeablePhoto } from "@/photos/EnlargeablePhoto";
 import { PhotoFileInput } from "@/photos/PhotoFileInput";
 import { useObjectUrl } from "@/photos/useObjectUrl";
 import type { PhotoChoice } from "@/photos/usePhotoChoice";
-import { noPortraitText } from "./portraitApi";
+import { noPortraitText, portraitUnavailableText } from "./portraitApi";
 
 /**
  * The optional portrait of Add patron, beside its fields (brief 018, part 2,
@@ -25,9 +26,8 @@ export function PortraitField({
 }) {
   const messageId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
-  const preview = useObjectUrl(
-    choice.kind === "ready" ? choice.photo.standard : undefined,
-  );
+  const chosen = choice.kind === "ready" ? choice.photo : undefined;
+  const preview = useObjectUrl(chosen?.standard);
 
   function chooseFile() {
     if (!sending) {
@@ -42,16 +42,25 @@ export function PortraitField({
       className="flex w-45 shrink-0 flex-col items-start gap-2"
     >
       <div className="flex h-60 w-45 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-        {preview === undefined ? (
+        {chosen === undefined || preview === undefined ? (
           <span className="px-2 text-center text-small text-muted-foreground">
             {noPortraitText}
           </span>
         ) : (
-          <img
-            src={preview}
-            alt="Chosen portrait"
-            className="h-full w-full object-cover"
-          />
+          // The enlarged portrait comes from memory (brief 018, part 2,
+          // step 10).
+          <EnlargeablePhoto
+            heading="Portrait"
+            source={{ kind: "memory", image: chosen.standard }}
+            alt="Portrait"
+            unavailableText={portraitUnavailableText}
+          >
+            <img
+              src={preview}
+              alt="Chosen portrait"
+              className="h-full w-full object-cover"
+            />
+          </EnlargeablePhoto>
         )}
       </div>
       <PhotoFileInput ref={fileInput} onFile={onFile} />

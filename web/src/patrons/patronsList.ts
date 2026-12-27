@@ -56,6 +56,12 @@ export interface PatronRow {
    * the patron's page (brief 052, part 2, step 5).
    */
   name: LinkCell;
+  /**
+   * The heading of the enlarged portrait: the patron's name without the card
+   * number, as the patron's page and the home page show it, or a dash
+   * (brief 018, part 2, step 10).
+   */
+  portraitHeading: string;
   /** Gender, a middle dot, and the ID. */
   genderAndIdNumber: string;
   mobile: string;
@@ -89,6 +95,7 @@ export function patronRow(patron: PatronSummary): PatronRow {
   return {
     id: patron.id,
     name: linkCell(patronPath(patron.id), name === "" ? dash : name),
+    portraitHeading: names === "" ? dash : names,
     genderAndIdNumber: `${formatGender(patron.gender)} · ${shown(patron.idNumber)}`,
     mobile: shown(patron.mobile),
     patronType: shown(patron.patronTypeName),

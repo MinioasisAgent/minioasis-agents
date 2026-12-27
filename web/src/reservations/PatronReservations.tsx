@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { CircleCheckIcon } from "lucide-react";
+import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LoadFailure } from "@/components/LoadFailure";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -15,9 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -144,22 +143,17 @@ export function PatronReservations({ patronId }: { patronId: string }) {
           <DialogHeader>
             <DialogTitle>{cancelQuestion(toCancel?.title ?? "")}</DialogTitle>
           </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
-              Keep
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setAsking(false);
-                if (toCancel !== undefined) {
-                  void cancel(toCancel);
-                }
-              }}
-            >
-              Cancel reservation
-            </Button>
-          </DialogFooter>
+          <ConfirmByTyping
+            actionLabel="Cancel reservation"
+            destructive
+            cancelLabel="Keep"
+            onConfirm={() => {
+              setAsking(false);
+              if (toCancel !== undefined) {
+                void cancel(toCancel);
+              }
+            }}
+          />
         </DialogContent>
       </Dialog>
     </div>
