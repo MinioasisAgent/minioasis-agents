@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-27
 
 # 014 — Edit a title, and edit or remove a copy
 
 - **Status:** built
 - **Size:** risky. Saving a title can write to Koha in several steps, because a new material type is also written to each copy, and removing a title deletes it from Koha for good.
 - **Changes data in Koha:** yes
+- **Changed on 2026-12-27:** removing a copy or a title, and the other actions that cannot be undone, ask staff to type "confirm" (part 2, steps 5 to 7; decisions).
 - **Related:** brief 013 (the title's page, the title form, its fields, and its rules), which is built first.
 
 ## 1. Goal
@@ -18,8 +19,9 @@ Staff correct a title's details without touching its copies, correct or remove a
 2. "Save changes" runs the form checks of brief 013, step 5. While Minioasis saves, the button shows "Saving…" and ignores further presses. On success, the title's page opens with the panel "Changes saved".
 3. A refusal is shown as brief 003, part 2, steps 5 and 9, describe, and the form keeps what staff typed. After a server failure (500, 502, or 503) or no usable response, the failure is followed by "The changes may not have been saved. Choose Save changes again: saving the same values twice is safe."
 4. **Edit a copy.** Each row of "Copies" on the title's page has "Edit" and "Remove" buttons. "Edit" turns the row into Barcode and Shelf mark fields with "Save" and "Cancel". An empty Barcode shows "Scan or type a barcode." After a save, the list reloads. A refusal, such as "Barcode already in use", is shown under the row, which keeps what staff typed. After a server failure or no usable response, the failure is followed by "The change may not have been saved. Choose Save again."
-5. **Remove a copy.** "Remove" asks "Remove the copy with barcode {barcode}?" with "Remove" and "Cancel". After a removal, the list reloads and shows the panel "Copy removed". A refusal is shown above the list, for example "This copy is on loan. Return it first." After a server failure or no usable response, the list reloads, and the failure is followed by "The copy may have been removed. If it is still in the list, choose Remove again."
-6. **Remove a title.** The title's page has a "Remove title" button. It asks "Remove this title from the catalogue? This cannot be undone." with "Remove" and "Cancel". After a removal, the add title page opens with the panel "Title removed". If the title still has copies, the page shows "Remove its copies first." After a server failure or no usable response, the failure is followed by "The title may have been removed. Reload the page to see."
+5. **Remove a copy.** "Remove" asks "Remove the copy with barcode {barcode}?" with "Remove" and "Cancel", and staff confirm by typing as step 7 says. After a removal, the list reloads and shows the panel "Copy removed". A refusal is shown above the list, for example "This copy is on loan. Return it first." After a server failure or no usable response, the list reloads, and the failure is followed by "The copy may have been removed. If it is still in the list, choose Remove again."
+6. **Remove a title.** The title's page has a "Remove title" button. It asks "Remove this title from the catalogue? This cannot be undone." with "Remove" and "Cancel", and staff confirm by typing as step 7 says. After a removal, the add title page opens with the panel "Title removed". If the title still has copies, the page shows "Remove its copies first." After a server failure or no usable response, the failure is followed by "The title may have been removed. Reload the page to see."
+7. **Confirm by typing** (tundx, 2026-12-27). Every action in the list below asks its question in a dialog that also holds a text field, with the line "Type confirm to continue." above it. The field is empty each time the dialog opens. The button that carries out the action stays disabled until the field holds the word "confirm"; capital letters and spaces before or after the word do not matter. Enter in the field presses that button once it is enabled. "Cancel" and the Escape key close the dialog and change nothing. No other warning comes before or after the dialog. The actions are: remove a copy (step 5), remove a title (step 6), remove a cover photo (brief 012, part 2, step 6), remove a patron's portrait (brief 018, part 2, step 6), remove an entry from a catalogue list (brief 033, step 3), waive a charge (brief 022, part 2, step 5), and cancel a reservation (brief 023, part 2, step 4). Every other question, such as Withdraw, Mark lost, Found, Put back, Pay, and Set aside, keeps its two buttons without a text field.
 
 ## 3. The API and the rules
 
@@ -83,6 +85,7 @@ Evidence marked "test Koha" is from Koha 26.11 on 2026-12-09. Source references 
 | Koha refuses to remove a title with copies. | Removing its copies too. | Test Koha: `DELETE /biblios/{id}` gave 409 "This Biblio has items attached". Staff must remove each copy first, so that a title is never removed by accident with its copies. |
 | Every save of a title sets the item type of each copy that differs, not only after a change of material type. | Updating copies only when the type changes. | A save that stopped part-way is completed by saving again with the same values. |
 | The last save wins. | Detecting edits made at the same time. | One staff member works at a time. |
+| Staff confirm the actions of step 7 by typing "confirm" (tundx, 2026-12-27). | A question with two buttons. | These actions cannot be undone by staff, and a single misplaced click on a question is easy. Typing a word makes the choice deliberate. Withdraw, Mark lost, Found, and Put back can be undone by staff, and Pay and Set aside are routine, so they keep the quicker question. The change is in the frontend only; the API does not change, so a hand-made request still removes without the word. |
 | Staff may repeat every save and removal. | Asking staff to check first. | Saving the same values sets them again. A second removal gives 404, which the page shows as the title or copy being gone. |
 
 **Not included:** editing a copy's material type or library; withdrawing or marking a copy lost; moving a copy to another title; removing a title together with its copies; a history of changes. No new package and no new setting.

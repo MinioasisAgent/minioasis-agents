@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-26
+- **Last Updated:** 2026-12-27
 
 # 012 — Cover photo of a title
 
@@ -7,6 +7,7 @@
 - **Size:** normal. The feature changes no data in Koha, so it is not risky. It is not small, because it adds Minioasis's own storage, a new backend project, and four new secrets.
 - **Changes data in Koha:** no
 - **Changed on 2026-12-26:** each image is first created lossless, and only then lossy from quality 99 down to 50 (part 2, step 3; decisions).
+- **Changed on 2026-12-27:** staff confirm the removal of a cover photo by typing "confirm" (brief 014, part 2, step 7) (part 2, step 6).
 - **Related briefs:** 001 (error contract), 002 (staff access and the header `X-Requested-With`), and 013, which creates the title's page and must be built first.
 
 ## 1. Goal
@@ -20,7 +21,7 @@ Staff can add, replace, and remove one cover photo for each title, so that they 
 3. **The browser prepares the photo.** It rotates the photo upright and creates two WebP images that keep the photo's aspect ratio: a standard image with a longer side of at most 800 pixels, and a thumbnail with a longer side of at most 240 pixels. The target size is 100 KB for the standard image and 10 KB for the thumbnail, and the maximum is twice the target (rule 2). The browser first creates each image without loss (lossless WebP). If that image exceeds its maximum, the browser creates it with loss (lossy WebP), first at quality 99, then at quality 95, and then at a quality lowered in steps of 5, down to 50, until it fits. Quality 99 stands in for quality 100, because Chrome and Edge create a lossless image when they are asked for quality 100. If it still does not fit, the page shows "This photo is too detailed to store. Choose another photo." and sends nothing. It never enlarges a photo, and neither image contains metadata from the original file, such as a phone's location. The original file is never sent or stored. If the browser cannot read the file, the page shows "This file is not a photo that Minioasis can read. Choose a JPEG, PNG, or WebP file." If the browser cannot create WebP images, as Safari cannot, the page shows "This browser cannot prepare photos. Use Chrome, Edge, or Firefox." In both cases nothing is sent.
 4. **Saving.** While the upload runs, the button shows "Saving photo…" and ignores further presses. On success, the new cover appears at once.
 5. **A failed save** is shown as in brief 003, part 2, step 9, with a "Try again" button that sends the same images again. Retrying is always safe, because each upload replaces what an earlier attempt stored.
-6. **Replace or remove.** A title with a cover has the buttons "Replace photo" and "Remove photo". "Replace photo" follows steps 2 to 5. "Remove photo" asks "Remove the cover photo of this title?" with "Remove" and "Cancel". After removal, the box shows "No cover photo". A failed removal is shown as in step 5 and can be retried safely.
+6. **Replace or remove.** A title with a cover has the buttons "Replace photo" and "Remove photo". "Replace photo" follows steps 2 to 5. "Remove photo" asks "Remove the cover photo of this title?" with "Remove" and "Cancel", and staff confirm by typing as brief 014, part 2, step 7, says. After removal, the box shows "No cover photo". A failed removal is shown as in step 5 and can be retried safely.
 7. **Lists show thumbnails** in their first column: the search results of "Find a book", and the lists "Books on loan" and "Recent returns" (briefs 007 and 008). A title without a cover shows a small box with "No cover photo", and a thumbnail that cannot be loaded shows "Unavailable". Each row carries `bibliographicRecordId`, the title's Koha number, as in `Item` (brief 001). When it is `null`, the cell shows "No cover photo" without a request. This feature adds the column to the lists that exist when it is built. A list built later adds the column in its own brief.
 
 ## 3. The API and the rules
