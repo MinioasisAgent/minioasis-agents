@@ -71,31 +71,13 @@ public sealed class GetPatronFinesUseCaseTests
         Assert.Empty(account.Calls);
     }
 
-    [Fact]
-    public async Task Step_030_7_deferred_owed_sums_what_the_deferred_charges_still_owe_and_ignores_settled_and_foreign_charges()
-    {
-        var account = new FakePatronAccountGateway
-        {
-            Account = Read(FakePatronAccountGateway.AccountOf(
-                6.5m,
-                0m,
-                owedCharges: [new OwedCharge(153, 1.255m, null, null), new OwedCharge(154, 2m, null, null), new OwedCharge(155, 3.245m, "UNRETURNED", 71)])),
-        };
-
-        var result = await ExecuteAsync(account, deferrals: [new(7, 153), new(8, 153), new(9, 155), new(10, 999)]);
-
-        Assert.Equal(4.5m, result.Value!.DeferredOwed);
-        Assert.Equal(6.5m, result.Value.Owed);
-    }
-
     private static PatronAccount Read(PatronAccount account) => account;
 
     private static Task<ApplicationResult<PatronFinesResponse>> ExecuteAsync(
         FakePatronAccountGateway account,
-        string category = "M3",
-        IReadOnlyList<PatronDeferral>? deferrals = null) =>
+        string category = "M3") =>
         new GetPatronFinesUseCase(
-                new FinesPatronReader(FinesPatrons.Patron(category, deferrals), FinesPatrons.Categories()),
+                new FinesPatronReader(FinesPatrons.Patron(category), FinesPatrons.Categories()),
                 account)
             .ExecuteAsync(new GetPatronFinesRequest("42"), TestContext.Current.CancellationToken);
 }

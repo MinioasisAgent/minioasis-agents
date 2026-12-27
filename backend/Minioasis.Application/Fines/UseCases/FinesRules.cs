@@ -1,12 +1,11 @@
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Patrons.Responses;
 using System.Globalization;
 
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
-/// The rules that the fines operations share (brief 022, part 3): rounding, the kinds of rule 8, the deferrals of brief
-/// 030, rule 5, and the charges still on loan of brief 037, rule 2.
+/// The rules that the fines operations share (brief 022, part 3): rounding, the kinds of rule 8, and the charges still
+/// on loan of brief 037, rule 2.
 /// </summary>
 internal static class FinesRules
 {
@@ -39,23 +38,6 @@ internal static class FinesRules
         "WRITEOFF" or "FORGIVEN" => "waiver",
         _ => "other",
     };
-
-    /// <summary>
-    /// Brief 030, rule 5: a charge is deferred when it still owes something and one of the patron's attributes
-    /// <c>DEFERRED</c> names it. A value that names a settled charge is ignored.
-    /// </summary>
-    public static bool IsDeferred(GetPatronResponse patron, int chargeId, decimal owed) =>
-        Round(owed) > 0m && (patron.Deferrals ?? []).Any(deferral => deferral.ChargeId == chargeId);
-
-    /// <summary>
-    /// Brief 030, step 7: the owed amounts of the patron's deferred charges, not rounded. A value that names a settled
-    /// charge, or a charge of another patron, names none of the account's owed charges and is ignored.
-    /// </summary>
-    public static decimal DeferredOwed(GetPatronResponse patron, PatronAccount account)
-    {
-        var deferred = (patron.Deferrals ?? []).Select(deferral => deferral.ChargeId).ToHashSet();
-        return account.OwedCharges.Where(charge => deferred.Contains(charge.Id) && charge.Owed > 0m).Sum(charge => charge.Owed);
-    }
 
     /// <summary>
     /// Brief 037, rule 2: a charge is still on loan, the fine of a book not yet returned that Koha's nightly job raises,

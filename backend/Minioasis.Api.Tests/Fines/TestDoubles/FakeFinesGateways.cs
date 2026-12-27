@@ -25,9 +25,6 @@ internal sealed class FakeFinesGateways :
     private readonly List<string> marks = [];
     private int calls;
 
-    /// <summary>The patron's attributes <c>DEFERRED</c> (brief 030, rule 5).</summary>
-    public IReadOnlyList<PatronDeferral> Deferrals { get; set; } = [];
-
     public PatronTermination? Termination
     {
         get; set;
@@ -48,8 +45,8 @@ internal sealed class FakeFinesGateways :
     }
 
     /// <summary>
-    /// Each mark written, in order: <c>defer 153</c>, <c>undefer 7</c>, or <c>terminate 2026-12-12 DepositWithdrawn</c>,
-    /// followed for the other reasons by the donated amount or the explanation in brackets.
+    /// Each mark written, in order, such as <c>terminate 2026-12-12 DepositWithdrawn</c>, followed for the other reasons
+    /// by the donated amount or the explanation in brackets.
     /// </summary>
     public IReadOnlyList<string> Marks => marks;
 
@@ -125,7 +122,7 @@ internal sealed class FakeFinesGateways :
     public Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record<GetPatronResponse?>(patronId, new GetPatronResponse(
             "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
-            null, null, null, null, null, null, null, null, null, null, Expired: false, Termination: Termination, Deferrals: Deferrals));
+            null, null, null, null, null, null, null, null, null, null, Expired: false, Termination: Termination));
 
     public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>
         Record<IReadOnlyList<PatronCategory>>(null, [new PatronCategory("M3", "Member", 0m, IsStaff: false, Deposit: Deposit)]);
@@ -176,12 +173,6 @@ internal sealed class FakeFinesGateways :
 
     public Task<IReadOnlyList<StoredReservation>?> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record<IReadOnlyList<StoredReservation>?>(patronId, Reservations);
-
-    public Task AddDeferralAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
-        Mark(patronId, $"defer {chargeId}");
-
-    public Task RemoveDeferralAsync(PatronId patronId, PatronDeferral deferral, CancellationToken cancellationToken) =>
-        Mark(patronId, $"undefer {deferral.AttributeId}");
 
     public Task AddTerminationAsync(
         PatronId patronId,

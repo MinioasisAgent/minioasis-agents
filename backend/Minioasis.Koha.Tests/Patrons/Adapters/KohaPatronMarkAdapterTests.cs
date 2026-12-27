@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
@@ -11,25 +10,10 @@ using Xunit;
 
 namespace Minioasis.Koha.Tests.Patrons.Adapters;
 
-/// <summary>The attributes <c>DEFERRED</c> and <c>TERMINATED</c> of brief 030 (rules 5 and 6, and part 5).</summary>
+/// <summary>The attribute <c>TERMINATED</c> of brief 030 (rule 6, and part 5).</summary>
 public sealed class KohaPatronMarkAdapterTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task Rule_5_a_deferral_stores_the_attribute_deferred_with_the_charge_number()
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
-            HttpStatusCode.Created,
-            """{"extended_attribute_id":991,"type":"DEFERRED","value":"153"}""")));
-        Assert.True(ChargeId.TryCreate("153", out var chargeId));
-
-        await Gateway(host).AddDeferralAsync(KohaPatrons.Id(51), chargeId, Token);
-
-        var request = Assert.Single(host.Api.Requests);
-        Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes")), (request.Method, request.Uri));
-        AssertBody("""{"type":"DEFERRED","value":"153"}""", request.Body);
-    }
 
     [Theory]
     [InlineData(TerminationReason.DepositWithdrawn, null, null, "2027-02-01 withdrawn")]
@@ -47,7 +31,9 @@ public sealed class KohaPatronMarkAdapterTests
 
         await Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), reason, (decimal?)donated, explanation, Token);
 
-        AssertBody($$"""{"type":"TERMINATED","value":"{{value}}"}""", Assert.Single(host.Api.Requests).Body);
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes")), (request.Method, request.Uri));
+        AssertBody($$"""{"type":"TERMINATED","value":"{{value}}"}""", request.Body);
     }
 
     /// <summary>Koha answers 409 to a second <c>TERMINATED</c>, because the type is not repeatable (test Koha, 26.11).</summary>
@@ -61,33 +47,6 @@ public sealed class KohaPatronMarkAdapterTests
 
         var failure = await Assert.ThrowsAsync<KohaFailedException>(
             () => Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, null, "Zqx31 broke", Token));
-
-        Assert.Equal(code, failure.Failure.Code);
-        Assert.Single(host.Api.Requests);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.NoContent, "")]
-    [InlineData(HttpStatusCode.NotFound, """{"error":"Attribute not found","error_code":"not_found"}""")]
-    public async Task Rule_5_undo_deletes_the_attribute_and_one_that_is_already_gone_counts_as_deleted(HttpStatusCode status, string body)
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, body)));
-
-        await Gateway(host).RemoveDeferralAsync(KohaPatrons.Id(51), new PatronDeferral(991, 153), Token);
-
-        var request = Assert.Single(host.Api.Requests);
-        Assert.Equal((HttpMethod.Delete, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes/991")), (request.Method, request.Uri));
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.NotFound, """{"error":"Patron not found"}""", "koha.invalid_response")]
-    [InlineData(HttpStatusCode.InternalServerError, """{"error":"x"}""", "koha.unavailable")]
-    public async Task Rule_5_undo_translates_each_other_answer_into_its_failure(HttpStatusCode status, string body, string code)
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, body)));
-
-        var failure = await Assert.ThrowsAsync<KohaFailedException>(
-            () => Gateway(host).RemoveDeferralAsync(KohaPatrons.Id(51), new PatronDeferral(991, 153), Token));
 
         Assert.Equal(code, failure.Failure.Code);
         Assert.Single(host.Api.Requests);

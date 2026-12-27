@@ -1,5 +1,4 @@
 using Minioasis.Application.Patrons.Models;
-using System.Globalization;
 using System.Text.Json;
 
 namespace Minioasis.Koha.Patrons.Adapters;
@@ -55,29 +54,6 @@ internal static class KohaPatronJson
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Each extended attribute of the type <c>DEFERRED</c> with a positive <c>extended_attribute_id</c> and a value
-    /// that is a positive charge number (brief 030, rule 5). Any other such attribute is ignored.
-    /// </summary>
-    public static IReadOnlyList<PatronDeferral> Deferrals(JsonElement patron)
-    {
-        var deferrals = new List<PatronDeferral>();
-        foreach (var attribute in Attributes(patron, KohaPatronAttributeTypes.Deferred))
-        {
-            if (attribute.TryGetProperty("extended_attribute_id", out var id)
-                && id.ValueKind == JsonValueKind.Number
-                && id.TryGetInt32(out var attributeId)
-                && attributeId > 0
-                && int.TryParse(Text(attribute, "value"), NumberStyles.None, CultureInfo.InvariantCulture, out var chargeId)
-                && chargeId > 0)
-            {
-                deferrals.Add(new PatronDeferral(attributeId, chargeId));
-            }
-        }
-
-        return deferrals;
     }
 
     private static IEnumerable<JsonElement> Attributes(JsonElement patron, string type)

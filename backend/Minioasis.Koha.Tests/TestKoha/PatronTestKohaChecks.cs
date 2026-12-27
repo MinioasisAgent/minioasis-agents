@@ -237,7 +237,6 @@ public sealed partial class PatronTestKohaChecks
                 Expired: false),
             result.Value with
             {
-                Deferrals = null,
                 Status = null,
                 LastModified = null
             });
@@ -542,7 +541,7 @@ public sealed partial class PatronTestKohaChecks
     }
 
     /// <summary>
-    /// The patron's record as Minioasis reads it (brief 003), without the deferrals and the status of brief 030, which
+    /// The patron's record as Minioasis reads it (brief 003), without the status of brief 030, which
     /// <c>DepositTestKohaChecks</c> checks.
     /// </summary>
     private static async Task<GetPatronResponse> ReadAsync(TestKohaHost host, string id)
@@ -553,7 +552,6 @@ public sealed partial class PatronTestKohaChecks
         Assert.True(read.IsSuccess, $"Expected the patron, got {read.Error?.Definition.Code}.");
         return read.Value with
         {
-            Deferrals = null,
             Status = null
         };
     }
