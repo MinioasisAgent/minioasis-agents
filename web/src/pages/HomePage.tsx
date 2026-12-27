@@ -50,6 +50,7 @@ import {
   recentPatronView,
   type RecentPatronView,
 } from "@/home/recentPatrons";
+import { newTab } from "@/lib/links";
 import { shownData, type Loaded } from "@/lib/load";
 import { useLoad } from "@/lib/useLoad";
 import { loadPatron, searchPatrons } from "@/patrons/patronApi";
@@ -637,7 +638,8 @@ function RecentPatronEntry({
  * number open the patron's page; the portrait is not inside that link,
  * because a click on it enlarges it (brief 018, part 2, step 10). The grey
  * tile of a patron that loads or that is not available stays inside the
- * link, as before.
+ * link, as before. The link opens the patron's page in a new tab (brief 052,
+ * part 2, step 10).
  */
 export function RecentPatronItem({
   id,
@@ -654,7 +656,7 @@ export function RecentPatronItem({
       {view?.kind === "patron" ? (
         <>
           <PortraitThumbnail patronId={id} name={view.name} />
-          <Link to={path} className="flex min-w-0 flex-col gap-1">
+          <Link to={path} className="flex min-w-0 flex-col gap-1" {...newTab}>
             <span
               className="truncate text-body font-medium text-brand"
               title={view.name}
@@ -668,7 +670,7 @@ export function RecentPatronItem({
           </Link>
         </>
       ) : (
-        <Link to={path} className="flex min-w-0 flex-col gap-1">
+        <Link to={path} className="flex min-w-0 flex-col gap-1" {...newTab}>
           <EmptyTile text={view === undefined ? "" : notAvailableText} />
         </Link>
       )}
