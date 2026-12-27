@@ -42,11 +42,7 @@ public sealed class KohaGetPatronAdapterTests
                 "Malaysia",
                 "Prefers a phone call.",
                 Expired: false),
-            result with
-            {
-                Deferrals = null
-            });
-        Assert.Empty(result.Deferrals!);
+            result);
     }
 
     [Fact]
@@ -187,11 +183,7 @@ public sealed class KohaGetPatronAdapterTests
                 Country: null,
                 Note: null,
                 Expired: false),
-            result with
-            {
-                Deferrals = null
-            });
-        Assert.Empty(result.Deferrals!);
+            result);
     }
 
     [Theory]
@@ -381,22 +373,18 @@ public sealed class KohaGetPatronAdapterTests
     }
 
     [Fact]
-    public async Task Brief_030_passes_on_the_termination_and_each_deferral_with_its_attribute_number()
+    public async Task Brief_030_passes_on_the_termination()
     {
         var patron = KohaPatrons.FullPatron(51);
         patron["extended_attributes"] = new object[]
         {
             new Dictionary<string, object?> { ["extended_attribute_id"] = 990, ["type"] = "TERMINATED", ["value"] = "2027-02-01 withdrawn" },
-            new Dictionary<string, object?> { ["extended_attribute_id"] = 991, ["type"] = "DEFERRED", ["value"] = "153" },
-            new Dictionary<string, object?> { ["extended_attribute_id"] = 992, ["type"] = "DEFERRED", ["value"] = "154" },
-            new Dictionary<string, object?> { ["extended_attribute_id"] = 993, ["type"] = "DEFERRED", ["value"] = "not a charge" },
         };
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
 
         var result = await GetAsync(host, 51);
 
         Assert.Equal(new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.DepositWithdrawn), result!.Termination);
-        Assert.Equal([new PatronDeferral(991, 153), new PatronDeferral(992, 154)], result.Deferrals!);
     }
 
     [Theory]

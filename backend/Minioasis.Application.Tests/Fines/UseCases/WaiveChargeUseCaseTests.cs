@@ -4,7 +4,6 @@ using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
-using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
@@ -171,39 +170,14 @@ public sealed class WaiveChargeUseCaseTests
         FakePatronAccountGateway.ChargeOf("OVERDUE", 1.25m, owed);
 
     [Fact]
-    public async Task Rule_030_5_after_the_waiver_the_deferrals_of_that_charge_are_deleted_and_others_are_kept()
-    {
-        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
-        var marks = new FakePatronMarkGateway();
-
-        var result = await ExecuteAsync(account, "42", "153", deferrals: [new(7, 153), new(8, 154), new(9, 153)], marks: marks);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(["undefer 7", "undefer 9"], marks.Writes);
-    }
-
-    [Fact]
-    public async Task Rule_030_5_a_failed_deletion_after_the_waiver_changes_nothing_in_the_answer()
-    {
-        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
-        var marks = new FakePatronMarkGateway { RemoveFailure = KohaFailure.Unavailable() };
-
-        var result = await ExecuteAsync(account, "42", "153", deferrals: [new(7, 153)], marks: marks);
-
-        Assert.True(result.IsSuccess);
-    }
-
-    [Fact]
-    public async Task Rule_030_5_a_failed_waiver_deletes_no_deferral()
+    public async Task Part_022_5_a_failed_waiver_reaches_the_caller()
     {
         var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
         account.FailWrites(KohaFailure.Unavailable());
-        var marks = new FakePatronMarkGateway();
 
-        await Assert.ThrowsAsync<KohaFailedException>(
-            () => ExecuteAsync(account, "42", "153", deferrals: [new(7, 153)], marks: marks));
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(account, "42", "153"));
 
-        Assert.Empty(marks.Writes);
+        Assert.Equal(1, account.Writes);
     }
 
     private static PatronAccount Credit(decimal credit) =>
@@ -219,12 +193,9 @@ public sealed class WaiveChargeUseCaseTests
         FakePatronAccountGateway account,
         string id,
         string? chargeId,
-        bool staff = false,
-        IReadOnlyList<PatronDeferral>? deferrals = null,
-        FakePatronMarkGateway? marks = null) =>
+        bool staff = false) =>
         new WaiveChargeUseCase(
-            new FinesPatronReader(FinesPatrons.Patron(staff ? "S" : "M3", deferrals), FinesPatrons.Categories()),
-            account,
-            new DeferralCleanup(marks ?? new FakePatronMarkGateway()))
+            new FinesPatronReader(FinesPatrons.Patron(staff ? "S" : "M3"), FinesPatrons.Categories()),
+            account)
             .ExecuteAsync(new WaiveChargeRequest(id, chargeId), TestContext.Current.CancellationToken);
 }

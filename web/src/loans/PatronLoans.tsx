@@ -24,8 +24,7 @@ import { Label } from "@/components/ui/label";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
-import type { FinesState } from "@/fines/fines";
-import { useOwesNotice } from "@/fines/PatronFines";
+import { owesNotice, type FinesState } from "@/fines/fines";
 import { shownData } from "@/lib/load";
 import { useLoad } from "@/lib/useLoad";
 import { cn } from "@/lib/utils";
@@ -151,7 +150,7 @@ export function CheckOutBook({
     checkOut();
   }
 
-  const notice = useOwesNotice(patronId, fines);
+  const notice = owesNotice(fines);
   const empty = view.kind === "empty";
 
   return (

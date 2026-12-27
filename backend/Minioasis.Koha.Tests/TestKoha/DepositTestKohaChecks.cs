@@ -1,7 +1,5 @@
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Requests;
-using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Memberships.Abstractions;
@@ -27,13 +25,12 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// the Koha integration, as Api does, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 /// <remarks>
-/// They need the patron attribute types <c>TERMINATED</c> (not repeatable), <c>DEFERRED</c> (repeatable), and
-/// <c>IDNUMBER</c>, and the patron type <c>FREE</c>, which holds no checkout charge limit. The checks create the patron type
-/// <c>DEPCHECK</c> (<see cref="TestKohaDepositType"/>) when the test Koha lacks it. The check of brief 051 saves its
-/// rules with a book limit of 3, then with a book limit, loan days, renewal days, and pickup days of 0, and then with
-/// the limits of a book limit of 3 again, which it keeps. The checks create patrons whose
-/// surname starts with CHECK030 and charges with <c>POST /patrons/{id}/account/debits</c>; the clean-up pays what is
-/// left and deletes the patrons.
+/// They need the patron attribute types <c>TERMINATED</c> (not repeatable) and <c>IDNUMBER</c>, and the patron type
+/// <c>FREE</c>, which holds no checkout charge limit. The checks create the patron type <c>DEPCHECK</c>
+/// (<see cref="TestKohaDepositType"/>) when the test Koha lacks it. The check of brief 051 saves its rules with a book
+/// limit of 3, then with a book limit, loan days, renewal days, and pickup days of 0, and then with the limits of a
+/// book limit of 3 again, which it keeps. The checks create patrons whose surname starts with CHECK030 and charges
+/// with <c>POST /patrons/{id}/account/debits</c>; the clean-up pays what is left and deletes the patrons.
 /// </remarks>
 [Trait("Category", "TestKoha")]
 [Collection(DepositTypeCollection.Name)]
@@ -184,7 +181,7 @@ public sealed class DepositTestKohaChecks
     }
 
     [Fact]
-    public async Task Rules_2_3_and_5_a_patron_who_owes_the_deposit_is_suspended_everywhere_refused_a_loan_and_a_charge_is_deferred_and_undone()
+    public async Task Rules_2_and_3_a_patron_who_owes_the_deposit_is_suspended_everywhere_and_refused_a_loan()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -218,27 +215,10 @@ public sealed class DepositTestKohaChecks
             .WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("patrons.owes_deposit", loan.Error?.Definition.Code);
         Assert.Equal(("50.00", "50.00"), (loan.Error!.Metadata["owed"], loan.Error.Metadata["deposit"]));
-
-        // Rule 5: a deferral is stored, counted, refused twice, and undone; a deferral already gone counts as deleted.
-        var request = new ChargeDeferralRequest(id, Text(charge));
-        var deferred = await host.Resolve<DeferChargeUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
-        var again = await host.Resolve<DeferChargeUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
-        Assert.True(deferred.IsSuccess, deferred.Error?.Definition.Code);
-        Assert.Equal("fines.already_deferred", again.Error?.Definition.Code);
-        Assert.Equal([Text(charge)], AttributeValues(await patrons.GetAsync(patron), "DEFERRED"));
-        var fines = await host.Resolve<GetPatronFinesUseCase>().ExecuteAsync(new GetPatronFinesRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
-        Assert.Equal(50m, fines.Value!.DeferredOwed);
-        var stored = (await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation)).Value!.Deferrals!.Single();
-
-        var undone = await host.Resolve<UndeferChargeUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
-        await host.Resolve<IPatronMarkGateway>().RemoveDeferralAsync(Id(patron), stored, Cancellation).WaitAsync(CheckLimit, Cancellation);
-
-        Assert.True(undone.IsSuccess, undone.Error?.Definition.Code);
-        Assert.Empty(AttributeValues(await patrons.GetAsync(patron), "DEFERRED"));
     }
 
     [Fact]
-    public async Task Rules_6_to_8_deposit_withdrawn_terminates_then_pays_the_fines_the_edit_keeps_the_marks_and_a_rejoin_ends_the_termination()
+    public async Task Rules_6_to_8_deposit_withdrawn_terminates_then_pays_the_fines_the_edit_keeps_the_mark_and_a_rejoin_ends_the_termination()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -246,7 +226,7 @@ public sealed class DepositTestKohaChecks
         await using var patrons = new TestKohaPatrons(client);
         await TestKohaDepositType.EnsureAsync(host, client);
         var (patron, surname) = await CreatePatronAsync(client, patrons, DepositType);
-        var charge = await AddDebitAsync(client, patron, "MANUAL", 12.50m);
+        await AddDebitAsync(client, patron, "MANUAL", 12.50m);
         var id = Text(patron);
         var terminate = host.Resolve<TerminatePatronUseCase>();
 
@@ -274,15 +254,13 @@ public sealed class DepositTestKohaChecks
             .WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("patrons.terminated", loan.Error?.Definition.Code);
 
-        // Brief 028's edit sends back every stored attribute, so the marks of brief 030 survive it.
-        await host.Resolve<IPatronMarkGateway>().AddDeferralAsync(Id(patron), Charge(charge), Cancellation);
+        // Brief 028's edit sends back every stored attribute, so the mark of brief 030 survives it.
         var edited = await host.Resolve<UpdatePatronUseCase>()
             .ExecuteAsync(new UpdatePatronRequest(id, Edit(surname)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(edited.IsSuccess, edited.Error?.Definition.Code);
         var afterEdit = await patrons.GetAsync(patron);
         Assert.Equal([$"{Today:yyyy-MM-dd} withdrawn"], AttributeValues(afterEdit, "TERMINATED"));
-        Assert.Equal([Text(charge)], AttributeValues(afterEdit, "DEFERRED"));
 
         // Rule 8: a rejoin starts today and deletes TERMINATED after the change of the patron.
         var expiry = DateOnly.Parse(afterEdit.GetProperty("expiry_date").GetString()!, CultureInfo.InvariantCulture);
@@ -494,8 +472,6 @@ public sealed class DepositTestKohaChecks
             .Select(attribute => attribute.GetProperty("value").GetString())];
 
     private static PatronId Id(int value) => PatronId.TryCreate(value, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(value));
-
-    private static ChargeId Charge(int value) => ChargeId.TryCreate(Text(value), out var id) ? id : throw new ArgumentOutOfRangeException(nameof(value));
 
     private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
 
