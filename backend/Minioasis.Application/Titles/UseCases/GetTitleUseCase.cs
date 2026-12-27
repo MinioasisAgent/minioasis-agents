@@ -2,6 +2,7 @@ using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
+using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
@@ -18,8 +19,8 @@ namespace Minioasis.Application.Titles.UseCases;
 /// Gets a title and its copies (brief 013, <c>getTitle</c>): the record and its copies, then the material types, for the
 /// name of the title's material type (rule 8; the languages are named by brief 050, rule 3), then, with one read, the entries
 /// whose numbers the title and its copies hold, for the names of its publisher, series, tags, and sources (brief 032,
-/// rule 5). Each copy carries its source, its price, its status, and its checkouts; the title carries the time of its last change and the checkouts of
-/// its copies together (brief 027, rules 1 to 4). A copy on loan that counts as lost has <c>lost</c> at the end of its
+/// rule 5). Each copy carries its source, its price, its status, the borrower of its current loan, and its checkouts; the
+/// title carries the time of its last change and the checkouts of its copies together (brief 027, rules 1 to 5). A copy on loan that counts as lost has <c>lost</c> at the end of its
 /// status (brief 051, rule 4).
 /// </summary>
 public sealed class GetTitleUseCase(
@@ -94,6 +95,7 @@ public sealed class GetTitleUseCase(
                             : null,
                         copy.Copy.Price,
                         lost.Contains(copy.Copy.Id) && !copy.Status.Contains(LostStatus) ? [.. copy.Status, LostStatus] : copy.Status,
+                        ReturnRules.ToResponse(copy.Loan?.Borrower),
                         copy.Checkouts.Count,
                         copy.Checkouts.LastDate,
                         copy.DateAdded,
@@ -106,7 +108,7 @@ public sealed class GetTitleUseCase(
     /// The numbers of the copies on loan that count as lost (brief 051, rule 4). Only an overdue copy can count. For
     /// each patron who has one, the patron's record is read for the patron's type, and the unreturned fines once; the
     /// circulation rules are read once, for the fine cap of the types, when the first such patron has a type. No
-    /// patron data leaves this method.
+    /// patron data leaves this method; the answer's borrowers come from the loans (brief 027, rule 5).
     /// </summary>
     private async Task<HashSet<int>> LostCopiesAsync(
         IReadOnlyList<CopyWithCirculation> copies,

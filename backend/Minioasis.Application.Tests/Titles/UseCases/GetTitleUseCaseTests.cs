@@ -2,6 +2,8 @@ using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Returns.Models;
+using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
@@ -196,6 +198,25 @@ public sealed class GetTitleUseCaseTests
         Assert.Equal((7, new DateOnly(2026, 12, 11)), (title.Copies[0].CheckoutCount, title.Copies[0].LastCheckout));
         Assert.Equal(["on_hold", "checked_out", "unknown_code"], title.Copies[1].Status);
         Assert.Equal((0, (DateOnly?)null), (title.Copies[1].CheckoutCount, title.Copies[1].LastCheckout));
+    }
+
+    [Fact]
+    public async Task Rule_027_5_a_copy_on_loan_has_its_borrower_named_as_in_a_return_and_any_other_copy_has_none()
+    {
+        var koha = OnLoan(
+            new LoanedCopy(17, null, 7, "2026-12-11T23:59:00+08:00", Borrower: Borrower(7, "123", "Ali", "bin Ahmad")),
+            new LoanedCopy(18, null, 8, "2026-12-11T23:59:00+08:00", Borrower: Borrower(8, null, null, "Tan")),
+            new LoanedCopy(19, null, 9, "2026-12-11T23:59:00+08:00"));
+        koha.GetTitleResult = koha.GetTitleResult! with
+        {
+            Copies = [.. koha.GetTitleResult.Copies, Copy(new StoredCopy(20, null, null, null, null))],
+        };
+
+        var title = await FoundAsync(koha, "42");
+
+        Assert.Equal(
+            [new ReturnPersonResponse("7", "123", "Ali bin Ahmad"), new ReturnPersonResponse("8", null, "Tan"), null, null],
+            title.Copies.Select(copy => copy.Borrower));
     }
 
     [Fact]
@@ -471,6 +492,9 @@ public sealed class GetTitleUseCaseTests
         Rules = [new PatronTypeRuleEntry(code, new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineCap: fineCap))],
     };
 
+    private static ReturnPatron Borrower(int id, string? cardNumber, string? firstName, string? lastName) =>
+        new(PatronId.TryCreate(id, out var patronId) ? patronId : throw new ArgumentOutOfRangeException(nameof(id)), cardNumber, firstName, lastName);
+
     private static IReadOnlyList<AccountCharge> Fines(params AccountCharge[] fines) =>
         fines;
 
@@ -478,7 +502,13 @@ public sealed class GetTitleUseCaseTests
     /// A copy on loan to <paramref name="PatronId"/>, whose status is a comma-separated list. Its loan has the number
     /// <paramref name="Id"/> + 900.
     /// </summary>
-    private sealed record LoanedCopy(int Id, decimal? Price, int PatronId, string DueAt, string Status = "checked_out");
+    private sealed record LoanedCopy(
+        int Id,
+        decimal? Price,
+        int PatronId,
+        string DueAt,
+        string Status = "checked_out",
+        ReturnPatron? Borrower = null);
 
     private static FakeTitleKoha OnLoan(params LoanedCopy[] copies) => new()
     {
@@ -493,7 +523,8 @@ public sealed class GetTitleUseCaseTests
                     new CopyLoan(
                         LoanId.TryCreate(copy.Id + 900, out var loanId) ? loanId : throw new ArgumentOutOfRangeException(nameof(copies)),
                         PatronId.TryCreate(copy.PatronId, out var patronId) ? patronId : throw new ArgumentOutOfRangeException(nameof(copies)),
-                        DateTimeOffset.Parse(copy.DueAt, CultureInfo.InvariantCulture)),
+                        DateTimeOffset.Parse(copy.DueAt, CultureInfo.InvariantCulture),
+                        copy.Borrower),
                     DateAdded: null,
                     LastModified: null)),
             ]),

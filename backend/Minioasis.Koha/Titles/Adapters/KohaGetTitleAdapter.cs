@@ -16,8 +16,8 @@ namespace Minioasis.Koha.Titles.Adapters;
 /// <summary>
 /// Reads one title from Koha with three requests, and translates Koha's answers (brief 013, rules 8 and 10;
 /// brief 027; ER-010): the record as MARC-in-JSON (<c>getBiblio</c>), the record again as JSON for its
-/// <c>creation_date</c> and <c>timestamp</c> (<c>getBiblio</c>), and its items with their statuses and current loans
-/// (<c>getBiblioItems</c>; brief 031, part 3; brief 034, decision 4).
+/// <c>creation_date</c> and <c>timestamp</c> (<c>getBiblio</c>), and its items with their statuses, their current loans,
+/// and the patrons of those loans (<c>getBiblioItems</c>; brief 031, part 3; brief 034, decision 4; brief 027, rule 5).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by a generated client, because Koha's contract gives <c>getBiblio</c> no
@@ -25,7 +25,9 @@ namespace Minioasis.Koha.Titles.Adapters;
 /// <c>backend/nswag.json</c> excludes. They go through the same <see cref="HttpClient"/> and handlers as the generated
 /// clients, to the paths and with the parameters of <c>getBiblio</c> and <c>getBiblioItems</c> in
 /// <c>contracts/official_koha_openapi.json</c> (EX-001). Koha computes an item's <c>_status</c> only on
-/// <c>getBiblioItems</c> with <c>x-koha-embed: _status</c> (test Koha, 26.11, 2026-12-11; brief 027, decision 1).
+/// <c>getBiblioItems</c> with <c>x-koha-embed: _status</c> (test Koha, 26.11, 2026-12-11; brief 027, decision 1). The
+/// embed <c>checkout.patron</c> embeds the loan with its patron in the same answer (brief 027, decision 6); Koha 26.11
+/// lists it among the embeds that <c>getBiblioItems</c> accepts (test Koha, 2026-12-27).
 /// </remarks>
 internal sealed class KohaGetTitleAdapter(
     IHttpClientFactory httpClientFactory,
@@ -37,8 +39,10 @@ internal sealed class KohaGetTitleAdapter(
     private const string Json = "application/json";
     private const string EmbedHeader = "x-koha-embed";
 
-    /// <summary>The item's status and its current loan (brief 027, decision 1; brief 031, part 3).</summary>
-    private const string StatusEmbed = "_status,checkout";
+    /// <summary>
+    /// The item's status, and its current loan with the loan's patron (brief 027, decisions 1 and 6; brief 031, part 3).
+    /// </summary>
+    private const string StatusEmbed = "_status,checkout.patron";
 
     /// <summary>Koha's page size that returns every entry; Koha otherwise returns 20 (brief 013, part 3).</summary>
     private const string EveryEntry = "_per_page=-1";

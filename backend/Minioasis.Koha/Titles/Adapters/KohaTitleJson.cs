@@ -2,6 +2,7 @@ using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Koha.Loans.Adapters;
+using Minioasis.Koha.Returns.Adapters;
 using System.Globalization;
 using System.Text.Json;
 
@@ -81,7 +82,8 @@ internal static class KohaTitleJson
     /// The item's embedded <c>checkout</c> (brief 031, part 3; brief 051, rule 4): <c>null</c> when it is missing or
     /// <c>null</c>, which means that the item is not on loan; otherwise an object with a positive <c>checkout_id</c>, a
     /// positive <c>patron_id</c>, and a <c>due_date</c> in Koha's format, such as <c>2026-12-27T23:59:00+08:00</c> (test
-    /// Koha, 26.11, 2026-12-13). Any other value is not valid.
+    /// Koha, 26.11, 2026-12-13). Any other value is not valid. The borrower is the embedded <c>patron</c> of the checkout,
+    /// read as <see cref="KohaReturnJson.ReadPatron"/> reads it, or <c>null</c> when Koha embeds none (brief 027, rule 5).
     /// </summary>
     public static bool TryReadLoan(JsonElement item, out CopyLoan? loan)
     {
@@ -102,7 +104,7 @@ internal static class KohaTitleJson
             return false;
         }
 
-        loan = new CopyLoan(loanId, patronId, dueAt);
+        loan = new CopyLoan(loanId, patronId, dueAt, KohaReturnJson.ReadPatron(checkout, "patron"));
         return true;
     }
 
