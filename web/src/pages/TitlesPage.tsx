@@ -17,12 +17,14 @@ import { useSearchList } from "@/lib/useSearchList";
 import { searchTitles } from "@/titles/titleApi";
 import { TitleAdvancedSearch } from "@/titles/TitleAdvancedSearch";
 import { titleSearchRequest } from "@/titles/titleSearch";
+import { useTitleCount } from "@/titles/useTitleCount";
 import {
   emptyListMessage,
   orderLine,
   titleSearchLabel,
   titlesMemory,
   titlesView,
+  totalText,
   type TitlesPage as ListPage,
 } from "@/titles/titlesList";
 
@@ -98,10 +100,21 @@ function TitlesList({
   const { view, loading } = state;
   const list = view.kind === "list" ? view.list : undefined;
   const emptyMessage = list === undefined ? undefined : emptyListMessage(list);
+  // The total arrives after the rows, and only when the rows do not tell it
+  // (step 6). "Try again" counts again.
+  const { total, recount } = useTitleCount(entry, list);
 
   let content;
   if (view.kind === "failed") {
-    content = <LoadFailure failure={view.failure} onTryAgain={tryAgain} />;
+    content = (
+      <LoadFailure
+        failure={view.failure}
+        onTryAgain={() => {
+          recount();
+          tryAgain();
+        }}
+      />
+    );
   } else if (view.kind === "waiting") {
     // Before the first page arrives, the table shows its headings and no row.
     content = <TitlesTable list={undefined} busy />;
@@ -112,15 +125,26 @@ function TitlesList({
       <div className="flex flex-col gap-3">
         <TitlesTable list={list} busy={loading} />
         <PagingLine
-          list={{ ...list, rowCount: list.rows.length }}
+          list={
+            total === undefined
+              ? { ...list, rowCount: list.rows.length }
+              : { ...list, rowCount: list.rows.length, total }
+          }
           onPage={setPage}
         />
       </div>
     );
   }
 
-  const orderText = (
-    <p className="text-body text-muted-foreground">{orderLine}</p>
+  // The total, once known, and the order of the list, beside the field or
+  // the form's buttons (step 2), as on the patrons list.
+  const summary = (
+    <p className="flex flex-wrap gap-x-3 text-body">
+      {total !== undefined && (
+        <span className="font-medium tabular-nums">{totalText(total)}</span>
+      )}
+      <span className="text-muted-foreground">{orderLine}</span>
+    </p>
   );
 
   return (
@@ -143,7 +167,7 @@ function TitlesList({
             query={query}
             change={change}
             refusal={view.kind === "invalid" ? view.failure : undefined}
-            beside={orderText}
+            beside={summary}
           />
         ) : (
           <>
@@ -174,7 +198,7 @@ function TitlesList({
                   Advanced search
                 </Button>
               </div>
-              {orderText}
+              {summary}
             </div>
             {view.kind === "invalid" && (
               <p id={messageId} className="text-small text-destructive">
