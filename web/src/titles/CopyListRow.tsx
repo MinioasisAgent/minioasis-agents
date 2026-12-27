@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { ChevronDownIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LinkedText } from "@/components/LinkedText";
 import { AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +36,7 @@ import {
 } from "./editTitle";
 import { updateCopy } from "./titleApi";
 import { copyCell, priceCell, priceFieldValue, sourceCell } from "./titlePage";
-import { copyStatusText, lastCheckoutText } from "./usage";
+import { borrowerCell, copyStatusText, lastCheckoutText } from "./usage";
 import {
   copyFieldOfFailure,
   newCopyRequest,
@@ -363,7 +364,7 @@ export function CopyListRow({
       </TableRow>
       {(view.kind === "refused" || view.kind === "unknown") && (
         <TableRow>
-          <TableCell colSpan={11} className="whitespace-normal">
+          <TableCell colSpan={12} className="whitespace-normal">
             <CopyEditFailure view={view} />
           </TableCell>
         </TableRow>
@@ -428,9 +429,13 @@ function CopyUsageCells({
   copy: Copy;
   className?: string;
 }) {
+  const borrower = borrowerCell(copy.borrower);
   return (
     <>
       <TableCell className={className}>{copyStatusText(copy.status)}</TableCell>
+      <TableCell className={className}>
+        {borrower !== undefined && <LinkedText cell={borrower} />}
+      </TableCell>
       <TableCell className={cn("text-right tabular-nums", className)}>
         {formatCount(copy.checkoutCount)}
       </TableCell>

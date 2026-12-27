@@ -17,6 +17,7 @@ using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Responses;
@@ -213,9 +214,13 @@ public sealed class MinioasisBotTests : IDisposable
             Id = "5",
             Title = "<b>Fish & Chips</b>",
             Author = "O'Brien_<x>",
-            Copies = [new CopyResponse("1", null, null, null, null, ["checked_out", "odd<code>"], 0, null, null, null)],
+            Copies =
+            [
+                new CopyResponse("1", null, null, null, null, ["checked_out", "odd<code>"], new ReturnPersonResponse("7", "123", "Ali bin Ahmad"), 0, null, null, null),
+            ],
         });
 
+        // The bot acts only for the patron linked to the chat, so it never shows another patron as a copy's borrower.
         Assert.Equal(
             "<b>&lt;b&gt;Fish &amp; Chips&lt;/b&gt;</b>\nAuthor: O'Brien_&lt;x&gt;\nPublisher: \nCopies:\n1. Checked out, odd&lt;code&gt;",
             text);
