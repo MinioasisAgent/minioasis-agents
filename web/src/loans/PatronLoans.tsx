@@ -435,7 +435,7 @@ function LoansTable({
               {row.number}
             </TableCell>
             <TableCell>
-              <CoverThumbnail titleId={row.titleId} />
+              <CoverThumbnail titleId={row.titleId} title={row.title.text} />
             </TableCell>
             <TableCell className="font-medium">
               <LinkedText cell={row.title} />

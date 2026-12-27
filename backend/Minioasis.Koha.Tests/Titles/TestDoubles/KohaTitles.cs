@@ -132,9 +132,13 @@ internal static class KohaTitles
     /// A checkout as <c>getBiblioItems</c> embeds it with <c>x-koha-embed: checkout</c> (test Koha, 26.11, 2026-12-13),
     /// shortened.
     /// </summary>
-    public static string CheckoutJson(int patronId, string dueDate) =>
+    /// <summary>
+    /// Koha's embedded checkout of an item. <paramref name="patron"/> is the JSON of the checkout's embedded
+    /// <c>patron</c>, or <c>null</c> to leave the property out.
+    /// </summary>
+    public static string CheckoutJson(int patronId, string dueDate, string? patron = null) =>
         $$"""
-        {"checkout_date":"2026-12-13T20:25:10+08:00","checkout_id":1,"due_date":{{JsonText(dueDate)}},"item_id":3,"library_id":"TEST","patron_id":{{patronId}},"renewals_count":0}
+        {"checkout_date":"2026-12-13T20:25:10+08:00","checkout_id":1,"due_date":{{JsonText(dueDate)}},"item_id":3,"library_id":"TEST","patron_id":{{patronId}},"renewals_count":0{{(patron is null ? "" : $",\"patron\":{patron}")}}}
         """;
 
     public static HttpResponseMessage Items(params string[] items) =>

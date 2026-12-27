@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EnlargeablePhoto } from "@/photos/EnlargeablePhoto";
 import { PhotoFileInput } from "@/photos/PhotoFileInput";
 import { portraitPhoto } from "@/photos/preparePhoto";
 import {
@@ -44,12 +45,17 @@ const portraitCalls: StoredPhotoCalls = {
  * `onSaved` runs once, after the first portrait saved here, so that the page
  * can drop the panel "the portrait was not saved" (step 5). It runs from an
  * effect, so a save that ends after staff left the patron changes nothing.
+ *
+ * A click on the portrait enlarges it, under the heading `name`, the
+ * patron's name, or "Portrait" while the patron loads (step 10).
  */
 export function PatronPortrait({
   patronId,
+  name,
   onSaved,
 }: {
   patronId: string;
+  name: string | undefined;
   onSaved: () => void;
 }) {
   const [saved, setSaved] = useState(false);
@@ -93,7 +99,7 @@ export function PatronPortrait({
 
   return (
     <div className="flex shrink-0 flex-col items-start gap-3">
-      <PortraitBox image={state.image} />
+      <PortraitBox image={state.image} heading={name ?? "Portrait"} />
 
       <PhotoFileInput ref={fileInput} onFile={portrait.prepareAndSave} />
       {buttons === "add" && (
@@ -168,9 +174,16 @@ export function PatronPortrait({
 /**
  * The 180 × 240 pixel box of the portrait (step 6, and brief 020, part 2,
  * step 7). The portrait is already cut to 3:4, so it fills the box. A photo is
- * shown from an object URL in memory.
+ * shown from an object URL in memory. The box already holds the standard
+ * image, so enlarging it needs no request.
  */
-function PortraitBox({ image }: { image: StoredPhotoState["image"] }) {
+function PortraitBox({
+  image,
+  heading,
+}: {
+  image: StoredPhotoState["image"];
+  heading: string;
+}) {
   const url = useObjectUrl(image.kind === "photo" ? image.image : undefined);
   const [broken, setBroken] = useState<string | undefined>();
 
@@ -182,17 +195,24 @@ function PortraitBox({ image }: { image: StoredPhotoState["image"] }) {
     (url !== undefined && broken === url)
   ) {
     content = <BoxText>{portraitUnavailableText}</BoxText>;
-  } else if (url !== undefined) {
+  } else if (image.kind === "photo" && url !== undefined) {
     content = (
-      <img
-        src={url}
+      <EnlargeablePhoto
+        heading={heading}
+        source={{ kind: "memory", image: image.image }}
         alt="Portrait"
-        className="h-full w-full object-cover"
-        // Bytes that the browser cannot show count as an unavailable portrait.
-        onError={() => {
-          setBroken(url);
-        }}
-      />
+        unavailableText={portraitUnavailableText}
+      >
+        <img
+          src={url}
+          alt="Portrait"
+          className="h-full w-full object-cover"
+          // Bytes that the browser cannot show count as an unavailable portrait.
+          onError={() => {
+            setBroken(url);
+          }}
+        />
+      </EnlargeablePhoto>
     );
   }
 
