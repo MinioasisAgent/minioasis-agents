@@ -18,7 +18,12 @@ import { Input } from "@/components/ui/input";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
-import { noCoverPhotoText, putCover } from "@/covers/coverApi";
+import {
+  coverUnavailableText,
+  noCoverPhotoText,
+  putCover,
+} from "@/covers/coverApi";
+import { EnlargeablePhoto } from "@/photos/EnlargeablePhoto";
 import { PhotoFileInput } from "@/photos/PhotoFileInput";
 import { coverPhoto } from "@/photos/preparePhoto";
 import { useObjectUrl } from "@/photos/useObjectUrl";
@@ -710,9 +715,8 @@ function CoverPhotoField({
   onRemove: () => void;
 }) {
   const messageId = useId();
-  const preview = useObjectUrl(
-    photo.kind === "ready" ? photo.photo.thumbnail : undefined,
-  );
+  const chosen = photo.kind === "ready" ? photo.photo : undefined;
+  const preview = useObjectUrl(chosen?.thumbnail);
 
   return (
     <div
@@ -723,16 +727,25 @@ function CoverPhotoField({
       {/* The cover keeps its own shape inside the box (brief 020, part 2,
           step 7). */}
       <div className="flex h-60 w-45 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-        {preview === undefined ? (
+        {chosen === undefined || preview === undefined ? (
           <span className="px-2 text-center text-small text-muted-foreground">
             {noCoverPhotoText}
           </span>
         ) : (
-          <img
-            src={preview}
-            alt="Chosen cover photo"
-            className="h-full w-full object-contain"
-          />
+          // The preview is the thumbnail; the enlarged photo is the standard
+          // image, from memory (brief 012, part 2, step 8).
+          <EnlargeablePhoto
+            heading="Cover photo"
+            source={{ kind: "memory", image: chosen.standard }}
+            alt="Cover photo"
+            unavailableText={coverUnavailableText}
+          >
+            <img
+              src={preview}
+              alt="Chosen cover photo"
+              className="h-full w-full object-contain"
+            />
+          </EnlargeablePhoto>
         )}
       </div>
       {readOnly ? null : photo.kind === "ready" ? (

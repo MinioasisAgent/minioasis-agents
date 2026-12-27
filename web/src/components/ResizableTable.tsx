@@ -359,7 +359,13 @@ function ColumnHandle({
  * An inline element has no box of its own, so its block or cell answers.
  */
 function showCutText(event: MouseEvent<HTMLTableElement>) {
-  let element = event.target instanceof HTMLElement ? event.target : null;
+  // React also passes on the events of a dialog that a cell opens, such as an
+  // enlarged photo, although the dialog is outside the table in the page.
+  const { target } = event;
+  if (!(target instanceof Node) || !event.currentTarget.contains(target)) {
+    return;
+  }
+  let element = target instanceof HTMLElement ? target : null;
   while (element !== null && element !== event.currentTarget) {
     const ownTitle =
       element.hasAttribute("title") && !("cutText" in element.dataset);

@@ -629,17 +629,32 @@ function RecentPatronEntry({
     return null;
   }
 
+  return <RecentPatronItem id={id} view={view} onTryAgain={reload} />;
+}
+
+/**
+ * One entry of "Patrons you opened recently" (step 6). The name and the card
+ * number open the patron's page; the portrait is not inside that link,
+ * because a click on it enlarges it (brief 018, part 2, step 10). The grey
+ * tile of a patron that loads or that is not available stays inside the
+ * link, as before.
+ */
+export function RecentPatronItem({
+  id,
+  view,
+  onTryAgain,
+}: {
+  id: string;
+  view: RecentPatronView | undefined;
+  onTryAgain: () => void;
+}) {
   const path = `/patrons/${encodeURIComponent(id)}`;
   return (
     <li className="flex min-w-0 flex-col gap-1">
-      <Link to={path} className="flex min-w-0 flex-col gap-1">
-        {view?.kind === "patron" ? (
-          <PortraitThumbnail patronId={id} />
-        ) : (
-          <EmptyTile text={view === undefined ? "" : notAvailableText} />
-        )}
-        {view?.kind === "patron" && (
-          <>
+      {view?.kind === "patron" ? (
+        <>
+          <PortraitThumbnail patronId={id} name={view.name} />
+          <Link to={path} className="flex min-w-0 flex-col gap-1">
             <span
               className="truncate text-body font-medium text-brand"
               title={view.name}
@@ -650,16 +665,20 @@ function RecentPatronEntry({
             <span className="truncate text-small text-brand tabular-nums">
               {view.card}
             </span>
-          </>
-        )}
-      </Link>
+          </Link>
+        </>
+      ) : (
+        <Link to={path} className="flex min-w-0 flex-col gap-1">
+          <EmptyTile text={view === undefined ? "" : notAvailableText} />
+        </Link>
+      )}
       {view?.kind === "unavailable" && (
         <Button
           type="button"
           variant="outline"
           size="sm"
           className="self-start"
-          onClick={reload}
+          onClick={onTryAgain}
         >
           Try again
         </Button>

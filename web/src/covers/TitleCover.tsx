@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EnlargeablePhoto } from "@/photos/EnlargeablePhoto";
 import { PhotoFileInput } from "@/photos/PhotoFileInput";
 import { coverPhoto } from "@/photos/preparePhoto";
 import {
@@ -17,15 +18,20 @@ import {
 } from "@/photos/storedPhoto";
 import { useObjectUrl } from "@/photos/useObjectUrl";
 import { useStoredPhoto, type StoredPhotoCalls } from "@/photos/useStoredPhoto";
-import { deleteCover, loadCover, noCoverPhotoText, putCover } from "./coverApi";
+import {
+  coverUnavailableText,
+  deleteCover,
+  loadStandardCover,
+  noCoverPhotoText,
+  putCover,
+} from "./coverApi";
 
-const coverUnavailableText = "Cover photo unavailable";
 const savingPhotoText = "Saving photo…";
 const removingPhotoText = "Removing photo…";
 const removeQuestion = "Remove the cover photo of this title?";
 
 const coverCalls: StoredPhotoCalls = {
-  load: (titleId, signal) => loadCover(titleId, "standard", signal),
+  load: loadStandardCover,
   put: (titleId, photo) => putCover(titleId, photo),
   remove: (titleId) => deleteCover(titleId),
 };
@@ -34,9 +40,16 @@ const coverCalls: StoredPhotoCalls = {
  * The cover of the title's page, with add, replace, and remove (brief 012,
  * part 2, steps 1 to 6). The page gives each title a new instance, so that
  * nothing of another title stays. The rest of the page works whatever
- * happens here.
+ * happens here. A click on the cover enlarges it, under the heading `title`,
+ * the title's name, or "Cover photo" while the title loads (step 8).
  */
-export function TitleCover({ titleId }: { titleId: string }) {
+export function TitleCover({
+  titleId,
+  title,
+}: {
+  titleId: string;
+  title: string | undefined;
+}) {
   const cover = useStoredPhoto(titleId, coverPhoto, coverCalls);
   const { state } = cover;
   const [confirming, setConfirming] = useState(false);
@@ -54,7 +67,7 @@ export function TitleCover({ titleId }: { titleId: string }) {
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <CoverBox image={state.image} />
+      <CoverBox image={state.image} heading={title ?? "Cover photo"} />
 
       <PhotoFileInput ref={fileInput} onFile={cover.prepareAndSave} />
       <div className="flex flex-wrap items-center gap-2">
@@ -119,9 +132,16 @@ export function TitleCover({ titleId }: { titleId: string }) {
  * The 180 × 240 pixel box of the standard image, the size of the portrait on
  * the patron's page (step 1, and brief 039, part 2, step 8). The whole cover
  * shows, shrunk to fit and never cropped. A photo is shown from an object URL
- * in memory.
+ * in memory. The box already holds the standard image, so enlarging it needs
+ * no request.
  */
-function CoverBox({ image }: { image: StoredPhotoState["image"] }) {
+function CoverBox({
+  image,
+  heading,
+}: {
+  image: StoredPhotoState["image"];
+  heading: string;
+}) {
   const url = useObjectUrl(image.kind === "photo" ? image.image : undefined);
   const [broken, setBroken] = useState<string | undefined>();
 
@@ -133,17 +153,24 @@ function CoverBox({ image }: { image: StoredPhotoState["image"] }) {
     (url !== undefined && broken === url)
   ) {
     content = <BoxText>{coverUnavailableText}</BoxText>;
-  } else if (url !== undefined) {
+  } else if (image.kind === "photo" && url !== undefined) {
     content = (
-      <img
-        src={url}
+      <EnlargeablePhoto
+        heading={heading}
+        source={{ kind: "memory", image: image.image }}
         alt="Cover photo"
-        className="h-full w-full object-contain"
-        // Bytes that the browser cannot show count as an unavailable photo.
-        onError={() => {
-          setBroken(url);
-        }}
-      />
+        unavailableText={coverUnavailableText}
+      >
+        <img
+          src={url}
+          alt="Cover photo"
+          className="h-full w-full object-contain"
+          // Bytes that the browser cannot show count as an unavailable photo.
+          onError={() => {
+            setBroken(url);
+          }}
+        />
+      </EnlargeablePhoto>
     );
   }
 

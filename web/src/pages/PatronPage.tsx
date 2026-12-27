@@ -391,7 +391,11 @@ function PatronView({
         aria-label="Patron summary"
         className="flex flex-wrap items-start gap-x-8 gap-y-4 rounded-xl border border-border p-4"
       >
-        <PatronPortrait patronId={id} onSaved={onPortraitSaved} />
+        <PatronPortrait
+          patronId={id}
+          name={summary?.name}
+          onSaved={onPortraitSaved}
+        />
         <div className="min-w-80 flex-1">{facts}</div>
         {(record.kind === "loading" || ready) && (
           <div className="flex min-w-60 flex-1 flex-col gap-1">
