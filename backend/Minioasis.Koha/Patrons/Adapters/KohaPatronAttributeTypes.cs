@@ -23,10 +23,4 @@ internal static class KohaPatronAttributeTypes
     /// not repeatable (test Koha, 2026-12-12). Its value is written by <see cref="KohaTerminatedValue"/>.
     /// </summary>
     public const string Terminated = "TERMINATED";
-
-    /// <summary>
-    /// The repeatable type that marks a deferred charge, with the charge number as its value (brief 030, rule 5, and
-    /// decision 5).
-    /// </summary>
-    public const string Deferred = "DEFERRED";
 }

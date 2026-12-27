@@ -1,42 +1,32 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
-using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
-using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Stores and deletes the patron attributes <c>DEFERRED</c> and <c>TERMINATED</c> of brief 030 (rules 5 and 6), and
-/// translates Koha's answers (ER-010). Each write is sent one time and is never repeated (EX-010).
+/// Stores the patron attribute <c>TERMINATED</c> of brief 030 (rule 6), and translates Koha's answer (ER-010). The
+/// write is sent one time and is never repeated (EX-010).
 /// </summary>
 /// <remarks>
-/// The requests are built here, as in <c>KohaMembershipAdapter</c>, so that each body holds exactly the type and the
-/// value. The paths, methods, and bodies come from <c>addPatronAttribute</c> and <c>deletePatronAttribute</c> in
-/// <c>contracts/patrons.openapi.json</c> (EX-001). Koha answers 201 to a stored attribute and 204 to a deleted one,
-/// and 404 <c>not_found</c> to an attribute that is already gone (test Koha, 26.11). No log line holds a value.
+/// The request is built here, as in <c>KohaMembershipAdapter</c>, so that the body holds exactly the type and the
+/// value. The path, method, and body come from <c>addPatronAttribute</c> in <c>contracts/patrons.openapi.json</c>
+/// (EX-001). Koha answers 201 to a stored attribute (test Koha, 26.11). No log line holds a value.
 /// </remarks>
 internal sealed class KohaPatronMarkAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaPatronMarkAdapter> logger) : IPatronMarkGateway
 {
-    public Task AddDeferralAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken)
-    {
-        return AddAsync(patronId, KohaPatronAttributeTypes.Deferred, chargeId.ToString(), cancellationToken);
-    }
-
-    public Task AddTerminationAsync(
+    public async Task AddTerminationAsync(
         PatronId patronId,
         DateOnly on,
         TerminationReason reason,
@@ -44,59 +34,22 @@ internal sealed class KohaPatronMarkAdapter(
         string? explanation,
         CancellationToken cancellationToken)
     {
-        return AddAsync(
-            patronId,
-            KohaPatronAttributeTypes.Terminated,
-            KohaTerminatedValue.Format(on, reason, donated, explanation),
-            cancellationToken);
-    }
-
-    public async Task RemoveDeferralAsync(
-        PatronId patronId,
-        PatronDeferral deferral,
-        CancellationToken cancellationToken)
-    {
-        var (status, answer) = await SendAsync(
-            HttpMethod.Delete,
-            $"patrons/{patronId}/extended_attributes/{deferral.AttributeId.ToString(CultureInfo.InvariantCulture)}",
-            body: null,
-            cancellationToken);
-        using (answer)
+        var body = new JsonObject
         {
-            if (status != 204 && !(status == 404 && KohaLoanJson.IsNotFound(answer)))
-            {
-                throw KohaFailures.Status(logger, Operation("deletePatronAttribute", patronId), status);
-            }
-        }
-    }
-
-    private async Task AddAsync(PatronId patronId, string type, string value, CancellationToken cancellationToken)
-    {
-        var body = new JsonObject { ["type"] = type, ["value"] = value };
-        var (status, answer) = await SendAsync(HttpMethod.Post, $"patrons/{patronId}/extended_attributes", body, cancellationToken);
-        answer?.Dispose();
-        if (status != 201)
-        {
-            throw KohaFailures.Status(logger, Operation("addPatronAttribute", patronId), status);
-        }
-    }
-
-    /// <summary>Sends one request and reads the answer as JSON.</summary>
-    private async Task<(int Status, JsonDocument? Answer)> SendAsync(
-        HttpMethod method,
-        string path,
-        JsonObject? body,
-        CancellationToken cancellationToken)
-    {
-        using var request = new HttpRequestMessage(method, new Uri(options.Value.ApiBaseAddress, path));
+            ["type"] = KohaPatronAttributeTypes.Terminated,
+            ["value"] = KohaTerminatedValue.Format(on, reason, donated, explanation),
+        };
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            new Uri(options.Value.ApiBaseAddress, $"patrons/{patronId}/extended_attributes"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        if (body is not null)
-        {
-            request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
-        }
+        request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
 
         using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
-        return ((int)response.StatusCode, await KohaJsonBody.ReadAsync(response, cancellationToken));
+        if (response.StatusCode != HttpStatusCode.Created)
+        {
+            throw KohaFailures.Status(logger, Operation("addPatronAttribute", patronId), (int)response.StatusCode);
+        }
     }
 
     private static string Operation(string kohaOperation, PatronId patronId) =>

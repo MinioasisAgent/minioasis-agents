@@ -51,18 +51,8 @@ export function finesSummary(state: FinesState): {
 }
 
 /**
- * What follows "Owes: {amount}" above the charges: ", of which deferred:
- * {amount}" while some of it is deferred, and otherwise nothing (brief 030,
- * part 2, step 7).
- */
-export function deferredPart(state: FinesState): string {
-  const deferred = shownData(state)?.deferredOwed ?? 0;
-  return deferred > 0 ? `, of which deferred: ${formatAmount(deferred)}` : "";
-}
-
-/**
- * What follows the deferred part of "Owes": ", of which for books not yet
- * checked in: {amount}" while some of it is the fine of a book still on loan,
+ * What follows "Owes: {amount}" above the charges: ", of which for books not
+ * yet checked in: {amount}" while some of it is the fine of a book still on loan,
  * and otherwise nothing (brief 037, part 2, step 1). That amount is what the
  * patron owes beyond what can be paid now.
  */
@@ -76,32 +66,15 @@ export function notReturnedPart(state: FinesState): string {
 }
 
 /**
- * The amount of the Check out notice, the charges that can be paid now and
- * are not deferred (brief 030, part 2, step 7, and brief 037, part 2, step
- * 3), when the amounts alone give it: `payable` while nothing is deferred.
- * Otherwise it is undefined, and the owed charges must be read, because
- * `deferredOwed` also counts the deferred fines of books still on loan.
+ * The notice of the Check out tab (brief 030, part 2, step 7), or undefined
+ * while the amounts are not known or `payable` is 0. Its amount is
+ * `payable`, every charge that can be paid now (brief 037, part 2, step 3).
+ * It does not stop the checkout.
  */
-export function noticeAmountOfFines(fines: PatronFines): number | undefined {
-  return fines.deferredOwed === 0 ? fines.payable : undefined;
-}
-
-/** The amount of the Check out notice, from every owed charge of the patron. */
-export function noticeAmountOfCharges(charges: readonly Charge[]): number {
-  return sumOfAmounts(
-    ...charges
-      .filter((charge) => !charge.stillOnLoan && !charge.deferred)
-      .map((charge) => charge.owed),
-  );
-}
-
-/**
- * The notice of the Check out tab, or undefined when its amount is not known
- * or is 0 (brief 030, part 2, step 7). It does not stop the checkout.
- */
-export function owesNotice(amount: number | undefined): string | undefined {
-  return amount !== undefined && amount > 0
-    ? `This patron owes ${formatAmount(amount)}. Take payment on the Fines tab, or defer the charges.`
+export function owesNotice(state: FinesState): string | undefined {
+  const payable = shownData(state)?.payable ?? 0;
+  return payable > 0
+    ? `This patron owes ${formatAmount(payable)}. Take payment on the Fines tab.`
     : undefined;
 }
 
@@ -262,12 +235,10 @@ export interface ChargeRow {
   amount: string;
   owed: string;
   owedAmount: number;
-  /** Whether the charge is still owed, so that it can have "Waive" and "Defer". */
+  /** Whether the charge is still owed, so that it can have "Waive". */
   owing: boolean;
   /** Whether the charge is the fine of a book still on loan, which has no "Waive" (brief 037, part 2, step 4). */
   stillOnLoan: boolean;
-  /** Whether staff deferred the charge, which then shows "Deferred" and "Undo" (brief 030, part 2, step 7). */
-  deferred: boolean;
 }
 
 export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
@@ -289,7 +260,6 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
       owedAmount: charge.owed,
       owing: charge.owed > 0,
       stillOnLoan: charge.stillOnLoan,
-      deferred: charge.deferred,
     };
   });
 }

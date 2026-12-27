@@ -7703,8 +7703,7 @@
                 "example": {
                   "owed": 7.0,
                   "payable": 5.0,
-                  "unappliedCredit": 0,
-                  "deferredOwed": 0
+                  "unappliedCredit": 0
                 }
               }
             }
@@ -9697,321 +9696,6 @@
                 "$ref": "#/components/schemas/MembershipChange"
               }
             }
-          }
-        }
-      }
-    },
-    "/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral": {
-      "post": {
-        "operationId": "deferCharge",
-        "summary": "Defer a charge",
-        "description": "Brief 030, rule 5. Adds the patron attribute DEFERRED with the charge number. The charge stays owed.",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/RequestedWith"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
-            "schema": {
-              "type": "string"
-            },
-            "example": "42"
-          },
-          {
-            "name": "chargeId",
-            "in": "path",
-            "required": true,
-            "description": "Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.",
-            "schema": {
-              "type": "string"
-            },
-            "example": "153"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Done. There is no body."
-          },
-          "400": {
-            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "type": "object",
-                      "required": ["status", "code"],
-                      "properties": {
-                        "status": {
-                          "const": 400
-                        },
-                        "code": {
-                          "enum": [
-                            "patrons.invalid_identifier",
-                            "fines.invalid_identifier"
-                          ]
-                        }
-                      }
-                    }
-                  ]
-                },
-                "example": {
-                  "status": 400,
-                  "title": "Invalid charge identifier",
-                  "detail": "The charge identifier must be a valid positive identifier.",
-                  "code": "fines.invalid_identifier",
-                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "type": "object",
-                      "required": ["status", "code"],
-                      "properties": {
-                        "status": {
-                          "const": 404
-                        },
-                        "code": {
-                          "enum": [
-                            "patrons.not_found",
-                            "fines.charge_not_found"
-                          ]
-                        }
-                      }
-                    }
-                  ]
-                },
-                "example": {
-                  "status": 404,
-                  "title": "Charge not found",
-                  "detail": "This patron has no such charge.",
-                  "code": "fines.charge_not_found",
-                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Nothing is written. fines.already_deferred: the charge is already deferred. fines.already_settled: the charge owes nothing.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "type": "object",
-                      "required": ["status", "code"],
-                      "properties": {
-                        "status": {
-                          "const": 409
-                        },
-                        "code": {
-                          "enum": [
-                            "fines.already_deferred",
-                            "fines.already_settled"
-                          ]
-                        }
-                      }
-                    }
-                  ]
-                },
-                "example": {
-                  "status": 409,
-                  "title": "Already deferred",
-                  "detail": "This charge is already deferred.",
-                  "code": "fines.already_deferred",
-                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerFailure"
-          },
-          "502": {
-            "$ref": "#/components/responses/ServerFailure"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServerFailure"
-          }
-        }
-      },
-      "delete": {
-        "operationId": "undeferCharge",
-        "summary": "Undo the deferral of a charge",
-        "description": "Brief 030, rule 5. Deletes every DEFERRED attribute with the charge number.",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/RequestedWith"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
-            "schema": {
-              "type": "string"
-            },
-            "example": "42"
-          },
-          {
-            "name": "chargeId",
-            "in": "path",
-            "required": true,
-            "description": "Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.",
-            "schema": {
-              "type": "string"
-            },
-            "example": "153"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Done. There is no body."
-          },
-          "400": {
-            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "type": "object",
-                      "required": ["status", "code"],
-                      "properties": {
-                        "status": {
-                          "const": 400
-                        },
-                        "code": {
-                          "enum": [
-                            "patrons.invalid_identifier",
-                            "fines.invalid_identifier"
-                          ]
-                        }
-                      }
-                    }
-                  ]
-                },
-                "example": {
-                  "status": 400,
-                  "title": "Invalid charge identifier",
-                  "detail": "The charge identifier must be a valid positive identifier.",
-                  "code": "fines.invalid_identifier",
-                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "type": "object",
-                      "required": ["status", "code"],
-                      "properties": {
-                        "status": {
-                          "const": 404
-                        },
-                        "code": {
-                          "enum": [
-                            "patrons.not_found",
-                            "fines.charge_not_found"
-                          ]
-                        }
-                      }
-                    }
-                  ]
-                },
-                "example": {
-                  "status": 404,
-                  "title": "Charge not found",
-                  "detail": "This patron has no such charge.",
-                  "code": "fines.charge_not_found",
-                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Nothing is written. fines.not_deferred: the charge is not deferred.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "type": "object",
-                      "required": ["status", "code"],
-                      "properties": {
-                        "status": {
-                          "const": 409
-                        },
-                        "code": {
-                          "const": "fines.not_deferred"
-                        }
-                      }
-                    }
-                  ]
-                },
-                "example": {
-                  "status": 409,
-                  "title": "Not deferred",
-                  "detail": "This charge is not deferred.",
-                  "code": "fines.not_deferred",
-                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerFailure"
-          },
-          "502": {
-            "$ref": "#/components/responses/ServerFailure"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServerFailure"
           }
         }
       }
@@ -12566,8 +12250,7 @@
         "required": [
           "owed",
           "payable",
-          "unappliedCredit",
-          "deferredOwed"
+          "unappliedCredit"
         ],
         "properties": {
           "owed": {
@@ -12584,11 +12267,6 @@
             "type": "number",
             "minimum": 0,
             "description": "Credit that Koha has not set against a charge: Koha's outstanding_credits.total as a positive number. While it is above 0, payFines and waiveCharge are refused. Rounded to two decimal places."
-          },
-          "deferredOwed": {
-            "type": "number",
-            "minimum": 0,
-            "description": "The sum of the owed amounts of the deferred charges (brief 030, step 7)."
           }
         }
       },
@@ -12605,7 +12283,6 @@
           "barcode",
           "amount",
           "owed",
-          "deferred",
           "stillOnLoan"
         ],
         "properties": {
@@ -12669,10 +12346,6 @@
             "type": "number",
             "minimum": 0,
             "description": "The amount still owed. 0 when the charge is settled. Rounded to two decimal places."
-          },
-          "deferred": {
-            "type": "boolean",
-            "description": "Whether staff deferred this charge (brief 030, rule 5). Always false for a settled charge."
           },
           "stillOnLoan": {
             "type": "boolean",
