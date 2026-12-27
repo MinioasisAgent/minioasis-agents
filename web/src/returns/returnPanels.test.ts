@@ -161,9 +161,12 @@ test("each Patron of Recent check-ins opens the patron's page, and a dash is not
   expect(html.match(/href="\/patrons\//g) ?? []).toHaveLength(1);
 });
 
-/** A link to a record, with the one style of brief 052, part 2, step 1, on its whole text. */
+/**
+ * A link to a record, with the one style of brief 052, part 2, step 1, on its
+ * whole text, which opens in a new tab (step 10).
+ */
 const link = (href: string, text: string) =>
-  `<a class="font-medium text-brand underline-offset-4 hover:underline" href="${href}" data-discover="true">${text}</a>`;
+  `<a class="font-medium text-brand underline-offset-4 hover:underline" rel="noopener noreferrer" href="${href}" target="_blank" data-discover="true">${text}</a>`;
 
 test("the panel's Title and Barcode open the title's page with the link style on the whole text (brief 052, steps 1, 2, and 4)", () => {
   const html = draw(createElement(ReturnedAlert, { bookReturn }));

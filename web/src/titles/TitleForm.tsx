@@ -29,6 +29,7 @@ import { coverPhoto } from "@/photos/preparePhoto";
 import { useObjectUrl } from "@/photos/useObjectUrl";
 import { usePhotoChoice, type PhotoChoice } from "@/photos/usePhotoChoice";
 import { SaveBlockedLine } from "@/components/FormParts";
+import { newTab } from "@/lib/links";
 import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
 import { SaveFailure } from "@/patrons/PatronForm";
 import type { Language, MaterialType } from "./answers";
@@ -654,7 +655,7 @@ export function PartlySavedPanel({
         {title.checkFailed && <p>{checkCopiesText}</p>}
         {title.photoNotSaved && <p>{photoNotSavedText}</p>}
         <p>
-          <Link to={titlePath(title.titleId)} className="underline">
+          <Link to={titlePath(title.titleId)} className="underline" {...newTab}>
             Open the title&apos;s page
           </Link>
         </p>
