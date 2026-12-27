@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-27
 
 # 022 — Fines and payments
 
 - **Status:** built
 - **Size:** risky. The feature records money in Koha, and Koha accepts a repeated payment, so a lost answer followed by a second press could record one payment twice; part 5 says how the backend prevents that.
 - **Changes data in Koha:** yes
+- **Changed on 2026-12-27:** staff confirm a waiver by typing "confirm" (brief 014, part 2, step 7) (part 2, step 5).
 - **Related briefs:** 003 (the enrolment fee and its payment), 004 (the fine per day of a patron type), 007 (a patron who owes money cannot borrow), 008 (Koha charges the overdue fine at the return), 017 and 020 (the patron's page and its summary card), 021 (the "Renew" tab).
 
 The Koha behavior in this brief comes from Koha's source at `v26.11.00` (`Koha/REST/V1/Patrons/Account.pm`, `Koha/Account.pm`, `Koha/Account/Line.pm`, `C4/Circulation.pm`) and from the test Koha on 2026-12-11.
@@ -22,7 +23,7 @@ Amounts are shown with two decimal places and no currency sign, as in brief 004.
 2. **A "Fines" tab** beside "Check out" (brief 017, step 10) and "Renew" (brief 021). Its label is "Fines" when the patron owes nothing, and "Fines (5.00)" otherwise.
 3. **Paying.** At the top of the tab is the line "Owes: 5.00" and the button "Pay 5.00". The button is shown only when the patron owes more than 0. Pressing it opens the dialog "Take payment" with the text "Record a payment of 5.00 from {first name} {last name}? This pays every charge below that is owed." and the buttons "Record payment" and "Cancel". While the request is in progress, the dialog shows "Recording…", and further presses do nothing (`FE-007`).
 4. **Paid.** The dialog closes, the tab says "Payment of 5.00 recorded.", and the summary card, the tab label, and both tables are loaded again.
-5. **Waiving.** Each charge that is still owed has the button "Waive" in its last column. Pressing it opens the dialog "Waive charge" with the text "Waive {owed} for {charge}? The patron will not have to pay it.", where {charge} is the Charge column of step 8, followed by " for {title}" when the charge names a book, and the buttons "Waive" and "Cancel". While the request is in progress, the dialog shows "Waiving…". When it succeeds, the dialog closes, the tab says "Charge of {owed} waived.", and the page loads the amounts again as in step 4.
+5. **Waiving.** Each charge that is still owed has the button "Waive" in its last column. Pressing it opens the dialog "Waive charge" with the text "Waive {owed} for {charge}? The patron will not have to pay it.", where {charge} is the Charge column of step 8, followed by " for {title}" when the charge names a book, and the buttons "Waive" and "Cancel". Staff confirm by typing as brief 014, part 2, step 7, says. While the request is in progress, the dialog shows "Waiving…". When it succeeds, the dialog closes, the tab says "Charge of {owed} waived.", and the page loads the amounts again as in step 4.
 6. **Refused.** For a 400, 404, or 409 answer (part 3), the dialog closes, the tab shows the answer's title and detail, and the page loads the amounts again, so that staff see what Koha now holds.
 7. **Failure.** When Koha fails, times out, or cannot be reached, the dialog closes, and the tab shows the failure as brief 003, part 2, step 9, defines it, then: "The payment may have been recorded. Wait one minute, then check the charges below before you try again." (for a waiver: "The charge may have been waived. Wait one minute, …"). The page loads the amounts again at once and again after one minute, and hides "Pay" and every "Waive" during that minute. Part 5 says why.
 8. **"Charges"** is a table of every charge of the patron: Date, Charge, Book, Amount, Owed, and the column of step 5. Charges that are still owed come first, the largest owed amount first; then the settled charges, newest first. Charge is the kind of charge: "Overdue fine", "Lost book", "Enrolment fee", "Membership renewal fee", "Processing fee", "Rental fee", or "Other charge". Book is "{title} ({barcode})" when the charge names a book, and "—" otherwise or when the book was deleted. Owed is the amount still owed, or "Settled" when it is 0. With no charges the tab shows "No charges."

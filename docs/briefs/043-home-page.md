@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-21
+- **Last Updated:** 2026-12-27
 
 # 043 — The home page
 
 - **Status:** built
 - **Size:** normal. The page returns books, which writes to Koha, so it is not small. It is not risky, because the page adds no new write: the return is brief 008's, unchanged, and the only other write is brief 029's switch of a booked patron type, which every read of a patron already makes.
 - **Changes data in Koha:** yes, through two existing writes only: the return of brief 008, and the switch of a booked patron type that `getPatron` makes (brief 029, rule 9).
+- **Changed on 2026-12-27:** a click on a portrait in "Patrons you opened recently" enlarges it (brief 018, part 2, step 10); the name and the card number still open the patron's page (step 6; tundx, 2026-12-27).
 - **Related briefs:** 008 (return books), 010 and 025 (the titles list), 016 and 025 (the patrons list), 023 (ready for pickup), 034 and 035 (history).
 
 The design that tundx saw is the canvas "Minioasis home page design" of 2026-12-19, in its version "Only what works today".
@@ -26,7 +27,7 @@ The page "Home" (`/`) replaces the heading that it shows now. It keeps the app s
 3. **Three counts.** The page shows three numbers in one row: "Checked out today", "Returned today", and "Ready for pickup". The first two count today's events of the history (brief 034). "Ready for pickup" counts every book ready for pickup, and the whole card opens the page "Ready for pickup". While a count loads, the card shows a dash. If a count cannot be loaded, the card shows "Not available" and a "Try again" button that reloads that count only.
 4. **"Today at the desk".** This card shows a table of today's checkouts, returns, and renewals, newest first, at most 8 rows, with the columns Time (`HH:mm`), Event ("Checked out", "Returned", or "Renewed"), Title, and Patron ("{card number} {last name}, {first name}"). Title opens the title's page and Patron opens the patron's page, as in History. A value that is no longer known is a dash. The heading has the link "Open History". With no events today, the card says "Nothing yet today." If the table cannot be loaded, the card shows the failure and "Try again", as `LoadFailure` does on other pages.
 5. **"Ready for pickup".** This card shows the first 5 books of the page "Ready for pickup", in that page's order, with the columns Title, Patron ("{card number} {name}"), Mobile, and "Pick up by" (the last day). The heading has the link "See all {N}", where N is the total. Title and Patron open their pages. With no books, the card says "No books are ready for pickup." A failure shows as in step 4.
-6. **"Patrons you opened recently".** This card shows the last 6 patrons whose page staff opened on this computer, most recent first, each with the portrait thumbnail as on the Patrons list, the name, and the card number. Each opens the patron's page. With none, the card says "Patrons you open will appear here." A patron who no longer exists is removed from the list without a message. If a patron cannot be loaded for another reason, that entry shows "Not available" and the others still show.
+6. **"Patrons you opened recently".** This card shows the last 6 patrons whose page staff opened on this computer, most recent first, each with the portrait thumbnail as on the Patrons list, the name, and the card number. The name and the card number open the patron's page, and a click on the portrait enlarges it, as brief 018, part 2, step 10, says (tundx, 2026-12-27). With none, the card says "Patrons you open will appear here." A patron who no longer exists is removed from the list without a message. If a patron cannot be loaded for another reason, that entry shows "Not available" and the others still show.
 7. **Layout.** The boxes come first, then the counts, then two columns: "Today at the desk" on the left, and "Ready for pickup" above "Patrons you opened recently" on the right. Each card loads and fails on its own. A failure in one card never hides another card, and the three boxes always work. The "Ready for pickup" count and table come from one request, so they load, fail, and reload together. Both tables follow `FE-009`.
 
 ## 3. The API and the rules
