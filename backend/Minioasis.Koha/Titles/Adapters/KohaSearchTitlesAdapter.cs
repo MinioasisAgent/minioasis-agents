@@ -15,7 +15,8 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
-/// Reads one page of Koha's titles with their items with <c>listBiblio</c>, and translates Koha's answer (brief 010, part 3; brief 025, part 3; brief 027; brief 032, part 3; brief 041; brief 048, rule 5; brief 050, rule 4; ER-010).
+/// Reads one page of Koha's titles with their items with <c>listBiblio</c>, or asks whether a title exists at a position
+/// of the list, and translates Koha's answer (brief 010, part 3, rules 4 and 6; brief 025, part 3; brief 027; brief 032, part 3; brief 041; brief 048, rule 5; brief 050, rule 4; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by a generated client, because Koha's contract gives the answer 200 of
@@ -29,9 +30,10 @@ namespace Minioasis.Koha.Titles.Adapters;
 internal sealed class KohaSearchTitlesAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
-    ILogger<KohaSearchTitlesAdapter> logger) : ISearchTitlesGateway
+    ILogger<KohaSearchTitlesAdapter> logger) : ISearchTitlesGateway, ICountTitlesGateway
 {
     private const string Operation = "listBiblio in titles.search";
+    private const string CountOperation = "listBiblio in titles.count";
     private const string EmbedHeader = "x-koha-embed";
     private const string Items = "items";
     private const string NewestFirstOrder = "-biblio_id";
@@ -51,6 +53,48 @@ internal sealed class KohaSearchTitlesAdapter(
             return await ReadAsync(query: null, page, cancellationToken);
         }
 
+        return await WithEveryCopyAsync(await ReadAsync(TextQuery(search), page, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the page with the conditions of <paramref name="search"/>. When a copy field is filled, Koha embeds only the
+    /// copies that meet the copy conditions (test Koha, 26.11, 2026-12-11), so the titles of the page are read again by
+    /// their numbers, with every copy (brief 025, rule 5).
+    /// </summary>
+    public async Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(
+        TitleAdvancedSearch search,
+        ListPage page,
+        CancellationToken cancellationToken)
+    {
+        var found = await ReadAsync(AdvancedQuery(search), page, cancellationToken);
+        return search.HasCopyConditions ? await WithEveryCopyAsync(found, cancellationToken) : found;
+    }
+
+    /// <summary>
+    /// Asks for the title at <paramref name="position"/> among those that match the words of <paramref name="search"/>
+    /// (brief 010, part 3, rule 6). A text that is not empty is compared with the copies' barcodes, and Koha answers 500
+    /// to a condition on <c>items.</c> without <c>x-koha-embed: items</c> (test Koha, 26.11, 2026-12-27), so the items
+    /// are embedded for such a text, and only for it.
+    /// </summary>
+    public Task<bool> HasTitleAtAsync(TitleSearch search, int position, CancellationToken cancellationToken) =>
+        search.MatchesEveryTitle
+            ? HasTitleAtAsync(query: null, embedItems: false, position, cancellationToken)
+            : HasTitleAtAsync(TextQuery(search), embedItems: true, position, cancellationToken);
+
+    /// <summary>
+    /// Asks for the title at <paramref name="position"/> among those that meet every filled field of
+    /// <paramref name="search"/> (brief 010, part 3, rule 6). The items are embedded only when a copy field is filled,
+    /// for the reason that the other overload gives.
+    /// </summary>
+    public Task<bool> HasTitleAtAsync(TitleAdvancedSearch search, int position, CancellationToken cancellationToken) =>
+        HasTitleAtAsync(AdvancedQuery(search), search.HasCopyConditions, position, cancellationToken);
+
+    /// <summary>
+    /// The query of a text search (brief 010, part 3, rule 1; brief 041, rule 1; brief 048, rule 5). The search has at
+    /// least one word.
+    /// </summary>
+    private static JsonObject TextQuery(TitleSearch search)
+    {
         // Brief 010, part 3, rule 1, brief 041, rule 1, and brief 048, rule 5: every word must be contained in the title,
         // the author, the ISBN, the ISSN, or the barcode of one of the title's copies, and each word may be found in a
         // different one of them. The ISBN is compared with the word without its hyphens, the ISSN with the word in the
@@ -72,20 +116,11 @@ internal sealed class KohaSearchTitlesAdapter(
             });
         }
 
-        return await WithEveryCopyAsync(
-            await ReadAsync(new JsonObject { ["-and"] = words }, page, cancellationToken),
-            cancellationToken);
+        return new JsonObject { ["-and"] = words };
     }
 
-    /// <summary>
-    /// Reads the page with the conditions of <paramref name="search"/>. When a copy field is filled, Koha embeds only the
-    /// copies that meet the copy conditions (test Koha, 26.11, 2026-12-11), so the titles of the page are read again by
-    /// their numbers, with every copy (brief 025, rule 5).
-    /// </summary>
-    public async Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(
-        TitleAdvancedSearch search,
-        ListPage page,
-        CancellationToken cancellationToken)
+    /// <summary>The query of an advanced search (brief 025, part 3; brief 032, part 3; brief 050, rule 4).</summary>
+    private static JsonObject AdvancedQuery(TitleAdvancedSearch search)
     {
         // The conditions of brief 025, part 3, rules 1, 2, and 6, one for each filled field and one for each word of a
         // text field, all of which a title must meet. The conditions on items. apply to one and the same copy. The
@@ -125,8 +160,7 @@ internal sealed class KohaSearchTitlesAdapter(
             conditions.Add(Status(copyStatus));
         }
 
-        var found = await ReadAsync(new JsonObject { ["-and"] = conditions }, page, cancellationToken);
-        return search.HasCopyConditions ? await WithEveryCopyAsync(found, cancellationToken) : found;
+        return new JsonObject { ["-and"] = conditions };
     }
 
     /// <summary>
@@ -148,11 +182,42 @@ internal sealed class KohaSearchTitlesAdapter(
             : throw KohaFailures.InvalidAnswer(logger, Operation, 200);
     }
 
-    /// <summary>Reads one page of titles with their items, filtered by <paramref name="query"/> when it is given.</summary>
-    private async Task<IReadOnlyList<FoundTitle>> ReadAsync(JsonObject? query, ListPage page, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads the title at <paramref name="position"/> with <c>_per_page=1</c>, filtered by <paramref name="query"/> when
+    /// it is given, and returns whether Koha holds one there. The answer must be a JSON array; its titles are not read.
+    /// </summary>
+    private async Task<bool> HasTitleAtAsync(
+        JsonObject? query,
+        bool embedItems,
+        int position,
+        CancellationToken cancellationToken)
     {
-        var client = httpClientFactory.CreateClient(KohaClientNames.Api);
-        using var request = new HttpRequestMessage(
+        if (!ListPage.TryCreate(position, 1, out var page))
+        {
+            throw new ArgumentOutOfRangeException(nameof(position), position, "A position is at least 1.");
+        }
+
+        using var request = CreateRequest(query, page, embedItems);
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status != 200)
+        {
+            throw KohaFailures.Status(logger, CountOperation, status);
+        }
+
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return answer?.RootElement is { ValueKind: JsonValueKind.Array } biblios
+            ? biblios.GetArrayLength() > 0
+            : throw KohaFailures.InvalidAnswer(logger, CountOperation, status);
+    }
+
+    /// <summary>
+    /// The request of <c>listBiblio</c> for <paramref name="page"/>, newest first, filtered by <paramref name="query"/>
+    /// when it is given, with the items embedded when <paramref name="embedItems"/> is true.
+    /// </summary>
+    private HttpRequestMessage CreateRequest(JsonObject? query, ListPage page, bool embedItems)
+    {
+        var request = new HttpRequestMessage(
             HttpMethod.Get,
             new Uri(
                 options.Value.ApiBaseAddress,
@@ -160,8 +225,19 @@ internal sealed class KohaSearchTitlesAdapter(
                 + (query is null ? string.Empty : $"q={Uri.EscapeDataString(query.ToJsonString())}&")
                 + $"{KohaPaging.Query(page)}&_order_by={Uri.EscapeDataString(NewestFirstOrder)}"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        request.Headers.Add(EmbedHeader, Items);
+        if (embedItems)
+        {
+            request.Headers.Add(EmbedHeader, Items);
+        }
 
+        return request;
+    }
+
+    /// <summary>Reads one page of titles with their items, filtered by <paramref name="query"/> when it is given.</summary>
+    private async Task<IReadOnlyList<FoundTitle>> ReadAsync(JsonObject? query, ListPage page, CancellationToken cancellationToken)
+    {
+        var client = httpClientFactory.CreateClient(KohaClientNames.Api);
+        using var request = CreateRequest(query, page, embedItems: true);
         using var response = await client.SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
         if (status != 200)

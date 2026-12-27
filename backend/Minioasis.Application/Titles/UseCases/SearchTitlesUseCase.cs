@@ -1,5 +1,4 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
-using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
@@ -29,9 +28,6 @@ public sealed class SearchTitlesUseCase(
     ISearchCatalogueListGateway listGateway,
     ISearchTitlesGateway searchGateway) : IUseCase<SearchTitlesRequest, TitleSearchResponse>
 {
-    /// <summary>The most entries of a list that one field uses (brief 032, decision 7).</summary>
-    private const int MaximumListEntries = 100;
-
     public async Task<ApplicationResult<TitleSearchResponse>> ExecuteAsync(
         SearchTitlesRequest request,
         CancellationToken cancellationToken)
@@ -41,23 +37,9 @@ public sealed class SearchTitlesUseCase(
             return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
-        TitleAdvancedSearch? advanced = null;
-        if (request.Advanced is not null)
+        if (TitleSearchRules.Check(request.Text, request.Advanced, out var search, out var advanced) is { } error)
         {
-            if (request.Text.Trim().Length > 0)
-            {
-                return Failure(RequestErrorDefinitions.InvalidRequest);
-            }
-
-            if (TitleAdvancedSearch.TryCreate(request.Advanced, out advanced) is { } error)
-            {
-                return Failure(error);
-            }
-        }
-
-        if (!TitleSearch.TryCreate(request.Text, out var search))
-        {
-            return Failure(TitleErrorDefinitions.InvalidSearch);
+            return Failure(error);
         }
 
         if (!ListPage.TryCreate(pageNumber, pageSize, out var page))
@@ -67,20 +49,18 @@ public sealed class SearchTitlesUseCase(
 
         if (advanced is { ListTexts.Count: > 0 })
         {
-            var listEntries = await ListEntriesAsync(advanced, cancellationToken);
-            if (listEntries is null)
+            advanced = await TitleSearchRules.WithListEntriesAsync(listGateway, advanced, cancellationToken);
+            if (advanced is null)
             {
                 return ApplicationResult<TitleSearchResponse>.Success(new TitleSearchResponse(false, []));
             }
-
-            advanced = advanced.WithListEntries(listEntries);
         }
 
         var materialTypes = await materialTypesGateway.ListMaterialTypesAsync(cancellationToken);
         Task<IReadOnlyList<FoundTitle>> ReadAsync(ListPage pageToRead) =>
             advanced is { IsEmpty: false }
                 ? searchGateway.SearchTitlesAsync(advanced, pageToRead, cancellationToken)
-                : searchGateway.SearchTitlesAsync(search, pageToRead, cancellationToken);
+                : searchGateway.SearchTitlesAsync(search!, pageToRead, cancellationToken);
 
         // Rule 4: the first title after the page is page number page × pageSize + 1 with page size 1. When that number
         // does not fit in a 32-bit signed integer, no title can follow, because the library system numbers its titles
@@ -100,48 +80,6 @@ public sealed class SearchTitlesUseCase(
 
         return ApplicationResult<TitleSearchResponse>.Success(
             new TitleSearchResponse(hasMore, [.. found.Select(title => ToResponse(title, names))]));
-    }
-
-    /// <summary>
-    /// Searches the list of each filled list field for the first <see cref="MaximumListEntries"/> entries, in name
-    /// order, whose name contains every word (brief 032, part 3). Returns the numbers for each field, or <c>null</c>
-    /// when a field matches no entry.
-    /// </summary>
-    private async Task<IReadOnlyList<TitleListCondition>?> ListEntriesAsync(
-        TitleAdvancedSearch advanced,
-        CancellationToken cancellationToken)
-    {
-        if (!ListPage.TryCreate(1, MaximumListEntries, out var firstEntries))
-        {
-            throw new InvalidOperationException("The page of list entries is not a valid page.");
-        }
-
-        var conditions = new List<TitleListCondition>();
-        foreach (var text in advanced.ListTexts)
-        {
-            if (!CatalogueSearch.TryCreate(string.Join(' ', text.Words), out var search))
-            {
-                throw new InvalidOperationException("A filled list field is not a valid search of its list.");
-            }
-
-            var list = text.Field switch
-            {
-                TitleListField.Publisher => CatalogueList.Publishers,
-                TitleListField.Series => CatalogueList.Series,
-                TitleListField.Tag => CatalogueList.Tags,
-                TitleListField.CopySource => CatalogueList.Sources,
-                _ => throw new ArgumentOutOfRangeException(nameof(advanced), text.Field, "A list field without a list."),
-            };
-            var found = await listGateway.SearchCatalogueListAsync(list, search, firstEntries, cancellationToken);
-            if (found.Entries.Count == 0)
-            {
-                return null;
-            }
-
-            conditions.Add(new TitleListCondition(text.Field, [.. found.Entries.Select(entry => entry.Id)]));
-        }
-
-        return conditions;
     }
 
     /// <summary>One title of the page, with the checkouts of its copies together (brief 027, rule 3).</summary>

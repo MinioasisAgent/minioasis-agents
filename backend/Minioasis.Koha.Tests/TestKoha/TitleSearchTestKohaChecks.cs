@@ -115,7 +115,7 @@ public sealed class TitleSearchTestKohaChecks
     /// whose ISBN ends in X, and a title by "羅智成" without an ISBN. Each title starts with "CHECK010 " and the part
     /// unique to the run.
     /// </summary>
-    private static async Task<(string Unique, string Prince, string Kopi, string Poems)> CreateTitlesAsync(TestKohaTitles titles)
+    internal static async Task<(string Unique, string Prince, string Kopi, string Poems)> CreateTitlesAsync(TestKohaTitles titles)
     {
         var unique = "C" + TestKohaTitles.UniqueBarcode();
         var prince = await titles.CreateRecordAsync(Fields($"CHECK010 {unique} The Little Prince", "Saint-Exupéry", "9780156012195"));

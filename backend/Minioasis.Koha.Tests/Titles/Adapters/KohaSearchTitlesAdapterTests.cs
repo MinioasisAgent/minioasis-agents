@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Minioasis.Koha.Tests.Titles.Adapters;
 
-/// <summary><c>searchTitles</c>'s read of Koha's titles, briefs 010 and 027, part 3.</summary>
+/// <summary><c>searchTitles</c>'s read of Koha's titles and <c>countTitles</c>'s reads of single positions, briefs 010 and 027, part 3.</summary>
 public sealed class KohaSearchTitlesAdapterTests
 {
     /// <summary>Two entries shaped as the test Koha (26.11) returned them to <c>listBiblio</c> with <c>x-koha-embed: items</c> on 2026-12-10, shortened.</summary>
@@ -398,6 +398,81 @@ public sealed class KohaSearchTitlesAdapterTests
         Assert.Equal(failingRead, host.Api.Requests.Count);
         Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
     }
+
+    [Theory]
+    [InlineData("[]", false)]
+    [InlineData("""[{"biblio_id":5,"title":"T"}]""", true)]
+    public async Task Rule_6_asks_for_one_title_at_the_position_newest_first_without_the_items_when_the_text_is_empty(
+        string answer,
+        bool held)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, answer)));
+
+        var found = await HasTitleAtAsync(host, "  ", 4_096);
+
+        Assert.Equal(held, found);
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal(new Uri("https://koha.test/api/v1/biblios?_page=4096&_per_page=1&_order_by=-biblio_id"), request.Uri);
+        Assert.Equal("application/json", Assert.Single(request.Headers.Accept).MediaType);
+        Assert.False(request.Headers.Contains("x-koha-embed"));
+    }
+
+    /// <summary>
+    /// Rule 6: the count asks with the query of <c>searchTitles</c>. A text is compared with the copies' barcodes, and the
+    /// test Koha (26.11, 2026-12-27) answers 500 to a condition on <c>items.</c> without the embedded items, so the
+    /// items are embedded for a text, as for an advanced search with a copy field, and only then.
+    /// </summary>
+    [Fact]
+    public async Task Rule_6_asks_with_the_query_of_the_search_and_embeds_the_items_only_for_a_condition_on_a_copy()
+    {
+        var copyField = Advanced(new TitleAdvancedSearchRequest { Title = "prince", CopyShelfMark = "823" });
+        var titleFields = Advanced(new TitleAdvancedSearchRequest { Title = "prince", MaterialTypeId = "BK", DateAddedFrom = "2026-12-01" });
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+        await SearchAsync(host, "prince 978-0", Page(1, 20));
+        await AdvancedSearchAsync(host, copyField, Page(1, 20));
+        await AdvancedSearchAsync(host, titleFields, Page(1, 20));
+        var counts = host.Resolve<ICountTitlesGateway>();
+
+        Assert.False(await counts.HasTitleAtAsync(Search("prince 978-0"), 64, TestContext.Current.CancellationToken));
+        Assert.False(await counts.HasTitleAtAsync(copyField, 64, TestContext.Current.CancellationToken));
+        Assert.False(await counts.HasTitleAtAsync(titleFields, 64, TestContext.Current.CancellationToken));
+
+        var requests = host.Api.Requests.ToArray();
+        var probes = requests[^3..];
+        Assert.Equal(requests[..3].Select(request => Query(request.Uri)["q"]), probes.Select(request => Query(request.Uri)["q"]));
+        Assert.All(probes, probe => Assert.Equal(("64", "1", "-biblio_id"), (Query(probe.Uri)["_page"], Query(probe.Uri)["_per_page"], Query(probe.Uri)["_order_by"])));
+        Assert.Equal([true, true, false], probes.Select(probe => probe.Headers.Contains("x-koha-embed")));
+        Assert.Equal(["items"], probes[0].Headers.GetValues("x-koha-embed"));
+    }
+
+    public static TheoryData<string, Func<HttpResponseMessage>, string> FailedCountAnswers => new()
+    {
+        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), "koha.unavailable" },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Invalid query"}"""), "koha.invalid_response" },
+        { "200 object", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), "koha.invalid_response" },
+        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), "koha.invalid_response" },
+    };
+
+    [Theory]
+    [MemberData(nameof(FailedCountAnswers))]
+    public async Task Rule_6_4_translates_each_failure_answer_of_koha_as_brief_001_does(
+        string name,
+        Func<HttpResponseMessage> answer,
+        string code)
+    {
+        using var host = new KohaTestHost(api: Answer(answer));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => HasTitleAtAsync(host, "prince", 8));
+
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
+        Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+    }
+
+    private static Task<bool> HasTitleAtAsync(KohaTestHost host, string text, int position) =>
+        host.Resolve<ICountTitlesGateway>()
+            .HasTitleAtAsync(Search(text), position, TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     private static TitleAdvancedSearch Advanced(TitleAdvancedSearchRequest request) =>
         TitleAdvancedSearch.TryCreate(request, out var search) is null ? search! : throw new ArgumentException("Not a valid search.", nameof(request));
