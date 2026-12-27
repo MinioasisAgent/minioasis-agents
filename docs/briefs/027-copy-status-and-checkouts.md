@@ -39,7 +39,7 @@ Staff see the status of each copy as Koha records it, and how often and how rece
 No route changes. The build commits these shapes to `contracts/minioasis.openapi.json` first, as brief 015, decision 6, describes:
 
 - `Copy` gains `status` (an array of Koha's status codes, as strings), `checkoutCount` (a whole number), and `lastCheckout` (a date, `YYYY-MM-DD`, or `null`).
-- `Copy` gains the required field `borrower`: a `ReturnPerson` (brief 008), or `null`. This change of 2026-12-27 is committed to the contract in this brief's pull request.
+- `Copy` gains the required field `borrower`: a `ReturnPerson` (brief 008), or `null`. The build of this change of 2026-12-27 commits it to the contract first.
 - `Title` gains `lastModified` (a date and time with its offset from UTC, or `null`), `checkoutCount`, and `lastCheckout`.
 - `TitleListEntry` loses `dateAdded` and gains `lastModified`, `checkoutCount`, and `lastCheckout`, with the same types.
 
