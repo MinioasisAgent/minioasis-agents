@@ -17,13 +17,15 @@ namespace Minioasis.Application.Memberships.Models;
 /// The library system's number of the stored attribute <c>TERMINATED</c> of a terminated patron, which rejoining deletes
 /// (brief 030, rule 8), or <c>null</c> when the patron is not terminated.
 /// </param>
+/// <param name="PaidFee">The stored fee that the patron paid (brief 029, rule 11), or <c>null</c> when none is stored.</param>
 public sealed record StoredMembership(
     string? Surname,
     string LibraryCode,
     string CategoryCode,
     DateOnly ExpiryDate,
     StoredBooking? Booking,
-    int? TerminationId = null)
+    int? TerminationId = null,
+    StoredPaidFee? PaidFee = null)
 {
     public bool IsTerminated => TerminationId is not null;
 }

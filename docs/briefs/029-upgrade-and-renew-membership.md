@@ -6,7 +6,7 @@
 - **Status:** built
 - **Size:** risky. Each action handles money and makes up to three writes to Koha, and it can stop between them.
 - **Changes data in Koha:** yes
-- **Changed on 2026-12-28:** the credit of an upgrade uses the fee that the patron paid, which Minioasis keeps in the patron attribute `TERM_FEE` (part 3, rules 3 and 11; decision 8; part 5). Not built yet.
+- **Changed on 2026-12-28:** the credit of an upgrade uses the fee that the patron paid, which Minioasis keeps in the patron attribute `TERM_FEE` (part 3, rules 3 and 11; decision 8; part 5). Built on 2026-12-28.
 - **Related:** brief 028 (membership lengths, `MINIOASIS_TIME_ZONE`, and the edit that keeps patron attributes), brief 022 (the Fines tab, whose Pay and Waive repair a half-finished action), brief 003 (how the enrolment fee is recorded as paid), briefs 017, 020, and 024 (the summary card, which gains two buttons and a row), and brief 030 (the deposit, which this brief does not handle).
 
 ## 1. Goal

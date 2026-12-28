@@ -1,3 +1,4 @@
+using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Shared.Errors;
@@ -11,13 +12,14 @@ namespace Minioasis.Application.Patrons.Abstractions;
 public interface IAddPatronGateway
 {
     /// <summary>
-    /// Creates the patron with the dates of <paramref name="membership"/>, and returns it, or the outcome that
-    /// prevented it. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation by the caller
-    /// as <see cref="OperationCanceledException"/>.
+    /// Creates the patron with the dates of <paramref name="membership"/> and with <paramref name="paidFee"/> as the fee
+    /// paid (brief 029, rule 11), and returns it, or the outcome that prevented it. A failure of Koha is thrown as
+    /// <see cref="KohaFailedException"/>, and cancellation by the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
     Task<AddPatronGatewayResult> AddPatronAsync(
         NewPatron patron,
         PatronMembership membership,
+        PaidFee paidFee,
         CancellationToken cancellationToken);
 
     /// <summary>

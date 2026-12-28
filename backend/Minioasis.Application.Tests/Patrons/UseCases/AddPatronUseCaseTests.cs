@@ -1,3 +1,4 @@
+using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
@@ -45,6 +46,16 @@ public sealed class AddPatronUseCaseTests
         Assert.Equal(
             new PatronMembership(LibraryCalendars.Today, DateOnly.Parse(expiryDate, System.Globalization.CultureInfo.InvariantCulture)),
             patrons.LastMembership);
+    }
+
+    [Theory]
+    [InlineData("M5", 30)]
+    [InlineData("M3", 0)]
+    public async Task Rule_029_11_sends_the_patron_type_and_its_fee_today_as_the_fee_paid(string patronType, int fee)
+    {
+        await ExecuteAsync(WithPatronType(patronType));
+
+        Assert.Equal(new PaidFee(patronType, fee), patrons.LastPaidFee);
     }
 
     [Theory]

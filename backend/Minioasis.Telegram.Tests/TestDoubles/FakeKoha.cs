@@ -348,6 +348,9 @@ internal sealed class FakeKoha :
         CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    public Task AddPaidFeeAsync(PatronId patronId, PaidFee paidFee, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 

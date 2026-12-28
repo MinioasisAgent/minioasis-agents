@@ -19,10 +19,10 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <summary>
 /// The checks of brief 029 against the test Koha (TS-013). They run the gateway and the use cases of Application with
 /// the Koha integration, as Api does, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
-/// They need the debit type <c>UPGRADE</c> and the patron attribute types <c>NEXT_TYPE</c> (not repeatable) and
-/// <c>IDNUMBER</c> (<c>koha-config.md</c>), the yearly patron types <c>FREE</c> (fee 0) and <c>SPIKE</c>
-/// (fee 30.00), and the monthly patron type <c>MONTHCHECK</c> (fee 10.00), which the check of rule 3 creates when the
-/// test Koha lacks it and keeps for later runs, as the check of brief 023 does with <c>RESCHECK</c>. They create patrons
+/// They need the debit type <c>UPGRADE</c> and the patron attribute types <c>NEXT_TYPE</c> and <c>TERM_FEE</c> (both not
+/// repeatable) and <c>IDNUMBER</c> (<c>koha-config.md</c>), the yearly patron types <c>FREE</c> (fee 0) and <c>SPIKE</c>
+/// (fee 30.00), and the monthly patron type <c>MONTHCHECK</c> (fee 10.00), which the checks of rules 3 and 11 create when the
+/// test Koha lacks it and keep for later runs, as the check of brief 023 does with <c>RESCHECK</c>. They create patrons
 /// whose surname starts with CHECK029; the clean-up pays what is left and deletes them.
 /// </summary>
 [Trait("Category", "TestKoha")]
@@ -257,6 +257,90 @@ public sealed class MembershipTestKohaChecks
         Assert.Null(AttributeValue(record, "NEXT_TYPE"));
         Assert.Equal([("ACCOUNT_RENEW", SpikeFee, 0m)], await DebitsAsync(client, patron));
     }
+
+    [Fact]
+    public async Task Rule_11_term_fee_holds_the_fee_paid_after_an_add_an_upgrade_and_a_renewal_that_books_a_type()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await EnsureMonthlyTypeAsync(client);
+
+        var patron = await AddWithMinioasisAsync(host, patrons, Monthly);
+        Assert.Equal(["MONTHCHECK 10.00"], TermFees(await patrons.GetAsync(patron)));
+
+        // The membership starts today and has 30 days left, so the credit is the whole fee paid: 30.00 − 10.00.
+        var upgrade = await host.Resolve<UpgradeMembershipUseCase>()
+            .ExecuteAsync(Change(patron, Spike, 20.00m, Today.AddDays(29)), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(upgrade.IsSuccess, upgrade.Error?.Definition.Code);
+        Assert.Null(upgrade.Value.StoppedAt);
+        Assert.Equal(["SPIKE 30.00"], TermFees(await patrons.GetAsync(patron)));
+
+        var renewal = await host.Resolve<RenewMembershipUseCase>()
+            .ExecuteAsync(Change(patron, Free, 0m, Today.AddDays(364)), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(renewal.IsSuccess, renewal.Error?.Definition.Code);
+        Assert.Null(renewal.Value.StoppedAt);
+        Assert.Equal(Free, renewal.Value.NextPatronTypeId);
+        var renewed = await patrons.GetAsync(patron);
+        Assert.Equal(["FREE 0.00"], TermFees(renewed));
+        Assert.NotNull(AttributeValue(renewed, "IDNUMBER"));
+        Assert.NotNull(AttributeValue(renewed, "NEXT_TYPE"));
+    }
+
+    [Fact]
+    public async Task Rules_3_and_11_the_credit_uses_the_fee_that_term_fee_holds_and_not_the_types_fee_today()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await EnsureMonthlyTypeAsync(client);
+        var patron = await CreatePatronAsync(client, patrons, Monthly, Today.AddDays(29));
+        await host.Resolve<IMembershipGateway>()
+            .AddPaidFeeAsync(Id(patron), new PaidFee(Monthly, 4m), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+        var options = await host.Resolve<ListUpgradeOptionsUseCase>()
+            .ExecuteAsync(new MembershipOptionsRequest(patron.ToString(CultureInfo.InvariantCulture)), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+        var spike = Assert.Single(options.Value!.Options, option => option.PatronTypeId == Spike);
+        Assert.Equal((4m, 4m, 26m), (spike.CurrentFee, spike.Credit, spike.Amount));
+    }
+
+    /// <summary>Adds a patron of the type with <c>addPatron</c> of Minioasis, and records it for the clean-up.</summary>
+    private static async Task<int> AddWithMinioasisAsync(TestKohaHost host, TestKohaPatrons patrons, string category)
+    {
+        var unique = TestKohaPatrons.Unique();
+        var surname = $"CHECK029{unique}";
+        var added = await host.Resolve<AddPatronUseCase>()
+            .ExecuteAsync(
+                new AddPatronRequest
+                {
+                    FirstName = "Member",
+                    LastName = surname,
+                    PatronTypeId = category,
+                    Gender = "female",
+                    IdNumber = $"CHK{unique}",
+                    Mobile = "012-345 6789",
+                },
+                Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        foreach (var created in await patrons.FindBySurnameAsync(surname))
+        {
+            patrons.Created(created);
+        }
+
+        Assert.True(added.IsSuccess, added.Error?.Definition.Code);
+        return int.Parse(added.Value.Id, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The value of every attribute <c>TERM_FEE</c> that Koha holds for the patron.</summary>
+    private static List<string?> TermFees(JsonElement patron) =>
+        [.. Attributes(patron).Where(attribute => attribute.Item1 == "TERM_FEE").Select(attribute => attribute.Item2)];
 
     /// <summary>
     /// Creates a patron with <c>addPatron</c> from the official contract, with an ID, a phone, an email, and a group, and

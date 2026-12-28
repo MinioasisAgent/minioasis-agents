@@ -50,6 +50,12 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
         get; set;
     }
 
+    /// <summary>The failure that the save of the fee paid throws; <c>null</c> is a save that succeeds.</summary>
+    public KohaFailedException? SaveFeeFailure
+    {
+        get; set;
+    }
+
     public List<string> Calls { get; } = [];
 
     public PatronId? LastPatronId
@@ -94,6 +100,12 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
     {
         Record($"pay {chargeId} {amount}", patronId);
         return Step(PayFailure);
+    }
+
+    public Task AddPaidFeeAsync(PatronId patronId, PaidFee paidFee, CancellationToken cancellationToken)
+    {
+        Record($"save fee {paidFee.PatronTypeId} {paidFee.Fee}", patronId);
+        return Step(SaveFeeFailure);
     }
 
     private static Task Step(KohaFailedException? failure) =>

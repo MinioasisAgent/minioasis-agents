@@ -37,8 +37,9 @@ internal sealed class KohaTitleShelfAdapter(
     /// <summary>
     /// <c>GET /biblios/{biblio_id}/items</c> with the title embedded and Koha's paging turned off. A 404 whose
     /// <c>error_code</c> is <c>not_found</c> is a title that Koha does not have, and gives <c>null</c> (rule 3). Each
-    /// item needs a positive <c>item_id</c>, and <c>lost_status</c>, <c>withdrawn</c>, and <c>not_for_loan_status</c>
-    /// as whole numbers; anything else is an invalid response, so that no copy is left out. A copy is checked out when
+    /// item needs a positive <c>item_id</c>, and <c>lost_status</c>, <c>withdrawn</c>, and
+    /// <c>effective_not_for_loan_status</c> as whole numbers; anything else is an invalid response, so that no copy is
+    /// left out. A copy is checked out when
     /// its <c>checked_out_date</c> is a string. Its barcode is its <c>external_id</c>. The title is that of the first
     /// embedded <c>biblio</c>.
     /// </summary>
@@ -101,8 +102,10 @@ internal sealed class KohaTitleShelfAdapter(
 
     /// <summary>
     /// An item object with a positive <c>item_id</c>, and <c>lost_status</c>, <c>withdrawn</c>, and
-    /// <c>not_for_loan_status</c> as whole numbers, as <c>GET /biblios/{biblio_id}/items</c> and <c>GET /items</c>
-    /// return it; anything else is <c>null</c>. Set aside reads a copy with the same rules (rule 11).
+    /// <c>effective_not_for_loan_status</c> as whole numbers, as <c>GET /biblios/{biblio_id}/items</c> and
+    /// <c>GET /items</c> return it; anything else is <c>null</c>. Koha sets the last field from the copy's own "not for
+    /// loan" status and, when that is 0, from its item type (rule 3). Set aside reads a copy with the same rules (rule
+    /// 11).
     /// </summary>
     internal static TitleCopy? ReadCopy(JsonElement item)
     {
@@ -111,7 +114,7 @@ internal sealed class KohaTitleShelfAdapter(
             || !ItemId.TryCreate(number, out var itemId)
             || WholeNumber(item, "lost_status") is not { } lost
             || WholeNumber(item, "withdrawn") is not { } withdrawn
-            || WholeNumber(item, "not_for_loan_status") is not { } notForLoan)
+            || WholeNumber(item, "effective_not_for_loan_status") is not { } notForLoan)
         {
             return null;
         }

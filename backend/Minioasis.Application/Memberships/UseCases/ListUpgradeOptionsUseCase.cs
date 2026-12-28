@@ -48,12 +48,12 @@ public sealed class ListUpgradeOptionsUseCase(MembershipReader reader, LibraryCa
             return Unavailable(UpgradeUnavailableReason.TypeBooked, booking);
         }
 
-        // A type whose credit is larger than its fee is an upgrade by rule 1, but cannot be chosen.
+        // A type whose credit is larger than its cost is an upgrade by rule 1, but cannot be chosen.
         List<UpgradeOptionResponse> options =
         [
             .. context.PatronTypes
                 .Where(type => MembershipRules.IsUpgrade(context.CurrentType, type))
-                .Select(type => MembershipRules.Quote(context.CurrentType, type, membership.ExpiryDate, today))
+                .Select(type => MembershipRules.Quote(membership, context.CurrentType, type, today))
                 .Where(option => option.Amount >= 0m),
         ];
         return ApplicationResult<UpgradeOptionsResponse>.Success(new UpgradeOptionsResponse(null, null, null, options));

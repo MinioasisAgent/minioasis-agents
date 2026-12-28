@@ -31,8 +31,8 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// when every copy is on loan, rule 6 for <c>tooManyReserves</c> with a patron type that allows one reservation, rule 7
 /// for another patron's reservation and for one that is ready for pickup, a return that makes a book ready for pickup
 /// with the patron type's pickup days and its row in <c>listReadyReservations</c>, and check-outs that fill the
-/// reservations. A second check shows that rule 4 and brief 039 read only the holds of the title itself, and a third
-/// checks brief 045, rule 6.
+/// reservations. A second check shows that rule 4 and brief 039 read only the holds of the title itself, a third
+/// checks brief 045, rule 6, and a fourth checks rule 3 with a copy that is not for loan.
 /// </summary>
 /// <remarks>
 /// Koha's REST API cannot delete a patron category (brief 004, part 4), so the checks keep the category
@@ -221,6 +221,37 @@ public sealed class ReservationTestKohaChecks
         returns.CheckedOut(title.Copies[1].ItemId);
         AssertError(await CheckOutBookAsync(host, late.Id, title.Copies[1].Barcode), "loans.reserved");
         Assert.Single(await ListAsync(host, reader.Id));
+    }
+
+    /// <summary>
+    /// Koha answers with <c>effective_not_for_loan_status</c> in the list of a title's copies and in the search by
+    /// barcode, and gives it the copy's own status when that is not 0. The test Koha has no item type that is not for
+    /// loan, so this check does not show the status that comes from an item type.
+    /// </summary>
+    [Fact]
+    public async Task Rule_023_3_a_title_whose_only_copy_is_not_for_loan_has_no_copies_and_the_copy_cannot_be_set_aside()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await using var titles = new TestKohaTitles(client);
+        await using var holds = new TitleHolds(client);
+
+        await PreparePatronTypeAsync(host, client);
+        var reader = await CreatePatronAsync(client, patrons);
+        var title = await CreateTitleAsync(titles, holds, copies: 1);
+        var lendable = await PlaceAsync(host, reader.Id, title.Id);
+        Assert.True(lendable.IsSuccess, $"Expected the reservation, got {lendable.Error?.Definition.Code}.");
+
+        await ChangeItemAsync(client, title.Id, title.Copies[0].ItemId, new
+        {
+            not_for_loan_status = 1
+        });
+
+        Assert.Equal(1, (await RawItemAsync(client, title.Copies[0].ItemId)).GetProperty("effective_not_for_loan_status").GetInt32());
+        AssertError(await PlaceAsync(host, reader.Id, title.Id), "reservations.no_copies");
+        AssertError(await SetAsideAsync(host, title.Copies[0].Barcode), "reservations.cannot_set_aside");
     }
 
     /// <summary>
