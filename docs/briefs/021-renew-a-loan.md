@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-28
 
 # 021 — Renew a loan
 
@@ -7,7 +7,7 @@
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each renewal is one Koha request that either renews the loan or changes nothing, and Minioasis takes no money.
 - **Changes data in Koha:** yes
 - **Changed on 2026-12-26:** reservations placed by Minioasis no longer stop a renewal (brief 023, decision 11), so `renewals.reserved` appears only for a reservation that is not non-priority, a recall, or a booking.
-- **Changed on 2026-12-27:** a book can be renewed only in the last days before its due date, and a renewal counts its days from the day of the renewal (decision 7). Both are Koha settings (`koha-config.md`), so Minioasis's code does not change; the test Koha check changes. This change is not built yet.
+- **Changed on 2026-12-27:** a book can be renewed only in the last days before its due date, and a renewal counts its days from the day of the renewal (decision 7). Both are Koha settings (`koha-config.md`), so Minioasis's code does not change; the test Koha check changes. This change is built (2026-12-28). Not proven until the maintainer sets the two preferences on the test Koha and the check runs again: that a renewal counts from the day of the renewal, and that the number of days counts whole days.
 - **Related briefs:** 004 (the renewals of a patron type), 007 (check out, the loan and its dates), 017 and 020 (the patron's page and "Books on loan"). The two new columns can be resized as `FE-009` says.
 
 The Koha behavior in this brief comes from Koha's source at `v26.11.00`: `Koha/REST/V1/Checkouts.pm` (`renew`), `C4/Circulation.pm` (`CanBookBeRenewed`), and `Koha/REST/V1/CirculationRules.pm` (`list_rules`).
@@ -91,7 +91,7 @@ Staff renew in three ways (tundx, 2026-12-11). All three show their messages abo
 10. `renewalsAllowed` is the value of Koha's effective rule `renewalsallowed` for the patron's category, and `null` when the value is not a usable whole number by the test of brief 004, part 3. In effective mode, Koha returns one entry whose context is `*`, so the context filter of brief 004 does not apply. `listPatronLoans` reads the patron first, and responds with `patrons.not_found` if Koha has none.
 11. If Koha fails, times out, or cannot be reached, the response is brief 001's masked error. The backend never repeats the renewal by itself (`EX-010`).
 
-The test Koha check (`TS-013`) creates and deletes its own patron and items. It covers a renewal that moves the due date and raises `renewals`, a renewal by barcode, rule 5 for a returned loan, rule 6 for `too_many`, and rule 10. Since decision 7, it sets "No renewal before", `ManualRenewalPeriodBase`, and `NoRenewalBeforePrecision` only for its run, and it covers rule 6 for `too_soon` with a loan that is due later than the number of days, and a renewal inside those days whose new due date is the day of the renewal plus the renewal days.
+The test Koha check (`TS-013`) creates and deletes its own patron and items. It covers a renewal that moves the due date and raises `renewals`, a renewal by barcode, rule 5 for a returned loan, rule 6 for `too_many`, and rule 10. Since decision 7, it sets "No renewal before", the renewals allowed, and the renewal days in the default rule only for its run, and it covers rule 6 for `too_soon` with a loan that is due later than the number of days, and a renewal inside those days with its exact new due date. Koha's API cannot write a preference, so the check reads the two preferences. It expects the due date that `ManualRenewalPeriodBase` means: the day of the renewal plus the renewal days only when the test Koha holds "the current date". It sets one more day when `NoRenewalBeforePrecision` is "exact_time".
 
 ## 4. Decisions
 
