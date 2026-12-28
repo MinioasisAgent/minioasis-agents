@@ -293,6 +293,21 @@ public sealed class KohaMembershipAdapterTests
         Assert.Equal((HttpMethod.Delete, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes/998")), (request.Method, request.Uri));
     }
 
+    /// <summary>The use case catches the failure of deleting the old fee paid, so it must be logged here.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict, "koha.invalid_response")]
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    public async Task Rule_11_a_refused_delete_of_an_attribute_is_a_logged_koha_failure(HttpStatusCode status, string code)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).RemoveAttributeAsync(KohaPatrons.Id(51), 501, Token));
+
+        Assert.Equal(code, failure.Failure.Code);
+        Assert.Contains(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+    }
+
     [Fact]
     public async Task Rules_5_and_7_pay_only_the_new_charge()
     {
