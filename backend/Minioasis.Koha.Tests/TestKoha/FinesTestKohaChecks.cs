@@ -15,7 +15,7 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 022, rules 2, 4, 5, and 8, of brief 037, rules 2 to 5, of brief 051, rule 4, and of brief 052,
+/// The checks of brief 022, rules 2, 4, 5, 8, and 9, of brief 037, rules 2 to 5, of brief 051, rule 4, and of brief 052,
 /// rule 1, against the test Koha (TS-013). They run the use cases of Application with the Koha integration, as Api
 /// does, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent. They create patrons whose
 /// surname starts with CHECK022 in the patron type <c>FREE</c>, and for brief 051 in <c>DEPCHECK</c>, whose rules they
@@ -214,6 +214,62 @@ public sealed class FinesTestKohaChecks
         var repeated = await PayAsync(host, patron, 2.5m);
         Assert.Equal("fines.nothing_owed", repeated.Error?.Definition.Code);
         Assert.Equal(1, CreditWrites(host));
+    }
+
+    [Fact]
+    public async Task Rule_009_a_charge_shows_the_returned_loan_or_the_loan_still_out_that_it_comes_from()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await using var titles = new TestKohaTitles(client);
+        await using var returns = new TestKohaReturns(client);
+        var titleId = await titles.CreateRecordAsync("""[{"245":{"ind1":"0","ind2":"0","subfields":[{"a":"CHECK022 Loan dates title"}]}}]""");
+        var returnedItem = await titles.CreateItemAsync(titleId, "TEST");
+        var outItem = await titles.CreateItemAsync(titleId, "TEST");
+        var patron = await CreatePatronAsync(client, patrons);
+
+        // A charge of a loan that is then returned, and a later loan of the same book that began after the charge. Koha
+        // deletes an OVERDUE charge added by hand at a check-in that is not late, so the charges are PROCESSING.
+        returns.CheckedOut(returnedItem);
+        returns.CheckedOut(outItem);
+        var (returnedLoan, returnedDue) = await LendAsync(client, patron, returnedItem);
+        var (ofReturned, _) = await AddDebitAsync(client, patron, "PROCESSING", 1m, returnedItem, returnedLoan);
+        await returns.ReturnAsync(returnedItem);
+        await Task.Delay(TimeSpan.FromSeconds(1.1), Cancellation);
+        await LendAsync(client, patron, returnedItem);
+        var (_, outDue) = await LendAsync(client, patron, outItem);
+        var (ofOut, _) = await AddDebitAsync(client, patron, "PROCESSING", 2m, outItem);
+        var (enrolment, _) = await AddDebitAsync(client, patron, "ACCOUNT", 3m);
+
+        var charges = await ChargesAsync(host, patron);
+        Assert.True(charges.IsSuccess, charges.Error?.Definition.Code);
+        var byId = charges.Value.Charges.ToDictionary(charge => charge.Id);
+
+        var returnedCharge = byId[Id(ofReturned)];
+        Assert.NotNull(returnedCharge.Loan);
+        Assert.Equal(returnedDue, returnedCharge.Loan.DueDate);
+        Assert.NotNull(returnedCharge.Loan.CheckinDate);
+        Assert.True(returnedCharge.Loan.CheckoutDate <= returnedCharge.Date);
+        Assert.True(returnedCharge.Loan.CheckinDate >= returnedCharge.Date);
+
+        var outCharge = byId[Id(ofOut)];
+        Assert.NotNull(outCharge.Loan);
+        Assert.Equal(outDue, outCharge.Loan.DueDate);
+        Assert.Null(outCharge.Loan.CheckinDate);
+        Assert.True(outCharge.Loan.CheckoutDate <= outCharge.Date);
+
+        Assert.Null(byId[Id(enrolment)].Loan);
+
+        // The clean-up leaves no charge: each is waived here, and the clean-up returns the books.
+        foreach (var charge in new[] { ofReturned, ofOut, enrolment })
+        {
+            var waived = await WaiveAsync(host, patron, charge);
+            Assert.True(waived.IsSuccess, waived.Error?.Definition.Code);
+        }
+
+        Assert.Equal(0m, await patrons.BalanceAsync(patron));
     }
 
     /// <summary>A clock that runs ahead of the real one by <paramref name="ahead"/>.</summary>

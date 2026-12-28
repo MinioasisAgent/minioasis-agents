@@ -49,8 +49,15 @@ public sealed class FineEndpointsTests
     {
         var koha = new FakeFinesGateways
         {
-            Charges = new ListedPage<AccountCharge>(31, [new AccountCharge(
-                153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", 232, 233, "The Little Prince", "MO-0001", 1.5m, 1.5m, "UNRETURNED", 5232)]),
+            Charges = new ListedPage<AccountCharge>(31, [
+                new AccountCharge(
+                    153, At("2026-12-11T10:08:42+08:00"), "OVERDUE", 232, 233, "The Little Prince", "MO-0001", 1.5m, 1.5m, "UNRETURNED", 5232,
+                    new ChargeLoan(At("2026-11-20T09:00:00+08:00"), At("2026-12-04T23:59:00+08:00"), null)),
+                new AccountCharge(
+                    154, At("2026-12-11T10:09:00+08:00"), "PROCESSING", 300, 301, "Le Petit Prince", "MO-0002", 2m, 0m, null, null,
+                    new ChargeLoan(At("2026-11-01T09:00:00+08:00"), At("2026-11-15T23:59:00+08:00"), At("2026-11-14T16:00:00+08:00"))),
+                new AccountCharge(155, At("2026-12-01T08:00:00+08:00"), "ACCOUNT", null, null, null, null, 10m, 0m, null, null),
+            ]),
         };
         await using var factory = HostWith(koha);
 
@@ -60,9 +67,18 @@ public sealed class FineEndpointsTests
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token));
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
-                { "total": 31, "charges": [{ "id": "153", "date": "2026-12-11T10:08:42+08:00", "kind": "overdue", "itemId": "232",
-                  "titleId": "233", "title": "The Little Prince", "barcode": "MO-0001", "amount": 1.5, "owed": 1.5,
-                  "stillOnLoan": true }] }
+                { "total": 31, "charges": [
+                  { "id": "153", "date": "2026-12-11T10:08:42+08:00", "kind": "overdue", "itemId": "232",
+                    "titleId": "233", "title": "The Little Prince", "barcode": "MO-0001", "amount": 1.5, "owed": 1.5,
+                    "stillOnLoan": true,
+                    "loan": { "checkoutDate": "2026-11-20T09:00:00+08:00", "dueDate": "2026-12-04T23:59:00+08:00", "checkinDate": null } },
+                  { "id": "154", "date": "2026-12-11T10:09:00+08:00", "kind": "processing", "itemId": "300",
+                    "titleId": "301", "title": "Le Petit Prince", "barcode": "MO-0002", "amount": 2, "owed": 0,
+                    "stillOnLoan": false,
+                    "loan": { "checkoutDate": "2026-11-01T09:00:00+08:00", "dueDate": "2026-11-15T23:59:00+08:00", "checkinDate": "2026-11-14T16:00:00+08:00" } },
+                  { "id": "155", "date": "2026-12-01T08:00:00+08:00", "kind": "enrolment", "itemId": null,
+                    "titleId": null, "title": null, "barcode": null, "amount": 10, "owed": 0,
+                    "stillOnLoan": false, "loan": null }] }
                 """),
             body), body?.ToJsonString());
         Assert.Equal((2, 10), (koha.LastPage!.Number, koha.LastPage.Size));
@@ -194,6 +210,8 @@ public sealed class FineEndpointsTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Empty(koha.Marks);
     }
+
+    private static DateTimeOffset At(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
 
     private static AccountCharge OwedCharge() =>
         new(153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, null, 1.5m, 1.5m, null, null);
