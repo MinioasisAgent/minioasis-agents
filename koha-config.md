@@ -70,7 +70,7 @@ Go to `/cgi-bin/koha/admin/smart-rules.pl`. Leave every field blank, apart from 
 - "Default lost item fee refund on return policy", at the bottom of the page → "Refund lost item charge (only if unpaid)". Koha's default turns money already paid into credit, which blocks payments in Minioasis.
 - Every rule for a single library or a single item type → delete it. Such a rule overrides the rules that Minioasis sets for each patron type.
 
-- "No renewal before" in the default rule (all libraries, all patron categories, all item types) → the number of days before the due date from which a book can be renewed, such as 3. It applies to every patron type (brief 021, decision 7). Keep it no larger than the smallest renewal days of any patron type; otherwise a renewal made on its first day moves the due date earlier.
+- "No renewal before" in the default rule (all libraries, all patron categories, all item types) → the number of days before the due date from which a book can be renewed, such as 3. It applies to every patron type (brief 021, decision 7). Keep it no larger than the smallest renewal days of any patron type; otherwise a renewal made on its first day moves the due date earlier. A patron type whose own rule holds "No renewal before", even as a blank value, does not take this number: on the test Koha, `3BOOKS` and `5BOOKS` hold a blank value, and a `3BOOKS` book was renewed on the day of its check-out (2026-12-28). Remove the value from such a type's rule, or type the same number there.
 
 Optional: a fine grace period and a hard due date in the default rule apply to every patron type.
 
