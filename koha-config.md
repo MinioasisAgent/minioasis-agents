@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-28
 
 # Koha configuration
 
@@ -39,6 +39,7 @@ Search for each name at `/cgi-bin/koha/admin/preferences.pl`.
 - `finesMode` → Calculate and charge. Otherwise Koha charges no overdue fine.
 - `CalculateFinesOnReturn` → Do (default). Koha adds the fine of the day of the return.
 - `finesCalendar` → Ignore the calendar. Closed days cost a fine too (decided on 2026-12-20).
+- `ChargeFinesOnClosedDays` → Charge. Otherwise the nightly job leaves every fine as it is on a closed day and adds that day's fine only on the next open day (decided on 2026-12-28).
 - `MaxFine` → empty (default). Minioasis caps the fine of each book through its patron type instead.
 - `useDefaultReplacementCost` → Don't use (default). Minioasis knows only each copy's own price.
 - `RenewAccruingItemWhenPaid` → Don't renew (default). Paying a late book's fine must not renew it.
