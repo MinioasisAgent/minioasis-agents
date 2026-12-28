@@ -217,7 +217,7 @@ public sealed class FinesTestKohaChecks
     }
 
     [Fact]
-    public async Task Rule_009_a_charge_shows_the_returned_loan_or_the_loan_still_out_that_it_comes_from()
+    public async Task Rule_009_a_charge_shows_its_own_loan_also_when_the_book_is_returned_and_borrowed_again_at_once()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -226,19 +226,26 @@ public sealed class FinesTestKohaChecks
         await using var titles = new TestKohaTitles(client);
         await using var returns = new TestKohaReturns(client);
         var titleId = await titles.CreateRecordAsync("""[{"245":{"ind1":"0","ind2":"0","subfields":[{"a":"CHECK022 Loan dates title"}]}}]""");
-        var returnedItem = await titles.CreateItemAsync(titleId, "TEST");
+        var reborrowedItem = await titles.CreateItemAsync(titleId, "TEST");
         var outItem = await titles.CreateItemAsync(titleId, "TEST");
         var patron = await CreatePatronAsync(client, patrons);
 
-        // A charge of a loan that is then returned, and a later loan of the same book that began after the charge. Koha
-        // deletes an OVERDUE charge added by hand at a check-in that is not late, so the charges are PROCESSING.
-        returns.CheckedOut(returnedItem);
+        // A charge of a loan that is then returned, and at once a new loan of the same book with a charge of its own.
+        // Koha deletes an OVERDUE charge added by hand at a check-in that is not late, so the charges are PROCESSING.
+        returns.CheckedOut(reborrowedItem);
         returns.CheckedOut(outItem);
-        var (returnedLoan, returnedDue) = await LendAsync(client, patron, returnedItem);
-        var (ofReturned, _) = await AddDebitAsync(client, patron, "PROCESSING", 1m, returnedItem, returnedLoan);
-        await returns.ReturnAsync(returnedItem);
-        await Task.Delay(TimeSpan.FromSeconds(1.1), Cancellation);
-        await LendAsync(client, patron, returnedItem);
+        var (firstLoan, firstDue) = await LendAsync(client, patron, reborrowedItem);
+        var (ofFirst, _) = await AddDebitAsync(client, patron, "PROCESSING", 1m, reborrowedItem, firstLoan);
+        await returns.ReturnAsync(reborrowedItem);
+        var (secondLoan, secondDue) = await LendAsync(client, patron, reborrowedItem);
+        var (ofSecond, _) = await AddDebitAsync(client, patron, "PROCESSING", 4m, reborrowedItem, secondLoan);
+
+        // At the check-in Koha moves the loan's number from checkout_id to old_checkout_id.
+        var stored = await DebitAsync(client, patron, ofFirst);
+        Assert.Equal(JsonValueKind.Null, stored.GetProperty("checkout_id").ValueKind);
+        Assert.Equal(firstLoan, stored.GetProperty("old_checkout_id").GetInt32());
+
+        // A charge without loan numbers, of a loan still out, is found by its date.
         var (_, outDue) = await LendAsync(client, patron, outItem);
         var (ofOut, _) = await AddDebitAsync(client, patron, "PROCESSING", 2m, outItem);
         var (enrolment, _) = await AddDebitAsync(client, patron, "ACCOUNT", 3m);
@@ -247,12 +254,18 @@ public sealed class FinesTestKohaChecks
         Assert.True(charges.IsSuccess, charges.Error?.Definition.Code);
         var byId = charges.Value.Charges.ToDictionary(charge => charge.Id);
 
-        var returnedCharge = byId[Id(ofReturned)];
-        Assert.NotNull(returnedCharge.Loan);
-        Assert.Equal(returnedDue, returnedCharge.Loan.DueDate);
-        Assert.NotNull(returnedCharge.Loan.CheckinDate);
-        Assert.True(returnedCharge.Loan.CheckoutDate <= returnedCharge.Date);
-        Assert.True(returnedCharge.Loan.CheckinDate >= returnedCharge.Date);
+        // The first charge shows the returned first loan, not the second loan of the same book.
+        var firstCharge = byId[Id(ofFirst)];
+        Assert.NotNull(firstCharge.Loan);
+        Assert.Equal(firstDue, firstCharge.Loan.DueDate);
+        Assert.NotNull(firstCharge.Loan.CheckinDate);
+        Assert.True(firstCharge.Loan.CheckoutDate <= firstCharge.Date);
+
+        var secondCharge = byId[Id(ofSecond)];
+        Assert.NotNull(secondCharge.Loan);
+        Assert.Equal(secondDue, secondCharge.Loan.DueDate);
+        Assert.Null(secondCharge.Loan.CheckinDate);
+        Assert.True(secondCharge.Loan.CheckoutDate >= firstCharge.Loan.CheckinDate);
 
         var outCharge = byId[Id(ofOut)];
         Assert.NotNull(outCharge.Loan);
@@ -263,7 +276,7 @@ public sealed class FinesTestKohaChecks
         Assert.Null(byId[Id(enrolment)].Loan);
 
         // The clean-up leaves no charge: each is waived here, and the clean-up returns the books.
-        foreach (var charge in new[] { ofReturned, ofOut, enrolment })
+        foreach (var charge in new[] { ofFirst, ofSecond, ofOut, enrolment })
         {
             var waived = await WaiveAsync(host, patron, charge);
             Assert.True(waived.IsSuccess, waived.Error?.Definition.Code);
@@ -316,6 +329,14 @@ public sealed class FinesTestKohaChecks
         return (
             checkout.GetProperty("checkout_id").GetInt32(),
             DateTimeOffset.Parse(checkout.GetProperty("due_date").GetString()!, CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Reads the debit as Koha stores it, with <c>getPatronDebit</c> of the official contract.</summary>
+    private static async Task<JsonElement> DebitAsync(HttpClient client, int patron, int debit)
+    {
+        using var response = await client.GetAsync($"patrons/{patron}/account/debits/{debit}", Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
     }
 
     private static string Id(int value) => value.ToString(CultureInfo.InvariantCulture);

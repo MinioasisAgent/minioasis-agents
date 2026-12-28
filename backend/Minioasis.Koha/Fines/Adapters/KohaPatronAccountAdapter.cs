@@ -100,9 +100,12 @@ internal sealed class KohaPatronAccountAdapter(
         var debits = await ReadAsync(
             "listPatronDebits",
             $"patrons/{patronId}/account/debits?{KohaPaging.Query(page)}&_order_by={ChargeOrder}",
-            (response, answer) => ReadPage(response, answer, ReadDebit),
+            (response, answer) => ReadPage(
+                response,
+                answer,
+                line => ReadDebit(line) is { } charge ? new PageDebit(charge, PositiveNumber(line, "old_checkout_id")) : null),
             cancellationToken);
-        List<int> itemIds = [.. debits.Entries.Select(debit => debit.ItemId).OfType<int>().Distinct()];
+        List<int> itemIds = [.. debits.Entries.Select(debit => debit.Charge.ItemId).OfType<int>().Distinct()];
         var items = new Dictionary<int, KohaLoanItem>();
         if (itemIds.Count > 0)
         {
@@ -134,7 +137,7 @@ internal sealed class KohaPatronAccountAdapter(
                 embed: "biblio");
         }
 
-        List<(int ItemId, ChargeLoan Dates)> loans = itemIds.Count > 0
+        List<PatronLoan> loans = itemIds.Count > 0
             ?
             [
                 .. await ReadLoansAsync(patronId, itemIds, returned: false, cancellationToken),
@@ -147,14 +150,14 @@ internal sealed class KohaPatronAccountAdapter(
             [
                 .. debits.Entries.Select(debit =>
                 {
-                    var item = debit.ItemId is { } id ? items.GetValueOrDefault(id) : null;
+                    var item = debit.Charge.ItemId is { } id ? items.GetValueOrDefault(id) : null;
                     // Brief 052, rule 1: the title's number goes with its name, so a charge without a title links nowhere.
-                    return debit with
+                    return debit.Charge with
                     {
                         TitleId = item?.Title is null ? null : item.BibliographicRecordId,
                         Title = item?.Title,
                         Barcode = item?.Barcode,
-                        Loan = LoanOf(debit, loans),
+                        Loan = LoanOf(patronId, debit, loans),
                     };
                 }),
             ]);
@@ -268,25 +271,41 @@ internal sealed class KohaPatronAccountAdapter(
     }
 
     /// <summary>
-    /// Rule 9: the patron's loan of the charge's item whose checkout is the latest one not after the charge, or
-    /// <c>null</c>. The charge's <c>checkout_id</c> is not used, because Koha empties it at the check-in (test Koha,
-    /// 26.11, 2026-12-28).
+    /// Rule 9: the loan that the charge comes from, or <c>null</c>. Only a loan whose patron is
+    /// <paramref name="patronId"/> and whose item is the charge's item counts, whatever the query to Koha asked for.
+    /// When exactly one of Koha's <c>checkout_id</c> and <c>old_checkout_id</c> holds a number, the loan is the loan
+    /// still out, or the returned loan, with that number. When both hold one, they contradict each other. When neither
+    /// does, the loan is the one loan that began at or before the charge and was not checked in before it. Koha's
+    /// date-times are compared as instants.
     /// </summary>
-    private static ChargeLoan? LoanOf(AccountCharge charge, IReadOnlyList<(int ItemId, ChargeLoan Dates)> loans) =>
-        charge.ItemId is { } itemId
-            ? loans
-                .Where(loan => loan.ItemId == itemId && loan.Dates.CheckoutDate <= charge.Date)
-                .Select(loan => loan.Dates)
-                .MaxBy(dates => dates.CheckoutDate)
-            : null;
+    private static ChargeLoan? LoanOf(PatronId patronId, PageDebit debit, IReadOnlyList<PatronLoan> loans)
+    {
+        var charge = debit.Charge;
+        if (charge.ItemId is not { } itemId)
+        {
+            return null;
+        }
+
+        var ofCharge = loans.Where(loan => loan.PatronId == patronId.Value && loan.ItemId == itemId);
+        var found = (charge.CheckoutId, debit.OldCheckoutId) switch
+        {
+            ({ } checkoutId, null) => ofCharge.Where(loan => !loan.Returned && loan.LoanId == checkoutId),
+            (null, { } oldCheckoutId) => ofCharge.Where(loan => loan.Returned && loan.LoanId == oldCheckoutId),
+            (null, null) => ofCharge.Where(loan =>
+                loan.Dates.CheckoutDate <= charge.Date && (loan.Dates.CheckinDate is not { } checkedInAt || checkedInAt >= charge.Date)),
+            _ => [],
+        };
+        return found.Take(2).ToList() is [var only] ? only.Dates : null;
+    }
 
     /// <summary>
     /// Reads every loan of the patron of the <paramref name="itemIds"/> in one page of all loans: those still out, or
     /// with <c>checked_in</c> those returned (rule 9). Without <c>checked_in</c> Koha answers only the loans still out
-    /// (test Koha, 26.11, 2026-12-28). A loan needs a positive <c>item_id</c>, a <c>checkout_date</c>, a
-    /// <c>due_date</c>, and, when it is returned, a <c>checkin_date</c>.
+    /// (test Koha, 26.11, 2026-12-28). A loan needs a positive <c>checkout_id</c> and <c>item_id</c>, a
+    /// <c>checkout_date</c>, a <c>due_date</c>, and, when it is returned, a <c>checkin_date</c>. Its
+    /// <c>patron_id</c> is kept as Koha sends it, so that <see cref="LoanOf"/> can check it.
     /// </summary>
-    private Task<List<(int ItemId, ChargeLoan Dates)>> ReadLoansAsync(
+    private Task<List<PatronLoan>> ReadLoansAsync(
         PatronId patronId,
         IReadOnlyList<int> itemIds,
         bool returned,
@@ -307,10 +326,11 @@ internal sealed class KohaPatronAccountAdapter(
                     return null;
                 }
 
-                var loans = new List<(int ItemId, ChargeLoan Dates)>();
+                var loans = new List<PatronLoan>();
                 foreach (var checkout in checkouts.EnumerateArray())
                 {
                     if (checkout.ValueKind != JsonValueKind.Object
+                        || PositiveNumber(checkout, "checkout_id") is not { } loanId
                         || PositiveNumber(checkout, "item_id") is not { } itemId
                         || KohaLoanJson.DateTime(checkout, "checkout_date") is not { } checkedOutAt
                         || KohaLoanJson.DateTime(checkout, "due_date") is not { } dueAt)
@@ -324,7 +344,12 @@ internal sealed class KohaPatronAccountAdapter(
                         return null;
                     }
 
-                    loans.Add((itemId, new ChargeLoan(checkedOutAt, dueAt, returned ? checkedInAt : null)));
+                    loans.Add(new PatronLoan(
+                        loanId,
+                        PositiveNumber(checkout, "patron_id"),
+                        itemId,
+                        returned,
+                        new ChargeLoan(checkedOutAt, dueAt, returned ? checkedInAt : null)));
                 }
 
                 return loans;
@@ -498,4 +523,13 @@ internal sealed class KohaPatronAccountAdapter(
 
     private static string? Text(JsonElement json, string name) =>
         json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>A debit of the list of charges with Koha's <c>old_checkout_id</c>, the number of its returned loan (rule 9).</summary>
+    private sealed record PageDebit(AccountCharge Charge, int? OldCheckoutId);
+
+    /// <summary>
+    /// A loan of <c>listCheckouts</c> (rule 9): Koha's number of it, its patron and item, whether the read of the
+    /// returned loans answered it, and its dates.
+    /// </summary>
+    private sealed record PatronLoan(int LoanId, int? PatronId, int ItemId, bool Returned, ChargeLoan Dates);
 }
