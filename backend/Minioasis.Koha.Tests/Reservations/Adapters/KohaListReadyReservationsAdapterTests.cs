@@ -22,7 +22,7 @@ public sealed class KohaListReadyReservationsAdapterTests
 
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal(new Uri("https://koha.test/api/v1/holds?status=W&_order_by=%2Bexpiration_date&_page=3&_per_page=25"), request.Uri);
+        Assert.Equal(new Uri("https://koha.test/api/v1/holds?status=W&_order_by=%2Bexpiration_date,%2Bhold_id&_page=3&_per_page=25"), request.Uri);
         Assert.Equal(["biblio,item,patron"], request.Headers.GetValues("x-koha-embed"));
     }
 

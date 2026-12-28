@@ -33,10 +33,13 @@ internal sealed class KohaListRecentReturnsAdapter(
 
     public async Task<ListedPage<ReturnedLoan>> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken)
     {
+        // The checkout's number breaks a tie of return times, so that each page continues the previous one (EX-014).
+        // Koha reads two sort keys only as one comma list, as the contract describes; a repeated _order_by was ignored
+        // after its first key (test Koha, 26.11, 2026-12-28).
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            new Uri(options.Value.ApiBaseAddress, $"checkouts?checked_in=true&_order_by=-checkin_date&{KohaPaging.Query(page)}"));
+            new Uri(options.Value.ApiBaseAddress, $"checkouts?checked_in=true&_order_by=-checkin_date,-checkout_id&{KohaPaging.Query(page)}"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaLoanJson.EmbedHeader, "item.biblio,patron");
 
