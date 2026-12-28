@@ -1,9 +1,12 @@
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Responses;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
+using Minioasis.Application.Titles.Models;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Reservations.UseCases;
@@ -100,6 +103,32 @@ public sealed class CancelReservationUseCaseTests
         Assert.Equal(0, cancellations.Calls);
     }
 
+    [Fact]
+    public async Task Brief_038_step_13_the_patron_is_told_and_the_places_behind_the_cancelled_reservation_move_up()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(Listed(ReservationRecords.Reservation(37, priority: 3)), new FakeCancelReservationGateway(), "42", "37", notices);
+
+        var title = TitleId.TryCreate(977, out var titleId) ? titleId : throw new InvalidOperationException();
+        Assert.Equal(
+            [
+                new PatronNotice.ReservationCancelled(ReservationRecords.Patron(42), "The Little Prince"),
+                new PatronNotice.QueueMoved(title, "The Little Prince", FromPlace: 3, ToPlace: null),
+            ],
+            Assert.Single(notices.Actions));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_cancellation_that_found_nothing_sends_no_notice()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(Listed(ReservationRecords.Reservation(37)), new FakeCancelReservationGateway(found: false), "42", "37", notices);
+
+        Assert.Empty(notices.Actions);
+    }
+
     private static FakeListPatronReservationsGateway Listed(params StoredReservation[] reservations) =>
         new(reservations);
 
@@ -107,7 +136,8 @@ public sealed class CancelReservationUseCaseTests
         FakeListPatronReservationsGateway reservations,
         FakeCancelReservationGateway cancellations,
         string patronId,
-        string reservationId) =>
-        new CancelReservationUseCase(reservations, cancellations)
+        string reservationId,
+        RecordingPatronNoticeGateway? notices = null) =>
+        new CancelReservationUseCase(reservations, cancellations, notices ?? new RecordingPatronNoticeGateway())
             .ExecuteAsync(new CancelReservationRequest(patronId, reservationId), TestContext.Current.CancellationToken);
 }

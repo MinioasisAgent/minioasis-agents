@@ -3,6 +3,7 @@ using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
 using Minioasis.Application.Memberships.UseCases;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
@@ -271,21 +272,50 @@ public sealed class UpgradeMembershipUseCaseTests
         await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(gateway, "GOLDPLUS", 0m, "2026-12-12", [Gold, nearlyGold]));
     }
 
+    [Fact]
+    public async Task Brief_038_step_13_a_finished_upgrade_is_announced_with_the_name_of_the_new_type()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(Gateway(YearlyExpiry, "GOLD"), "PLAT", 27.40m, "2027-06-29", notices: notices);
+
+        Assert.Equal(
+            new PatronNotice.MembershipUpgraded(PatronId.TryCreate(42, out var patronId) ? patronId : throw new InvalidOperationException(), "B Platinum", 27.40m, YearlyExpiry),
+            Assert.Single(Assert.Single(notices.Actions)));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_an_upgrade_that_stopped_half_way_sends_no_notice()
+    {
+        var gateway = Gateway(YearlyExpiry, "GOLD");
+        gateway.Failures["pay"] = KohaFailure.Unavailable();
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29", notices: notices);
+
+        Assert.Empty(notices.Actions);
+    }
+
     private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null) =>
         new()
         {
             Read = FakeMembershipGateway.Membership(expiryDate, categoryCode, booking)
         };
 
-    private static UpgradeMembershipUseCase UseCase(FakeMembershipGateway gateway, PatronCategory[] types) =>
-        new(new MembershipReader(new FakeListPatronCategoriesGateway(types), gateway), gateway, LibraryCalendars.On());
+    private static UpgradeMembershipUseCase UseCase(FakeMembershipGateway gateway, PatronCategory[] types, RecordingPatronNoticeGateway? notices = null) =>
+        new(
+            new MembershipReader(new FakeListPatronCategoriesGateway(types), gateway),
+            gateway,
+            notices ?? new RecordingPatronNoticeGateway(),
+            LibraryCalendars.On());
 
     private static Task<ApplicationResult<UpgradeResponse>> ExecuteAsync(
         FakeMembershipGateway gateway,
         string patronTypeId,
         decimal amount,
         string expiryDate,
-        PatronCategory[]? types = null) =>
-        UseCase(gateway, types ?? All)
+        PatronCategory[]? types = null,
+        RecordingPatronNoticeGateway? notices = null) =>
+        UseCase(gateway, types ?? All, notices)
             .ExecuteAsync(new ChangeMembershipRequest("42", patronTypeId, amount, expiryDate), TestContext.Current.CancellationToken);
 }

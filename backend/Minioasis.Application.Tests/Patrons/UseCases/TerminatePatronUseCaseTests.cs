@@ -2,6 +2,7 @@ using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Loans.Models;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
@@ -358,6 +359,38 @@ public sealed class TerminatePatronUseCaseTests
         Assert.Same(expected, result.Error!.Definition);
     }
 
+    [Theory]
+    [InlineData("deposit_withdrawn", 12.5, null, TerminationReason.DepositWithdrawn)]
+    [InlineData("deposit_donated", 12.5, 20.0, TerminationReason.DepositDonated)]
+    [InlineData("rules_broken", 12.5, null, TerminationReason.RulesBroken)]
+    public async Task Brief_038_step_13_a_finished_termination_is_announced_with_the_deposit_the_amount_owed_and_the_donation(
+        string reason,
+        double owed,
+        double? donated,
+        TerminationReason expected)
+    {
+        var harness = new Harness { Account = FakePatronAccountGateway.AccountOf((decimal)owed, 0m) };
+
+        var result = await harness.ExecuteAsync(
+            reason, (decimal)owed, (decimal?)donated, reason == "rules_broken" ? Explanation : null);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            new PatronNotice.MembershipEnded(PatronId.TryCreate(42, out var patronId) ? patronId : throw new InvalidOperationException(), "1043", expected, 50m, (decimal)owed, (decimal?)donated),
+            Assert.Single(Assert.Single(harness.Notices.Actions)));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_termination_whose_payment_failed_sends_no_notice()
+    {
+        var harness = new Harness { Account = FakePatronAccountGateway.AccountOf(12.5m, 0m) };
+        harness.Accounts.Failures["pay"] = KohaFailure.Unavailable();
+
+        await harness.ExecuteAsync("deposit_withdrawn", 12.5m);
+
+        Assert.Empty(harness.Notices.Actions);
+    }
+
     private static void AssertNothingWritten(Harness harness)
     {
         Assert.Empty(harness.Marks.Writes);
@@ -394,6 +427,8 @@ public sealed class TerminatePatronUseCaseTests
 
         public FakePatronMarkGateway Marks { get; } = new();
 
+        public RecordingPatronNoticeGateway Notices { get; } = new();
+
         public FakeGetPatronGateway Patron { get; private set; } = null!;
 
         public Task<ApplicationResult<TerminationResponse>> ExecuteAsync(
@@ -416,11 +451,11 @@ public sealed class TerminatePatronUseCaseTests
                 new PatronCategory("S", "Staff", 0m, IsStaff: true));
             var useCase = new TerminatePatronUseCase(
                 new FinesPatronReader(Patron, categories),
-                categories,
                 new FakeListPatronLoansGateway(Loans) { Failure = LoansFailure },
                 new FakeListPatronReservationsGateway(Reservations),
                 Accounts,
                 Marks,
+                Notices,
                 LibraryCalendars.On());
             return useCase.ExecuteAsync(
                 new TerminatePatronRequest(patronId, reason, owed, donated, explanation),

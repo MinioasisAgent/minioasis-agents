@@ -3,6 +3,7 @@ using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
 using Minioasis.Application.Memberships.UseCases;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
@@ -369,6 +370,42 @@ public sealed class RenewalUseCaseTests
             Read = FakeMembershipGateway.Membership(expiryDate, "GOLD", terminationId: 77)
         };
 
+    [Fact]
+    public async Task Brief_038_step_13_a_finished_renewal_is_announced_with_its_fee_and_expiration_date()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await RenewAsync(Gateway(Expiry, "GOLD"), "GOLD", 100m, "2027-06-29", notices: notices);
+
+        Assert.Equal(
+            new PatronNotice.MembershipRenewed(PatronId.TryCreate(42, out var patronId) ? patronId : throw new InvalidOperationException(), 100m, new DateOnly(2028, 6, 28), RejoiningDeposit: null),
+            Assert.Single(Assert.Single(notices.Actions)));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_terminated_patron_who_rejoins_is_told_of_the_whole_deposit_of_the_new_type()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await RenewAsync(Terminated(Expiry), "SILVER", 50m, "2027-06-29", notices: notices);
+
+        Assert.Equal(
+            new PatronNotice.MembershipRenewed(PatronId.TryCreate(42, out var patronId) ? patronId : throw new InvalidOperationException(), 50m, new DateOnly(2027, 12, 11), RejoiningDeposit: 30m),
+            Assert.Single(Assert.Single(notices.Actions)));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_renewal_that_stopped_half_way_sends_no_notice()
+    {
+        var gateway = Gateway(Expiry, "GOLD");
+        gateway.Failures["pay"] = KohaFailure.Unavailable();
+        var notices = new RecordingPatronNoticeGateway();
+
+        await RenewAsync(gateway, "GOLD", 100m, "2027-06-29", notices: notices);
+
+        Assert.Empty(notices.Actions);
+    }
+
     private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null) =>
         new()
         {
@@ -384,7 +421,12 @@ public sealed class RenewalUseCaseTests
         string patronTypeId,
         decimal amount,
         string expiryDate,
-        PatronCategory[]? types = null) =>
-        new RenewMembershipUseCase(new MembershipReader(new FakeListPatronCategoriesGateway(types ?? All), gateway), gateway, LibraryCalendars.On())
+        PatronCategory[]? types = null,
+        RecordingPatronNoticeGateway? notices = null) =>
+        new RenewMembershipUseCase(
+                new MembershipReader(new FakeListPatronCategoriesGateway(types ?? All), gateway),
+                gateway,
+                notices ?? new RecordingPatronNoticeGateway(),
+                LibraryCalendars.On())
             .ExecuteAsync(new ChangeMembershipRequest("42", patronTypeId, amount, expiryDate), TestContext.Current.CancellationToken);
 }

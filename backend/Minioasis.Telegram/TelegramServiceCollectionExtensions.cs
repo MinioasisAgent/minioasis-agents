@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Minioasis.Application.Notices.Abstractions;
 using Minioasis.Application.Patrons.UseCases;
 using System.Globalization;
 using Telegram.Bot;
@@ -19,8 +21,9 @@ public static class TelegramServiceCollectionExtensions
 
     /// <summary>
     /// Registers the patrons' Telegram bot as a hosted service when <see cref="TokenSetting"/> is set, and nothing
-    /// otherwise (brief 038, decision 1; AR-005). The bot calls Telegram at <see cref="ApiUrlSetting"/>, or at
-    /// Telegram's own server when that is not set. A setting that the bot cannot use stops the backend at startup.
+    /// otherwise (brief 038, decision 1; AR-005). The bot then also replaces the notification port's default, so that
+    /// staff actions reach the bot (part 3). The bot calls Telegram at <see cref="ApiUrlSetting"/>, or at Telegram's own
+    /// server when that is not set. A setting that the bot cannot use stops the backend at startup.
     /// </summary>
     public static IServiceCollection AddTelegramBot(this IServiceCollection services, IConfiguration configuration)
     {
@@ -56,9 +59,12 @@ public static class TelegramServiceCollectionExtensions
                 $"{TokenSetting} must have the form <digits>:<text>, and {ApiUrlSetting}, when set, must be an absolute address such as http://127.0.0.1:8081.");
         }
 
+        var notices = new TelegramNoticeQueue();
+        services.Replace(ServiceDescriptor.Singleton<IPatronNoticeGateway>(notices));
         services.AddHostedService(provider => new MinioasisBot(
             new TelegramBotClient(options),
             new TelegramChatStore(databasePath),
+            notices,
             provider.GetRequiredService<IServiceScopeFactory>(),
             provider.GetRequiredService<LibraryCalendar>(),
             provider.GetRequiredService<TimeProvider>(),

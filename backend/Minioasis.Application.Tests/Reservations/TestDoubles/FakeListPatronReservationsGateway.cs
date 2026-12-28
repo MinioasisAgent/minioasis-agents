@@ -15,10 +15,16 @@ internal sealed class FakeListPatronReservationsGateway(IReadOnlyList<StoredRese
         get; private set;
     }
 
+    /// <summary>When set, the read throws it, as a failure of Koha.</summary>
+    public Exception? Failure
+    {
+        get; init;
+    }
+
     public Task<IReadOnlyList<StoredReservation>?> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPatronId = patronId;
-        return Task.FromResult(result);
+        return Failure is null ? Task.FromResult(result) : throw Failure;
     }
 }
