@@ -1,17 +1,18 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-28
 
 # 038 — Telegram bot for patrons
 
 - **Status:** built
 - **Changed on 2026-12-26:** the text for `reservations.copy_on_shelf` is removed, because brief 023 no longer refuses a reservation while a copy is on the shelf (brief 023, decision 3). A patron can now reserve such a title from the bot, and the reminder of step 11 tells the patron when staff have set the copy aside.
 - **Changed on 2026-12-27:** `/reservation` shows the state of each reservation, and the answer to "Reserve this book" gives the patron's place in the queue (steps 6 and 9; tundx, 2026-12-27). A reservation that waits in the queue shows no date, because it does not expire.
+- **Changed on 2026-12-28:** the bot tells a registered patron at once when staff check a book out or in, when a reserved book is ready for collection, when staff cancel or place a reservation, and when the patron's place in a queue moves up (step 13; tundx, 2026-12-28). The ready reminder of step 11 gives the last day for collection. For the notices, `Minioasis.Application` gains one notification port, so the bot is no longer entirely self-contained (part 3, "Where the rules live").
 - **Size:** normal. The bot renews loans and places reservations in Koha, so it is not small. It is not risky, because each of those writes is one existing use case that either succeeds or changes nothing, and the patron can simply send the command again.
 - **Changes data in Koha:** yes, through the existing use cases `RenewLoanUseCase` and `PlaceReservationUseCase` only. The bot stores nothing in Koha.
 
 ## 1. Goal
 
-Patrons can use a Telegram bot to see their loans, renew them, see and place reservations, search the catalogue, and receive daily reminders, so that the old system's bot can be retired. The bot is a temporary stand-in for a public website, so it is kept as simple as possible.
+Patrons can use a Telegram bot to see their loans, renew them, see and place reservations, search the catalogue, receive daily reminders, and receive a notice as soon as staff change one of their loans or reservations, so that the old system's bot can be retired. The bot is a temporary stand-in for a public website, so it is kept as simple as possible.
 
 ## 2. What patrons do and see
 
@@ -43,9 +44,21 @@ The bot behaves like the old system's bot (`MinioasisBot.java`, the hotfixed ver
 10. `/settings` shows the reminder setting and the commands `/reminder_on` and `/reminder_off`, which switch the daily loan reminder on or off and answer "Reminder ON" or "Reminder OFF".
 11. Every day at 21:00 sharp, at the library's local time (`MINIOASIS_TIME_ZONE`), the bot sends three reminders, in this order:
     - To each registered patron with the reminder switched on, the loans that are overdue or due within `MINIOASIS_TELEGRAM_REMINDER_DAYS` days (3 if unset), with "Reminder: books not yet due can be renewed with /renew. Overdue books cannot be renewed; please return them to the library."
-    - To each registered patron with a reservation ready for collection, "Your reservation <title> is ready for collection." This is sent every day while the reservation stays ready.
+    - To each registered patron with a reservation ready for collection, "Your reservation <title> is ready for collection until <last day>." This is sent every day while the reservation stays ready.
     - To each registered patron whose membership expires in exactly 14 or exactly 7 days, "Your membership <card number> expires on <date>."
 12. When Koha cannot be reached, a command receives "The library system is not available. Please try again later." A failed reminder run is logged and tried again the next day.
+13. As soon as staff finish one of the actions below, the bot sends a notice to every chat registered for the patron concerned. Notices are always sent: `/reminder_off` does not stop them, and there is no other switch (tundx, 2026-12-28).
+
+    | Staff action | Who receives it | Notice |
+    | --- | --- | --- |
+    | Check out a book | The borrower | "Checked out: {title}. Due {due date}." |
+    | Check in a book | The patron who had the book | "Checked in: {title}." |
+    | A check-in, or the button "Set aside", sets a copy aside for a reservation | The patron who reserved it | "Your reservation {title} is ready for collection until {last day}." |
+    | Cancel a reservation | The patron who reserved | "Your reservation {title} was cancelled." |
+    | Place a reservation on the staff screen | The patron who reserved | "Reserved: {title}. You are number {n} in the queue." when it waits in the queue, otherwise "Reserved: {title}." |
+    | Any action above that takes a reservation out of a title's queue (rule 7) | Each other patron who still waits for that title | "Your reservation {title}: you are now number {n} in the queue." |
+
+    A reservation placed in the bot receives only the answer of step 9, not a second notice. A renewal by staff, marking a book lost, and an uncollected reservation that Koha cancels overnight send no notice. The patron knows the last day for collection from the ready notice and from the reminder of step 11 (tundx, 2026-12-28).
 
 ## 3. The API and the rules
 
@@ -54,11 +67,12 @@ The bot adds no HTTP route, and `contracts/minioasis.openapi.json` does not chan
 **Koha operations**, all through Application:
 - Read, all existing: search patrons by card number and by expiry date (`SearchPatronsUseCase`), get a patron (`GetPatronUseCase`), list a patron's loans (`ListPatronLoansUseCase`), list a patron's reservations (`ListPatronReservationsUseCase`), list ready reservations (`ListReadyReservationsUseCase`), search titles (`SearchTitlesUseCase`), get a title with its copies (`GetTitleUseCase`), and read a cover (`GetTitleCoverUseCase`).
 - Write, all existing: renew a loan (`RenewLoanUseCase`), place a reservation (`PlaceReservationUseCase`).
+- The notices of step 13 need no new Koha call where the use case already holds the answer. The queue notices read the title's reservations after the action, with the existing read of `ITitleShelfGateway`, in the background, so that the staff action does not wait for that read. No new Koha code is needed.
 - The loan reminder of step 11 reads the loans of each registered patron, one patron at a time, with `ListPatronLoansUseCase`. This costs one Koha call per registered patron each night, and it needs no new Koha code.
 
-**Logging.** The bot logs the chat id, the patron's card number when the chat is registered, the command name, and the outcome (tundx, 2026-12-17). It never logs a mobile, a name, or the text of a message.
+**Logging.** The bot logs the chat id, the patron's card number when the chat is registered, the command name, and the outcome (tundx, 2026-12-17). It never logs a mobile, a name, or the text of a message. For a notice of step 13, it logs the chat id, the card number, the kind of notice, and the outcome.
 
-**Where the rules live.** The bot is self-contained: deleting the project `Minioasis.Telegram`, its line in the backend's startup, and its settings removes every piece of the bot (tundx, 2026-12-17). Every library rule, such as whether a loan may be renewed or a title reserved, stays in `Minioasis.Application`, and the bot reuses those use cases unchanged. This brief adds nothing to `Minioasis.Application`, `Minioasis.Koha`, or `Minioasis.Files`. The rules about Telegram itself are in `Minioasis.Telegram`: the chat links in the SQLite file, the registration check (rule 1), which patron a chat acts for (rule 3), and who receives each reminder of step 11.
+**Where the rules live.** The bot is self-contained except for one notification port: deleting the project `Minioasis.Telegram`, its line in the backend's startup, and its settings removes every piece of the bot except that port in `Minioasis.Application`, whose default implementation does nothing (tundx, 2026-12-17 and 2026-12-28). After a successful check-out, check-in, set-aside, cancellation, or placement of a reservation, the use case tells the port what happened, to which patron, and for which title; it knows nothing about Telegram. `Minioasis.Telegram` implements the port and decides which chats receive a notice. Every library rule, such as whether a loan may be renewed or a title reserved, stays in `Minioasis.Application`, and the bot reuses those use cases. This brief adds nothing to `Minioasis.Koha` or `Minioasis.Files`. The rules about Telegram itself are in `Minioasis.Telegram`: the chat links in the SQLite file, the registration check (rule 1), which patron a chat acts for (rule 3), and who receives each reminder of step 11.
 
 **Rules the backend enforces:**
 
@@ -68,6 +82,7 @@ The bot adds no HTTP route, and `contracts/minioasis.openapi.json` does not chan
 4. Renewal and reservation follow exactly the rules of the staff screens, because the bot uses the same use cases.
 5. Chat ids are 64-bit integers (`long`) everywhere.
 6. Text that comes from Koha, such as a title, is escaped before it is sent, so that a title with `*`, `_`, or `<` cannot break a message.
+7. A reservation leaves its title's queue when it is set aside, cancelled, or filled by a check-out. Koha then moves every reservation behind it up one place: `ModReserveAffect` (set aside), `Koha::Hold->cancel`, and `Koha::Hold->fill` each call `C4::Reserves::FixPriority` for the title (Koha 26.11 source). A ready reservation has no place in the queue, so collecting or losing it moves nobody up. Only the patrons whose place changed receive the queue notice of step 13. The build confirms this behavior on the test Koha.
 
 **Patron texts for refusal codes.** The bot holds these texts itself, because the texts of `errors.en.json` address staff. Any other code gives "Please contact the library."
 
@@ -89,7 +104,7 @@ The bot adds no HTTP route, and `contracts/minioasis.openapi.json` does not chan
 | Decision | Who and why |
 | --- | --- |
 | The bot runs inside the backend's process, as a hosted service that the backend starts only when `MINIOASIS_TELEGRAM_BOT_TOKEN` is set. | tundx, 2026-12-17. This is the simplest deployment, and the bot reuses the existing use cases. |
-| The bot and its storage are a new project, `Minioasis.Telegram`, which owns everything about Telegram. The bot is one file, `MinioasisBot.cs`. `Minioasis.Telegram` calls only existing use cases of `Minioasis.Application` and keeps its SQLite file to itself, so that removing the project leaves no bot code anywhere else. | tundx, 2026-12-17: all traffic passes through `Minioasis.Application` (hexagonal architecture), with one bot file and few helper classes. |
+| The bot and its storage are a new project, `Minioasis.Telegram`, which owns everything about Telegram. The bot is one file, `MinioasisBot.cs`. `Minioasis.Telegram` calls only use cases of `Minioasis.Application` and keeps its SQLite file to itself, so that removing the project leaves no bot code anywhere else, except the notification port of part 3, which then does nothing. | tundx, 2026-12-17: all traffic passes through `Minioasis.Application` (hexagonal architecture), with one bot file and few helper classes. tundx, 2026-12-28: the port for the notices of step 13. |
 | The chat links are kept in one SQLite file, not in Koha. | tundx, 2026-12-17: "Do not touch my Koha"; SQLite chosen over PostgreSQL because one small table does not justify a database server. |
 | The table is `telegram_chat`: `chat_id` (integer, primary key), `patron_id` (the Koha patron number, integer), `reminder` (0 or 1, default 1), `registered_at` (ISO 8601 text, in UTC). The bot creates it when the file is new. | Coordinator. The patron number does not change when a card number is reissued. tundx copies the old `telegram_user` rows into this table before the test week, mapping each card key to its patron number. |
 | New packages: `Telegram.Bot` 22.x and `Microsoft.Data.Sqlite`. No Entity Framework. | tundx chose `Telegram.Bot` on 2026-12-17. Plain SQL needs no ORM for one table. |
@@ -97,6 +112,8 @@ The bot adds no HTTP route, and `contracts/minioasis.openapi.json` does not chan
 | The bot fetches messages with `getUpdates` (long polling). It also calls `sendMessage`, `editMessageText`, `sendPhoto` (multipart upload), and `answerCallbackQuery`. | Long polling needs no public address, which suits a backend that listens on localhost only. tundx's proxy must answer these five methods. `sendPhoto` names the file `attach://0` in the field `photo` and sends it as the part `0`. The proxy should hold `getUpdates` open for the request's `timeout`, or the bot asks again without pause. The token must have the form `<digits>:<text>`, or `Telegram.Bot` refuses it. |
 | New settings: `MINIOASIS_TELEGRAM_BOT_TOKEN`, `MINIOASIS_TELEGRAM_API_URL`, `MINIOASIS_TELEGRAM_DB_PATH` (required when the token is set), and `MINIOASIS_TELEGRAM_REMINDER_DAYS`. `docs/deploying.md` gains a volume for the SQLite file. | Coordinator. They follow the existing `MINIOASIS_` names. |
 | Messages use Telegram's HTML formatting with escaping (rule 6), not the old bot's Markdown. | Coordinator. A title that contains `_` made the old bot's message fail. |
+| Staff actions tell the bot through a port in `Minioasis.Application`, rather than the bot asking Koha for changes every minute. | tundx, 2026-12-28. Koha's log has no reservation events, so the bot would have to read every registered patron's reservations every minute: notices would come late, Koha would get many calls, and the code would be much larger. |
+| Notices are sent in the background. The staff action does not wait for Telegram, and staff never see a Telegram failure. A notice that is waiting when the backend stops is lost. | Coordinator. Staff work must not slow down or fail because of the bot. A lost notice costs little, because the patron can see every loan and reservation with `/due` and `/reservation`. |
 | Standard cover photos are WebP and are sent as they are. | Telegram's acceptance of WebP through `sendPhoto` is not proven. Step 8 falls back to text if the upload fails. |
 
 **Known risk, accepted with this brief.** Anyone on Telegram can message the bot, and `reg#` attempts are not limited. Someone who knows a patron's mobile could try card numbers until one matches, and then see that patron's loans and reservations. The old bot has the same risk. `CLAUDE.md`, section 2, names the bot as the one exception to "no anonymous users".
@@ -112,6 +129,7 @@ The bot adds no HTTP route, and `contracts/minioasis.openapi.json` does not chan
 - **Renew.** Each loan is renewed by its own call. If Koha fails half-way, some loans are renewed and the rest are not. The patron sees which loans were renewed and may send `/renew` again. A loan renewed twice is refused by the renewal rules when no renewal is left, as on the staff screens.
 - **Reserve.** One call places the reservation or does nothing. A second press of the button receives the refusal of `PlaceReservationUseCase` if a reservation already exists.
 - **Register.** The link is saved only after the match succeeds. If the save fails, the patron receives "Registration failed. Please try again later." and may register again.
+- **Notices.** A staff action that fails sends no notice. Each notice is sent once. If Koha fails while the bot reads a title's queue, the queue notices for that action are not sent and the failure is logged; the staff action has already succeeded.
 - **Telegram fails.** If a message cannot be sent, the bot logs the failure and continues with the next message. A reminder that could not be sent is not repeated that day.
 
 ## Acceptance
