@@ -1,3 +1,4 @@
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
@@ -12,6 +13,7 @@ using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Reservations.UseCases;
@@ -46,6 +48,28 @@ public sealed class PlaceReservationUseCaseTests
         Assert.Equal(42, gateway.LastPatronId!.Value);
         Assert.Equal(977, gateway.LastTitleId!.Value);
         Assert.Equal(1, gateway.Writes);
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_reservation_that_staff_place_is_announced_with_its_place_in_the_queue()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(new FakeGetPatronGateway(Patron), Gateway(), "42", "977", notices: notices);
+
+        var notice = Assert.Single(Assert.Single(notices.Actions));
+        Assert.Equal(new PatronNotice.ReservationPlaced(ReservationRecords.Patron(42), Patron.CardNumber, "The Little Prince", 2), notice);
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_reservation_that_the_patron_places_in_the_bot_is_not_announced_again()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        var result = await ExecuteAsync(new FakeGetPatronGateway(Patron), Gateway(), "42", "977", notices: notices, placedByPatron: true);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(notices.Actions);
     }
 
     [Theory]
@@ -329,7 +353,9 @@ public sealed class PlaceReservationUseCaseTests
         FakePlaceReservationGateway gateway,
         string patronId,
         string? titleId,
-        PatronStanding? standing = null) =>
-        new PlaceReservationUseCase(patrons, standing ?? PatronStandings.Of(), gateway, gateway)
-            .ExecuteAsync(new PlaceReservationRequest(patronId, titleId), TestContext.Current.CancellationToken);
+        PatronStanding? standing = null,
+        RecordingPatronNoticeGateway? notices = null,
+        bool placedByPatron = false) =>
+        new PlaceReservationUseCase(patrons, standing ?? PatronStandings.Of(), gateway, gateway, notices ?? new RecordingPatronNoticeGateway())
+            .ExecuteAsync(new PlaceReservationRequest(patronId, titleId, placedByPatron), TestContext.Current.CancellationToken);
 }

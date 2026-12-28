@@ -1,3 +1,5 @@
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
@@ -23,13 +25,16 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// before anything is written: the patron (rule 2; brief 030, rule 3, which also reads the deposit and the balance), the
 /// title's copies (rule 3), and the title's current reservations (rule 4). A copy on the shelf does not stop the
 /// reservation (decision 3); the same reads tell whether there is one. The gateway then makes the one write, which is
-/// never repeated (part 5; EX-010). The Telegram bot uses this use case too (brief 038, rule 4).
+/// never repeated (part 5; EX-010). The Telegram bot uses this use case too (brief 038, rule 4). A reservation that
+/// staff placed is announced to the patron; one that the patron placed in the bot is not, because the bot's answer
+/// already tells the patron (brief 038, step 13).
 /// </remarks>
 public sealed class PlaceReservationUseCase(
     IGetPatronGateway patrons,
     PatronStanding standing,
     ITitleShelfGateway shelf,
-    IPlaceReservationGateway reservations) : IUseCase<PlaceReservationRequest, PlacedReservationResponse>
+    IPlaceReservationGateway reservations,
+    IPatronNoticeGateway notices) : IUseCase<PlaceReservationRequest, PlacedReservationResponse>
 {
     public async Task<ApplicationResult<PlacedReservationResponse>> ExecuteAsync(
         PlaceReservationRequest request,
@@ -88,9 +93,17 @@ public sealed class PlaceReservationUseCase(
         if (placed.IsPlaced)
         {
             var copyOnShelf = copies.Copies.Any(copy => ReservationRules.IsOnShelf(copy, titleReservations));
-            return ApplicationResult<PlacedReservationResponse>.Success(PlacedReservationResponse.From(
-                ReservationRules.ToResponse(placed.Reservation, copies.Title),
-                copyOnShelf));
+            var response = ReservationRules.ToResponse(placed.Reservation, copies.Title);
+            if (!request.PlacedByPatron)
+            {
+                notices.Send([new PatronNotice.ReservationPlaced(
+                    patronId,
+                    patron.CardNumber,
+                    response.Title,
+                    response.State == ReservationStates.Queued ? response.QueuePosition : null)]);
+            }
+
+            return ApplicationResult<PlacedReservationResponse>.Success(PlacedReservationResponse.From(response, copyOnShelf));
         }
 
         return placed.Outcome switch

@@ -7,12 +7,15 @@ using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.LostLoans.UseCases;
 using Minioasis.Application.Memberships.UseCases;
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Adapters;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
 using Minioasis.Application.Renewals.UseCases;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.UseCases;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Minioasis.Application.Titles.UseCases;
 using Xunit;
 
@@ -233,6 +236,17 @@ public sealed class ApplicationServiceCollectionExtensionsTests
 
         Assert.Same(TimeProvider.System, Assert.Single(plain, service => service.ServiceType == typeof(TimeProvider)).ImplementationInstance);
         Assert.IsType<Loans.TestDoubles.FixedTimeProvider>(Assert.Single(withClock, service => service.ServiceType == typeof(TimeProvider)).ImplementationInstance);
+    }
+
+    [Fact]
+    public void Registers_the_notification_port_that_sends_nothing_unless_another_is_registered()
+    {
+        var plain = new ServiceCollection().AddApplication();
+        var withBot = new ServiceCollection().AddSingleton<IPatronNoticeGateway>(new RecordingPatronNoticeGateway()).AddApplication();
+
+        var descriptor = Assert.Single(plain, service => service.ServiceType == typeof(IPatronNoticeGateway));
+        Assert.Equal((typeof(SilentPatronNoticeAdapter), ServiceLifetime.Singleton), (descriptor.ImplementationType, descriptor.Lifetime));
+        Assert.IsType<RecordingPatronNoticeGateway>(Assert.Single(withBot, service => service.ServiceType == typeof(IPatronNoticeGateway)).ImplementationInstance);
     }
 
     private static bool IsUseCaseInterface(Type type) =>

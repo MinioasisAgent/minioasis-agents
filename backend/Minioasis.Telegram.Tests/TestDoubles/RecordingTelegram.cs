@@ -7,8 +7,9 @@ namespace Minioasis.Telegram.Tests.TestDoubles;
 
 /// <summary>
 /// Telegram's server as a handler double: it records each call's method and JSON body, and answers as Telegram does, with
-/// a new message id, from 1, for each message sent. It refuses every message to a chat in <see cref="Refused"/>, as
-/// Telegram does when the patron has blocked the bot.
+/// a new message id, from 1, for each message sent. It holds each getUpdates call open for 30 seconds, as a long poll
+/// without new messages. It refuses every message to a chat in <see cref="Refused"/>, as Telegram does when the patron
+/// has blocked the bot.
 /// </summary>
 internal sealed class RecordingTelegram : HttpMessageHandler
 {
@@ -46,6 +47,12 @@ internal sealed class RecordingTelegram : HttpMessageHandler
                     Encoding.UTF8,
                     "application/json"),
             };
+        }
+
+        if (method == "getUpdates")
+        {
+            // Telegram holds a long poll open while no message arrives; the bot's test runs end it by stopping the bot.
+            await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
         }
 
         var result = method switch

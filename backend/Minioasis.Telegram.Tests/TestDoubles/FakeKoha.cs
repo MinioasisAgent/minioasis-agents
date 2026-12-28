@@ -57,6 +57,21 @@ internal sealed class FakeKoha :
     /// <summary>The current reservations of each patron, by patron id; a patron not named here has none.</summary>
     public Dictionary<int, List<StoredReservation>> Reservations { get; } = [];
 
+    /// <summary>The current reservations of each title, of every patron, by title id; a title not named here has none.</summary>
+    public Dictionary<int, List<StoredReservation>> TitleReservations { get; } = [];
+
+    /// <summary>When true, the read of a title's reservations fails because Koha cannot be reached.</summary>
+    public bool TitleReservationsFail
+    {
+        get; set;
+    }
+
+    /// <summary>How often a title's reservations were read.</summary>
+    public int TitleReservationReads
+    {
+        get; private set;
+    }
+
     /// <summary>The titles that every title search finds.</summary>
     public List<FoundTitle> Titles { get; } = [];
 
@@ -75,13 +90,13 @@ internal sealed class FakeKoha :
         get; set;
     }
 
-    /// <summary>When true, a reservation fails because Koha cannot be reached.</summary>
     /// <summary>Whether the one copy of every title is on the shelf rather than checked out.</summary>
     public bool CopyOnShelf
     {
         get; set;
     }
 
+    /// <summary>When true, a reservation fails because Koha cannot be reached.</summary>
     public bool PlacementFails
     {
         get; set;
@@ -96,7 +111,7 @@ internal sealed class FakeKoha :
         get; set;
     }
 
-    /// <summary>When set, the read of a patron throws it, as an unexpected failure would.</summary>
+    /// <summary>When set, the read of a patron and the list of ready reservations throw it, as an unexpected failure would.</summary>
     public Exception? Throws
     {
         get; set;
@@ -182,6 +197,11 @@ internal sealed class FakeKoha :
     public Task<ListedPage<ReadyReservation>> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken)
     {
         ThrowIfUnavailable();
+        if (Throws is not null)
+        {
+            throw Throws;
+        }
+
         return Task.FromResult(new ListedPage<ReadyReservation>(Ready.Count, [.. Ready.Skip((page.Number - 1) * page.Size).Take(page.Size)]));
     }
 
@@ -217,8 +237,16 @@ internal sealed class FakeKoha :
         return Task.FromResult<TitleCopies?>(new TitleCopies("Title", [new TitleCopy(itemId!, 0, 0, 0, !CopyOnShelf, "MO-1")]));
     }
 
-    public Task<IReadOnlyList<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<StoredReservation>>([]);
+    public Task<IReadOnlyList<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken)
+    {
+        TitleReservationReads++;
+        if (TitleReservationsFail)
+        {
+            throw KohaUnavailable();
+        }
+
+        return Task.FromResult<IReadOnlyList<StoredReservation>>(TitleReservations.GetValueOrDefault(titleId.Value) ?? []);
+    }
 
     public Task<PlaceReservationGatewayResult> PlaceReservationAsync(PatronId patronId, TitleId titleId, CancellationToken cancellationToken)
     {

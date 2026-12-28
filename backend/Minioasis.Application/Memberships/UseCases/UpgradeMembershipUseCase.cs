@@ -4,6 +4,8 @@ using Minioasis.Application.Memberships.Errors;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
@@ -17,11 +19,13 @@ namespace Minioasis.Application.Memberships.UseCases;
 /// Upgrades a patron's membership (brief 029, rules 1 to 5), and refuses a terminated patron (brief 030, rule 4). Every check is made before the first write, and the guard
 /// of rule 4 compares the amount and the expiration date that the dialog showed with the calculation. The writes are
 /// a charge of the amount, the new category, and a payment for that charge, in this order; after a write fails, no
-/// further write is made (part 5).
+/// further write is made (part 5). Only an upgrade that made every write is announced to the patron (brief 038, step
+/// 13).
 /// </summary>
 public sealed class UpgradeMembershipUseCase(
     MembershipReader reader,
     IMembershipGateway memberships,
+    IPatronNoticeGateway notices,
     LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, UpgradeResponse>
 {
     public async Task<ApplicationResult<UpgradeResponse>> ExecuteAsync(
@@ -117,21 +121,20 @@ public sealed class UpgradeMembershipUseCase(
             return Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.PatronType);
         }
 
-        if (charge is null)
+        if (charge is not null)
         {
-            return Answer(quote, MembershipPayment.None, stoppedAt: null);
+            try
+            {
+                await memberships.RecordPaymentAsync(patronId, charge, quote.Amount, cancellationToken);
+            }
+            catch (KohaFailedException)
+            {
+                return Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.Payment);
+            }
         }
 
-        try
-        {
-            await memberships.RecordPaymentAsync(patronId, charge, quote.Amount, cancellationToken);
-        }
-        catch (KohaFailedException)
-        {
-            return Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.Payment);
-        }
-
-        return Answer(quote, MembershipPayment.Recorded, stoppedAt: null);
+        notices.Send([new PatronNotice.MembershipUpgraded(patronId, quote.PatronTypeName, quote.Amount, quote.ExpiryDate)]);
+        return Answer(quote, charge is null ? MembershipPayment.None : MembershipPayment.Recorded, stoppedAt: null);
     }
 
     private static ApplicationResult<UpgradeResponse> Answer(UpgradeOptionResponse quote, MembershipPayment payment, UpgradeStep? stoppedAt) =>

@@ -1,3 +1,4 @@
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Responses;
@@ -8,6 +9,7 @@ using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Minioasis.Application.Titles.Models;
 using Xunit;
 
@@ -141,6 +143,38 @@ public sealed class SetAsideCopyUseCaseTests
         Assert.Empty(gateway.Writes);
     }
 
+    [Fact]
+    public async Task Brief_038_step_13_the_reader_is_told_and_the_places_behind_the_readers_reservation_move_up()
+    {
+        var gateway = Gateway(ReservationRecords.Copy(1012, checkedOut: false), SetAsideCopyGatewayResult.SetAsideFor(Mei));
+        var shelf = Shelf(
+            ReservationRecords.Reservation(29, patronId: 7, priority: 1, suspended: true),
+            ReservationRecords.Reservation(30, patronId: 42, priority: 2),
+            ReservationRecords.Reservation(31, patronId: 8, priority: 3));
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(gateway, shelf, "MO-1012", notices);
+
+        var title = TitleId.TryCreate(977, out var titleId) ? titleId : throw new InvalidOperationException();
+        Assert.Equal(
+            [
+                new PatronNotice.ReadyForCollection(ReservationRecords.Patron(42), "1043", title, Title: null, LastDay: null),
+                new PatronNotice.QueueMoved(title, Title: null, FromPlace: 2, ToPlace: null),
+            ],
+            Assert.Single(notices.Actions));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_copy_that_was_not_set_aside_sends_no_notice()
+    {
+        var gateway = Gateway(ReservationRecords.Copy(1012, checkedOut: false), SetAsideCopyGatewayResult.NotSetAside);
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(gateway, Shelf(ReservationRecords.Reservation(30)), "MO-1012", notices);
+
+        Assert.Empty(notices.Actions);
+    }
+
     private static FakeSetAsideCopyGateway Gateway(TitleCopy copy, SetAsideCopyGatewayResult result) =>
         new(new CopyOfTitle(TitleId.TryCreate(977, out var titleId) ? titleId : throw new InvalidOperationException(), copy), result);
 
@@ -154,7 +188,8 @@ public sealed class SetAsideCopyUseCaseTests
     private static Task<ApplicationResult<SetAsideCopyResponse>> ExecuteAsync(
         FakeSetAsideCopyGateway gateway,
         FakeTitleShelfGateway shelf,
-        string? barcode) =>
-        new SetAsideCopyUseCase(gateway, shelf)
+        string? barcode,
+        RecordingPatronNoticeGateway? notices = null) =>
+        new SetAsideCopyUseCase(gateway, shelf, notices ?? new RecordingPatronNoticeGateway())
             .ExecuteAsync(new SetAsideCopyRequest(barcode), TestContext.Current.CancellationToken);
 }
