@@ -68,6 +68,28 @@ public sealed class ListPatronAccountUseCaseTests
         Assert.Equal(stillOnLoan, Assert.Single(result.Value!.Charges).StillOnLoan);
     }
 
+    [Fact]
+    public async Task Rule_9_each_charge_carries_the_loan_it_comes_from_or_none()
+    {
+        var loan = new ChargeLoan(
+            DateTimeOffset.Parse("2026-11-20T09:00:00+08:00", CultureInfo.InvariantCulture),
+            DateTimeOffset.Parse("2026-12-04T23:59:00+08:00", CultureInfo.InvariantCulture),
+            null);
+        var account = new FakePatronAccountGateway
+        {
+            Charges = new ListedPage<AccountCharge>(
+                2,
+                [
+                    FakePatronAccountGateway.ChargeOf("OVERDUE", 1.5m, 1.5m, id: 153, itemId: 232) with { Loan = loan },
+                    FakePatronAccountGateway.ChargeOf("ACCOUNT", 10m, 0m, id: 154),
+                ]),
+        };
+
+        var result = await ListChargesAsync(account, "1", "20");
+
+        Assert.Equal([loan, null], result.Value!.Charges.Select(charge => charge.Loan));
+    }
+
     [Theory]
     [InlineData("PAYMENT", "payment")]
     [InlineData("WRITEOFF", "waiver")]

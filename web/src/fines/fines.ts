@@ -1,7 +1,7 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { shownData, type Loaded } from "@/lib/load";
-import { dateTimeText } from "@/lib/dateTime";
+import { dateOfDateTime, dateTimeText } from "@/lib/dateTime";
 import { titlePageLink, type LinkCell } from "@/lib/links";
 import { formatCount } from "@/lib/paging";
 import { dash, sumOfAmounts } from "@/patrons/display";
@@ -232,6 +232,14 @@ export interface ChargeRow {
   book: LinkCell;
   /** The title, for the dialog "Waive charge"; null when the charge names no book or the book was deleted. */
   title: string | null;
+  /**
+   * The dates of the loan that the charge comes from, `YYYY-MM-DD` in the
+   * library's time (step 8). All three are empty when the charge comes from
+   * no loan, and "Checked in" is empty while the book is on loan.
+   */
+  checkedOut: string;
+  due: string;
+  checkedIn: string;
   amount: string;
   owed: string;
   owedAmount: number;
@@ -255,6 +263,7 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
         title === null ? dash : `${title} (${shown(charge.barcode)})`,
       ),
       title,
+      ...loanDates(charge.loan),
       amount: formatAmount(charge.amount),
       owed: charge.owed > 0 ? formatAmount(charge.owed) : "Settled",
       owedAmount: charge.owed,
@@ -262,6 +271,20 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
       stillOnLoan: charge.stillOnLoan,
     };
   });
+}
+
+function loanDates(
+  loan: Charge["loan"],
+): Pick<ChargeRow, "checkedOut" | "due" | "checkedIn"> {
+  if (loan === null) {
+    return { checkedOut: "", due: "", checkedIn: "" };
+  }
+  return {
+    checkedOut: dateOfDateTime(loan.checkoutDate),
+    due: dateOfDateTime(loan.dueDate),
+    checkedIn:
+      loan.checkinDate === null ? "" : dateOfDateTime(loan.checkinDate),
+  };
 }
 
 /** One row of "Payments and waivers" (step 9). */

@@ -61,13 +61,14 @@ public sealed class KohaPatronAccountAdapterTests
     [Fact]
     public async Task Rule_8_and_brief_052_rule_1_reads_a_page_of_debits_in_kohas_order_and_the_books_that_the_page_names()
     {
-        using var host = new KohaTestHost(api: (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("/items", StringComparison.Ordinal)
-            ? KohaLoans.Items(KohaLoans.Item(232))
-            : WithTotal(KohaResponses.Json(HttpStatusCode.OK, new JsonArray(
+        using var host = new KohaTestHost(api: ChargesWith(
+            new JsonArray(
                 Debit(166, "OVERDUE", 1.5m, 1.5m, itemId: 232),
                 Debit(167, "LOST", 20m, 0m, itemId: 300),
                 Debit(168, "MANUAL", 3m, 3m, itemId: 232),
-                Debit(169, "ACCOUNT", 10m, 0m, itemId: null)).ToJsonString()), 31)));
+                Debit(169, "ACCOUNT", 10m, 0m, itemId: null)),
+            31,
+            KohaLoans.Items(KohaLoans.Item(232))));
 
         var result = await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(2, 4), Token);
 
@@ -79,7 +80,7 @@ public sealed class KohaPatronAccountAdapterTests
         Assert.Equal((300, (int?)null, (string?)null, (string?)null), (result.Entries[1].ItemId, result.Entries[1].TitleId, result.Entries[1].Title, result.Entries[1].Barcode));
         Assert.Equal(((int?)null, (int?)null, (string?)null), (result.Entries[3].ItemId, result.Entries[3].TitleId, result.Entries[3].Title));
 
-        Assert.Equal(2, host.Api.Requests.Count);
+        Assert.Equal(4, host.Api.Requests.Count);
         Assert.Equal(
             "https://koha.test/api/v1/patrons/42/account/debits?_page=2&_per_page=4&_order_by=-amount_outstanding,-date,-account_line_id",
             host.Api.Requests[0].Uri.AbsoluteUri);
@@ -159,13 +160,91 @@ public sealed class KohaPatronAccountAdapterTests
     [Fact]
     public async Task Brief_052_rule_1_a_charge_whose_book_has_no_title_names_no_title_number()
     {
-        using var host = new KohaTestHost(api: (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("/items", StringComparison.Ordinal)
-            ? KohaLoans.Items(KohaLoans.Item(232, title: null))
-            : WithTotal(KohaResponses.Json(HttpStatusCode.OK, new JsonArray(Debit(166, "OVERDUE", 1.5m, 1.5m, itemId: 232)).ToJsonString()), 1)));
+        using var host = new KohaTestHost(api: ChargesWith(
+            new JsonArray(Debit(166, "OVERDUE", 1.5m, 1.5m, itemId: 232)),
+            1,
+            KohaLoans.Items(KohaLoans.Item(232, title: null))));
 
         var charge = Assert.Single((await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(1, 20), Token)).Entries);
 
         Assert.Equal(((int?)null, (string?)null, "MO-0001"), (charge.TitleId, charge.Title, charge.Barcode));
+    }
+
+    [Fact]
+    public async Task Rule_9_finds_for_each_charge_the_patrons_latest_loan_of_its_item_not_after_the_charge()
+    {
+        using var host = new KohaTestHost(api: ChargesWith(
+            new JsonArray(
+                Debit(166, "OVERDUE", 1.5m, 1.5m, itemId: 232, date: "2026-12-11T10:39:26+08:00"),
+                Debit(167, "PROCESSING", 2m, 2m, itemId: 300, date: "2026-12-06T09:00:00+08:00"),
+                Debit(168, "ACCOUNT", 10m, 0m, itemId: null),
+                Debit(169, "PROCESSING", 2m, 2m, itemId: 400, date: "2026-12-01T09:00:00+08:00"),
+                Debit(170, "LOST", 20m, 20m, itemId: 500)),
+            5,
+            KohaLoans.Items(KohaLoans.Item(232)),
+            stillOut: new JsonArray(
+                Checkout(232, "2026-12-12T09:00:00+08:00", "2026-12-26T23:59:00+08:00"),
+                Checkout(300, "2026-12-06T09:00:00+08:00", "2026-12-20T23:59:00+08:00"),
+                Checkout(400, "2026-12-02T09:00:00+08:00", "2026-12-16T23:59:00+08:00")),
+            returned: new JsonArray(
+                Checkout(232, "2026-11-01T09:00:00+08:00", "2026-11-15T23:59:00+08:00", "2026-11-14T16:00:00+08:00"),
+                Checkout(232, "2026-11-20T09:00:00+08:00", "2026-12-04T23:59:00+08:00", "2026-12-11T10:39:26+08:00"),
+                Checkout(300, "2026-11-01T09:00:00+08:00", "2026-11-15T23:59:00+08:00", "2026-11-15T10:00:00+08:00"))));
+
+        var result = await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(1, 20), Token);
+
+        // 166: the returned loan of 20 November, not the older one and not the loan that began after the charge.
+        Assert.Equal(
+            new ChargeLoan(At("2026-11-20T09:00:00+08:00"), At("2026-12-04T23:59:00+08:00"), At("2026-12-11T10:39:26+08:00")),
+            result.Entries[0].Loan);
+        Assert.Equal(TimeSpan.FromHours(8), result.Entries[0].Loan!.DueDate.Offset);
+        // 167: the loan still out, which began at the same second as the charge, has no check-in.
+        Assert.Equal(new ChargeLoan(At("2026-12-06T09:00:00+08:00"), At("2026-12-20T23:59:00+08:00"), null), result.Entries[1].Loan);
+        // 168 names no item; 169's only loan began after it; 170's item has no loan of the patron.
+        Assert.Equal([null, null, null], result.Entries.Skip(2).Select(charge => charge.Loan));
+
+        var checkouts = host.Api.Requests.Where(request => request.Uri.AbsolutePath == "/api/v1/checkouts").ToList();
+        Assert.Equal(2, checkouts.Count);
+        Assert.All(checkouts, request =>
+        {
+            var query = System.Web.HttpUtility.ParseQueryString(request.Uri.Query);
+            Assert.Equal("""{"patron_id":42,"item_id":[232,300,400,500]}""", query["q"]);
+            Assert.Equal("-1", query["_per_page"]);
+        });
+        Assert.Equal(
+            [null, "true"],
+            checkouts.Select(request => System.Web.HttpUtility.ParseQueryString(request.Uri.Query)["checked_in"]));
+    }
+
+    public static TheoryData<string, bool, HttpStatusCode, string, string> UnusableLoanReads => new()
+    {
+        { "loans still out unavailable", false, HttpStatusCode.ServiceUnavailable, "{}", "unavailable" },
+        { "returned loans unavailable", true, HttpStatusCode.ServiceUnavailable, "{}", "unavailable" },
+        { "a loan without a due date", false, HttpStatusCode.OK, """[{"item_id":232,"checkout_date":"2026-12-01T09:00:00+08:00"}]""", "invalid" },
+        { "a returned loan without its check-in", true, HttpStatusCode.OK, """[{"item_id":232,"checkout_date":"2026-12-01T09:00:00+08:00","due_date":"2026-12-15T23:59:00+08:00","checkin_date":null}]""", "invalid" },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnusableLoanReads))]
+    public async Task Rule_9_a_failed_read_of_the_loans_fails_the_whole_list(
+        string name,
+        bool returned,
+        HttpStatusCode status,
+        string json,
+        string failure)
+    {
+        var debits = new JsonArray(Debit(166, "OVERDUE", 1.5m, 1.5m, itemId: 232));
+        using var host = new KohaTestHost(api: (request, cancellationToken) =>
+            request.RequestUri!.AbsolutePath.EndsWith("/checkouts", StringComparison.Ordinal)
+            && (System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["checked_in"] is not null) == returned
+                ? Task.FromResult(KohaResponses.Json(status, json))
+                : ChargesWith(debits, 1, KohaLoans.Items(KohaLoans.Item(232)))(request, cancellationToken));
+
+        var thrown = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(1, 20), Token));
+
+        Assert.True(
+            thrown.Failure == (failure == "unavailable" ? KohaErrorDefinitions.Unavailable : KohaErrorDefinitions.InvalidResponse),
+            name);
     }
 
     [Fact]
@@ -305,17 +384,56 @@ public sealed class KohaPatronAccountAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
-    private static JsonObject Debit(int id, string type, decimal amount, decimal owed, int? itemId, string? status = null, int? checkoutId = null) => new()
+    private static JsonObject Debit(
+        int id,
+        string type,
+        decimal amount,
+        decimal owed,
+        int? itemId,
+        string? status = null,
+        int? checkoutId = null,
+        string date = "2026-12-11T10:39:26+08:00") => new()
+        {
+            ["account_line_id"] = id,
+            ["amount"] = amount,
+            ["amount_outstanding"] = owed,
+            ["date"] = date,
+            ["item_id"] = itemId,
+            ["type"] = type,
+            ["status"] = status,
+            ["checkout_id"] = checkoutId,
+        };
+
+    /// <summary>A checkout as Koha's <c>listCheckouts</c> writes it; a loan still out has a <c>checkin_date</c> of <c>null</c>.</summary>
+    private static JsonObject Checkout(int itemId, string checkoutDate, string dueDate, string? checkinDate = null) => new()
     {
-        ["account_line_id"] = id,
-        ["amount"] = amount,
-        ["amount_outstanding"] = owed,
-        ["date"] = "2026-12-11T10:39:26+08:00",
         ["item_id"] = itemId,
-        ["type"] = type,
-        ["status"] = status,
-        ["checkout_id"] = checkoutId,
+        ["patron_id"] = 42,
+        ["checkout_date"] = checkoutDate,
+        ["due_date"] = dueDate,
+        ["checkin_date"] = checkinDate,
     };
+
+    /// <summary>
+    /// Answers the page of <paramref name="debits"/>, the <paramref name="items"/>, and the loans of the patron, still
+    /// out and returned, which are none unless the test names them.
+    /// </summary>
+    private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> ChargesWith(
+        JsonArray debits,
+        int total,
+        HttpResponseMessage items,
+        JsonArray? stillOut = null,
+        JsonArray? returned = null) =>
+        (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            var path when path.EndsWith("/items", StringComparison.Ordinal) => items,
+            var path when path.EndsWith("/checkouts", StringComparison.Ordinal) => KohaResponses.Json(
+                HttpStatusCode.OK,
+                (System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["checked_in"] is null ? stillOut : returned)?.ToJsonString() ?? "[]"),
+            _ => WithTotal(KohaResponses.Json(HttpStatusCode.OK, debits.ToJsonString()), total),
+        });
+
+    private static DateTimeOffset At(string value) => DateTimeOffset.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
     private static HttpResponseMessage WithTotal(HttpResponseMessage response, int total)
     {
