@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-28
 
 # 023 — Reservations
 
@@ -8,6 +8,7 @@
 - **Changes data in Koha:** yes
 - **Changed on 2026-12-26:** a title can be reserved while a copy is on the shelf, and staff fetch such copies from the list "To fetch from the shelf" (part 2, steps 3 and 11 to 13; part 3, rules 4, 10, and 11; decisions 3 and 10). Every reservation is placed as non-priority, so that it never stops a renewal (rule 5; decision 11).
 - **Changed on 2026-12-27:** staff confirm the cancellation of a reservation by typing "confirm" (brief 014, part 2, step 7) (part 2, step 4).
+- **Changed on 2026-12-28:** a copy whose item type is not for loan cannot be lent (part 3, rule 3), and the ready reservations are ordered by the last day and then by the hold's number. Rule 3 is not built yet.
 - **Related briefs:** 004 (the patron types page), 007 (check out a reserved book), 008 (a returned book is set aside), 010 (the title search), 017 and 020 (the patron's page).
 
 The Koha behavior in this brief comes from Koha's source at `v26.11.00`: `Koha/REST/V1/Holds.pm` (`add`, `delete`), `Koha/REST/V1/Checkins.pm` (`add`), `C4/Reserves.pm` (`CanBookBeReserved`, `CanItemBeReserved`, `CancelExpiredReserves`), `Koha/Hold.pm` (`cancel`, `set_waiting`), and `debian/koha-core.koha-common.cron.daily`. Koha calls a reservation a "hold". This brief calls a book that Koha has set aside for its patron "ready for pickup".
@@ -88,7 +89,7 @@ Step 10 changes `listPatronTypes`, `addPatronType`, and `setPatronTypeLimits`. `
 - `listPatronReservations`: `GET /patrons/{patron_id}/holds` with `x-koha-embed: biblio,item` and `_per_page=-1`. A 404 means `patrons.not_found`.
 - `placeReservation`: the reads `GET /patrons/{patron_id}`, `GET /biblios/{biblio_id}/items` with `x-koha-embed: biblio.title` and `_per_page=-1`, and `GET /holds?biblio_id={id}&_match=exact&_per_page=-1`; then the one write `POST /holds` with `non_priority` `true`. Koha matches a query value as "contains" unless `_match=exact` is sent: on the test Koha (2026-12-26), `biblio_id=8` returned the hold of title 866.
 - `cancelReservation`: the read `GET /patrons/{patron_id}/holds`, where a 404 means `patrons.not_found`; then the one write `DELETE /holds/{hold_id}`.
-- `listReadyReservations`: the read `GET /holds?status=W&_order_by=+expiration_date` with `_page`, `_per_page`, and `x-koha-embed: biblio,item,patron`; the total comes from `X-Total-Count` (`EX-014`).
+- `listReadyReservations`: the read `GET /holds?status=W&_order_by=+expiration_date,+hold_id` with `_page`, `_per_page`, and `x-koha-embed: biblio,item,patron`; the total comes from `X-Total-Count` (`EX-014`).
 - `listReservationsToFetch`: the reads of rule 10.
 - `setAsideCopy`: the reads and the one write of rule 11.
 - Step 10: the rules `reservesallowed` and `holds_pickup_period` are read and written with the other limits, by the requests and the reading rules of brief 004, part 3. A save now sets nine rules.
@@ -99,7 +100,7 @@ Step 10 changes `listPatronTypes`, `addPatronType`, and `setPatronTypeLimits`. `
 
 1. Identifiers are checked by brief 001, part 3, and the paging values by the rules of `listRecentReturns`, before Koha is called. Reservations and pickup days are checked as part 2, step 10, says, before Koha is called.
 2. `placeReservation` reads the patron first. If Koha has none, the response is `patrons.not_found`. If Koha's `expired` value is true, the response is `reservations.patron_expired`, and nothing is written.
-3. If `GET /biblios/{biblio_id}/items` responds with 404, the response is `reservations.title_not_found`. A copy can be lent when its `lost_status` is 0, `withdrawn` is 0, and `not_for_loan_status` is 0. Without such a copy, the response is `reservations.no_copies`.
+3. If `GET /biblios/{biblio_id}/items` responds with 404, the response is `reservations.title_not_found`. A copy can be lent when its `lost_status` is 0, `withdrawn` is 0, and `effective_not_for_loan_status` is 0. Koha sets that field from the copy's own "not for loan" status and, when that is 0, from its item type (test Koha, 26.11, 2026-12-28: every item holds both fields). A copy that only its item type forbids is therefore neither reservable nor a copy on the shelf (rule 10; brief 045, rule 6). Without such a copy, the response is `reservations.no_copies`.
 4. If a current hold of the title belongs to the patron, the response is `reservations.already_reserved`, and nothing is written. A copy on the shelf does not stop a reservation (decision 3).
 5. The write is `POST /holds` with `patron_id`, `biblio_id`, and `pickup_library_id` set to `MINIOASIS_KOHA_LIBRARY_ID` (brief 003). The backend sends `non_priority` `true` (decision 11), and no item, no dates, and no `x-koha-override` header, so the patron type's rules decide the limit.
 6. Koha refuses with 409 and an `error_code`, or with 403 and an `error` that ends in "Reason: {status}". The response is the row below that names the code or status.

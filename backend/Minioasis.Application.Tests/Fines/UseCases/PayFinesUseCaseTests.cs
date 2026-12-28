@@ -3,7 +3,9 @@ using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
 using Minioasis.Application.Fines.UseCases;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
@@ -197,6 +199,28 @@ public sealed class PayFinesUseCaseTests
     private static PatronAccount Account(decimal owed, decimal credit = 0m) =>
         FakePatronAccountGateway.AccountOf(owed, credit);
 
+    [Fact]
+    public async Task Brief_038_step_13_the_patron_is_told_of_the_payment()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(new FakePatronAccountGateway { OwedCharges = Owed(Charge(153, 3m), Charge(154, 2m)) }, "42", 5m, notices: notices);
+
+        Assert.Equal(new PatronNotice.FinesPaid(PatronId.TryCreate(42, out var patronId) ? patronId : throw new InvalidOperationException(), "1043", 5m), Assert.Single(Assert.Single(notices.Actions)));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_payment_that_koha_refuses_sends_no_notice()
+    {
+        var account = new FakePatronAccountGateway { OwedCharges = Owed(Charge(153, 3m)) };
+        account.Failures["pay charges"] = KohaFailure.Unavailable();
+        var notices = new RecordingPatronNoticeGateway();
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(account, "42", 3m, notices: notices));
+
+        Assert.Empty(notices.Actions);
+    }
+
     private static void AssertError(ApplicationResult<FinesRecordedResponse> result, ApplicationErrorDefinition expected)
     {
         Assert.False(result.IsSuccess);
@@ -207,9 +231,11 @@ public sealed class PayFinesUseCaseTests
         FakePatronAccountGateway account,
         string id,
         decimal? amount,
-        FakeGetPatronGateway? patron = null) =>
+        FakeGetPatronGateway? patron = null,
+        RecordingPatronNoticeGateway? notices = null) =>
         new PayFinesUseCase(
             new FinesPatronReader(patron ?? FinesPatrons.Patron(), FinesPatrons.Categories()),
-            account)
+            account,
+            notices ?? new RecordingPatronNoticeGateway())
             .ExecuteAsync(new PayFinesRequest(id, amount), TestContext.Current.CancellationToken);
 }

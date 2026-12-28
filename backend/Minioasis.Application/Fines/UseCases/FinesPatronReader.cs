@@ -20,21 +20,33 @@ public sealed class FinesPatronReader(IGetPatronGateway patrons, IListPatronCate
         PatronId patronId,
         CancellationToken cancellationToken)
     {
+        var (patron, _, error) = await ReadWithDepositAsync(patronId, cancellationToken);
+        return (patron, error);
+    }
+
+    /// <summary>
+    /// Returns what <see cref="ReadAsync"/> returns, and the deposit of the patron's type, 0 when Koha holds none (brief
+    /// 030, rule 1), from the same read of the patron categories.
+    /// </summary>
+    internal async Task<(GetPatronResponse? Patron, int Deposit, ApplicationErrorDefinition? Error)> ReadWithDepositAsync(
+        PatronId patronId,
+        CancellationToken cancellationToken)
+    {
         var patron = await patrons.GetPatronAsync(patronId, cancellationToken);
         if (patron is null)
         {
-            return (null, PatronErrorDefinitions.NotFound);
+            return (null, 0, PatronErrorDefinitions.NotFound);
         }
 
         if (patron.PatronTypeId is not { } categoryCode)
         {
-            return (null, KohaErrorDefinitions.InvalidResponse);
+            return (null, 0, KohaErrorDefinitions.InvalidResponse);
         }
 
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        return categoryList.Any(category =>
-            category.IsStaff && string.Equals(category.Code, categoryCode, StringComparison.Ordinal))
-            ? (null, PatronErrorDefinitions.NotFound)
-            : (patron, null);
+        var category = categoryList.FirstOrDefault(candidate => string.Equals(candidate.Code, categoryCode, StringComparison.Ordinal));
+        return category is { IsStaff: true }
+            ? (null, 0, PatronErrorDefinitions.NotFound)
+            : (patron, category?.DepositOrZero ?? 0, null);
     }
 }

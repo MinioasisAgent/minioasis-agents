@@ -1,9 +1,12 @@
+using Minioasis.Application.Fines.Models;
+
 namespace Minioasis.Application.Fines.Responses;
 
 /// <summary>
 /// One charge as the client sees it (brief 022, step 8, and rule 8). Amounts are rounded to two decimal places.
 /// <paramref name="StillOnLoan"/> says whether it is the fine of a book still on loan (brief 037, rule 2).
 /// <paramref name="TitleId"/> is the title of the charge's item, or <c>null</c> exactly when <paramref name="Title"/> is (brief 052, rule 1).
+/// <paramref name="Loan"/> is the loan that the charge comes from, or <c>null</c> (rule 9).
 /// </summary>
 public sealed record ChargeResponse(
     string Id,
@@ -15,4 +18,5 @@ public sealed record ChargeResponse(
     string? Barcode,
     decimal Amount,
     decimal Owed,
-    bool StillOnLoan);
+    bool StillOnLoan,
+    ChargeLoan? Loan);

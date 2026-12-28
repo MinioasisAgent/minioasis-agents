@@ -48,6 +48,11 @@ const charge: Charge = {
   amount: 2.5,
   owed: 2.5,
   stillOnLoan: false,
+  loan: {
+    checkoutDate: "2026-11-20T09:30:00+08:00",
+    dueDate: "2026-12-04T23:59:00+08:00",
+    checkinDate: "2026-12-11T10:15:00+08:00",
+  },
 };
 
 const problem = (status: number, code: string): Failure => ({
@@ -244,6 +249,9 @@ describe("the tables (steps 8 and 9)", () => {
         charge: "Overdue fine",
         book: { link: "/titles/233", text: "The Little Prince (MO-0001)" },
         title: "The Little Prince",
+        checkedOut: "2026-11-20",
+        due: "2026-12-04",
+        checkedIn: "2026-12-11",
         amount: "2.50",
         owed: "2.50",
         owedAmount: 2.5,
@@ -251,6 +259,61 @@ describe("the tables (steps 8 and 9)", () => {
         stillOnLoan: false,
       },
     ]);
+  });
+
+  test("a charge of a returned loan shows the loan's three dates in the library's time (step 8)", () => {
+    const [row] = chargeRows([
+      {
+        ...charge,
+        loan: {
+          checkoutDate: "2026-11-30T23:45:00+08:00",
+          dueDate: "2026-12-14T23:59:59+08:00",
+          checkinDate: "2026-12-20T00:05:00+08:00",
+        },
+      },
+    ]);
+
+    expect(row).toMatchObject({
+      checkedOut: "2026-11-30",
+      due: "2026-12-14",
+      checkedIn: "2026-12-20",
+    });
+  });
+
+  test("a charge of a loan still out shows no check-in date (step 8)", () => {
+    const [row] = chargeRows([
+      {
+        ...charge,
+        stillOnLoan: true,
+        loan: {
+          checkoutDate: "2026-11-20T09:30:00+08:00",
+          dueDate: "2026-12-04T23:59:00+08:00",
+          checkinDate: null,
+        },
+      },
+    ]);
+
+    expect(row).toMatchObject({
+      checkedOut: "2026-11-20",
+      due: "2026-12-04",
+      checkedIn: "",
+    });
+  });
+
+  test("a charge that comes from no loan shows none of the three dates (step 8)", () => {
+    const [row] = chargeRows([
+      {
+        ...charge,
+        kind: "enrolment",
+        itemId: null,
+        titleId: null,
+        title: null,
+        barcode: null,
+        loan: null,
+      },
+    ]);
+
+    expect(row).toMatchObject({ checkedOut: "", due: "", checkedIn: "" });
   });
 
   test("the fine of a book not yet returned has its own kind and no Waive (brief 037, steps 2 and 4)", () => {

@@ -470,8 +470,11 @@ public sealed class ReservationTestKohaChecks
         return (patronId, surname, patron.GetProperty("cardnumber").GetString());
     }
 
-    /// <summary>Creates a title with its copies, without the application, and records it for the clean-up.</summary>
-    private static async Task<(string Id, string Name, IReadOnlyList<(int ItemId, string Barcode)> Copies)> CreateTitleAsync(
+    /// <summary>
+    /// Creates a title with its copies, without the application, and records it for the clean-up. The check of brief 038,
+    /// rule 7, uses it too.
+    /// </summary>
+    internal static async Task<(string Id, string Name, IReadOnlyList<(int ItemId, string Barcode)> Copies)> CreateTitleAsync(
         TestKohaTitles titles,
         TitleHolds holds,
         int copies)
@@ -489,7 +492,7 @@ public sealed class ReservationTestKohaChecks
     }
 
     /// <summary>Checks out the item with <c>addCheckout</c> from the official contract, without the application.</summary>
-    private static async Task CheckOutAsync(HttpClient client, TestKohaReturns returns, int itemId, int patronId)
+    internal static async Task CheckOutAsync(HttpClient client, TestKohaReturns returns, int itemId, int patronId)
     {
         returns.CheckedOut(itemId);
         using var response = await client.PostAsJsonAsync("checkouts", new
@@ -506,7 +509,7 @@ public sealed class ReservationTestKohaChecks
     /// The list is read with <c>_match=exact</c>, so that the clean-up never deletes a reservation of another title
     /// whose number contains the recorded one.
     /// </summary>
-    private sealed class TitleHolds(HttpClient client) : IAsyncDisposable
+    internal sealed class TitleHolds(HttpClient client) : IAsyncDisposable
     {
         private readonly List<string> titles = [];
 

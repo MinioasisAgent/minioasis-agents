@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-28
 
 # 008 — Return books
 
@@ -46,7 +46,7 @@ Card numbers and failures are shown as brief 003, part 2, steps 8 and 9, describ
 
 Status 409 belongs to the existing error category "Conflict" (`ER-004`).
 
-**Koha calls.** To return a book, the backend writes `POST /checkins` with the body `{"external_id": <barcode>}` and the header `x-koha-embed: checkout.patron,item.biblio,hold.patron`. To list recent returns, it reads `GET /checkouts?checked_in=true&_order_by=-checkin_date&_per_page=20` with the header `x-koha-embed: item.biblio,patron`. Each call has the deadline of brief 001.
+**Koha calls.** To return a book, the backend writes `POST /checkins` with the body `{"external_id": <barcode>}` and the header `x-koha-embed: checkout.patron,item.biblio,hold.patron`. To list recent returns, it reads `GET /checkouts?checked_in=true&_order_by=-checkin_date,-checkout_id&_per_page=20` with the header `x-koha-embed: item.biblio,patron`. Each call has the deadline of brief 001.
 
 **Patron data.** The answers contain the Koha number, name, and card number of the member and of the reader. Only signed-in staff receive them. No log entry contains them. A log entry may contain the barcode.
 

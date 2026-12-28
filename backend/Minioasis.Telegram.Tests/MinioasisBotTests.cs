@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Minioasis.Application;
 using Minioasis.Application.CatalogueLists.Abstractions;
@@ -7,6 +8,8 @@ using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Memberships.Abstractions;
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
@@ -16,12 +19,15 @@ using Minioasis.Application.Renewals.Results;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Outcomes;
+using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Telegram.Tests.TestDoubles;
+using System.Diagnostics;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Xunit;
@@ -40,8 +46,10 @@ public sealed class MinioasisBotTests : IDisposable
     private readonly string folder = Directory.CreateTempSubdirectory("minioasis-telegram-").FullName;
     private readonly FakeKoha koha = new();
     private readonly RecordingTelegram telegram = new();
+    private readonly TelegramNoticeQueue notices = new();
     private readonly TelegramChatStore chats;
     private readonly MinioasisBot bot;
+    private readonly ServiceProvider provider;
 
     public MinioasisBotTests()
     {
@@ -70,19 +78,17 @@ public sealed class MinioasisBotTests : IDisposable
         services.AddSingleton<IListMaterialTypesGateway>(koha);
         services.AddSingleton<ISearchCatalogueListGateway>(koha);
         services.AddSingleton<ISearchTitlesGateway>(koha);
-        var provider = services.BuildServiceProvider();
-        bot = new MinioasisBot(
-            new TelegramBotClient(new TelegramBotClientOptions("123:test"), new HttpClient(telegram)),
-            chats,
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            calendar,
-            clock,
-            3,
-            NullLogger<MinioasisBot>.Instance);
+        services.Replace(ServiceDescriptor.Singleton<IPatronNoticeGateway>(notices));
+        provider = services.BuildServiceProvider();
+        bot = NewBot(clock);
         chats.CreateAsync(CancellationToken.None).GetAwaiter().GetResult();
     }
 
-    public void Dispose() => Directory.Delete(folder, recursive: true);
+    public void Dispose()
+    {
+        provider.Dispose();
+        Directory.Delete(folder, recursive: true);
+    }
 
     [Theory]
     [InlineData("reg#0415#0124444333")]
@@ -281,7 +287,7 @@ public sealed class MinioasisBotTests : IDisposable
         Assert.Equal(
             [
                 "1. <b>Overdue</b>\n    Due: 2026-12-15 (overdue)\n\n" + MinioasisBot.LoanReminderNote,
-                "Your reservation <b>Ready &amp; waiting</b> is ready for collection.",
+                "Your reservation <b>Ready &amp; waiting</b> is ready for collection until 2026-12-24.",
                 "Your membership 0300 expires on 2026-12-24.",
             ],
             telegram.TextsTo(31));
@@ -303,10 +309,35 @@ public sealed class MinioasisBotTests : IDisposable
     [Fact]
     public void The_reminders_run_at_21_00_in_the_library_time_zone()
     {
-        Assert.Equal(new DateTimeOffset(2026, 12, 17, 21, 0, 0, TimeSpan.FromHours(8)), bot.NextReminderAt(Now));
+        Assert.Equal(new DateTimeOffset(2026, 12, 17, 21, 0, 0, TimeSpan.FromHours(8)), bot.NextRunAt(Now, MinioasisBot.ReminderHour));
         Assert.Equal(
             new DateTimeOffset(2026, 12, 18, 21, 0, 0, TimeSpan.FromHours(8)),
-            bot.NextReminderAt(new DateTimeOffset(2026, 12, 17, 21, 0, 0, TimeSpan.FromHours(8))));
+            bot.NextRunAt(new DateTimeOffset(2026, 12, 17, 21, 0, 0, TimeSpan.FromHours(8)), MinioasisBot.ReminderHour));
+    }
+
+    [Fact]
+    public void The_morning_notices_run_at_07_00_in_the_library_time_zone()
+    {
+        Assert.Equal(new DateTimeOffset(2026, 12, 18, 7, 0, 0, TimeSpan.FromHours(8)), bot.NextRunAt(Now, MinioasisBot.MorningHour));
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 17, 7, 0, 0, TimeSpan.FromHours(8)),
+            bot.NextRunAt(new DateTimeOffset(2026, 12, 17, 6, 59, 0, TimeSpan.FromHours(8)), MinioasisBot.MorningHour));
+    }
+
+    [Fact]
+    public async Task The_running_bot_sends_the_notices_of_staff_actions_and_the_morning_notices_at_07_00()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        koha.Ready.Add(Ready(1, 1, "Dune"));
+        using var running = NewBot(new RunningClock(new DateTimeOffset(2026, 12, 17, 6, 59, 59, 500, TimeSpan.FromHours(8))));
+
+        await running.StartAsync(TestContext.Current.CancellationToken);
+        notices.Send([new PatronNotice.CheckedIn(Patron(1), null, "Dune")]);
+        await WaitForAsync(() => telegram.TextsTo(11).Count >= 2);
+        await running.StopAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Contains("Checked in: <b>Dune</b>.", telegram.TextsTo(11));
+        Assert.Contains("Your reservation <b>Dune</b> is ready for collection until 2026-12-24.", telegram.TextsTo(11));
     }
 
     [Fact]
@@ -573,6 +604,317 @@ public sealed class MinioasisBotTests : IDisposable
         Assert.Equal(["1. <b>Delivered</b>\n    Due: 2026-12-18\n\n" + MinioasisBot.LoanReminderNote], telegram.TextsTo(21));
     }
 
+    [Fact]
+    public async Task Step_13_a_notice_reaches_every_chat_of_its_patron_whatever_the_reminder_setting()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        await chats.AddAsync(12, 1, Now, CancellationToken.None);
+        await chats.SetReminderAsync(12, false, CancellationToken.None);
+        await chats.AddAsync(13, 1, Now, CancellationToken.None);
+        await chats.AddAsync(21, 2, Now, CancellationToken.None);
+        telegram.Refused.Add(11);
+
+        await bot.SendNoticesAsync(
+            [
+                new PatronNotice.CheckedOut(Patron(1), "1", "<i>Fish</i> & Chips", new DateOnly(2026, 12, 31)),
+                new PatronNotice.CheckedIn(Patron(2), null, "Dune"),
+                new PatronNotice.CheckedIn(Patron(3), null, "Not registered"),
+            ],
+            CancellationToken.None);
+
+        const string CheckedOut = "Checked out: <b>&lt;i&gt;Fish&lt;/i&gt; &amp; Chips</b>. Due 2026-12-31.";
+        Assert.Equal([CheckedOut], telegram.TextsTo(12));
+        Assert.Equal([CheckedOut], telegram.TextsTo(13));
+        Assert.Equal(["Checked in: <b>Dune</b>."], telegram.TextsTo(21));
+        Assert.Equal(new HashSet<long> { 11, 12, 13, 21 }, telegram.Recipients);
+    }
+
+    [Fact]
+    public async Task Step_13_the_texts_of_the_notices_that_need_no_read()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+
+        await bot.SendNoticesAsync(
+            [
+                new PatronNotice.CheckedOut(Patron(1), null, null, new DateOnly(2026, 12, 31)),
+                new PatronNotice.ReadyForCollection(Patron(1), null, Title(5), "Dune", new DateOnly(2026, 12, 24)),
+                new PatronNotice.ReservationCancelled(Patron(1), "Dune"),
+                new PatronNotice.ReservationPlaced(Patron(1), null, "Dune", 3),
+                new PatronNotice.ReservationPlaced(Patron(1), null, "Dune", null),
+                new PatronNotice.FinesPaid(Patron(1), null, 5m),
+                new PatronNotice.ChargeWaived(Patron(1), null, "overdue", 1.5m),
+                new PatronNotice.ChargeWaived(Patron(1), null, "membership_renewal", 30m),
+                new PatronNotice.MembershipRenewed(Patron(1), 100m, new DateOnly(2027, 12, 16), null),
+                new PatronNotice.MembershipRenewed(Patron(1), 50m, new DateOnly(2027, 12, 16), 30m),
+                new PatronNotice.MembershipUpgraded(Patron(1), "Gold <A>", 27.4m, new DateOnly(2027, 6, 29)),
+            ],
+            CancellationToken.None);
+
+        Assert.Equal(
+            [
+                "Checked out. Due 2026-12-31.",
+                "Your reservation <b>Dune</b> is ready for collection until 2026-12-24.",
+                "Your reservation <b>Dune</b> was cancelled.",
+                "Reserved: <b>Dune</b>. You are number 3 in the queue.",
+                "Reserved: <b>Dune</b>.",
+                "Payment received: 5.00. Thank you.",
+                "Waived: Overdue fine, 1.50.",
+                "Waived: Membership renewal fee, 30.00.",
+                "Membership renewed. Fee paid: 100.00. Your membership now expires on 2027-12-16.",
+                "Welcome back. Paid: fee 50.00 and deposit 30.00. Your membership expires on 2027-12-16.",
+                "Membership changed to Gold &lt;A&gt;. Fee paid: 27.40. Your membership expires on 2027-06-29.",
+            ],
+            telegram.TextsTo(11));
+        Assert.Equal(0, koha.TitleReservationReads);
+    }
+
+    [Theory]
+    [InlineData(TerminationReason.DepositWithdrawn, 50, 12.5, null, "Your membership has ended. Your deposit of 50.00 paid fines of 12.50, and 37.50 was handed back to you.")]
+    [InlineData(TerminationReason.DepositWithdrawn, 50, 0, null, "Your membership has ended. Your deposit of 50.00 was handed back to you.")]
+    [InlineData(TerminationReason.DepositWithdrawn, 50, 50, null, "Your membership has ended. Your deposit of 50.00 paid fines of 50.00.")]
+    [InlineData(TerminationReason.DepositWithdrawn, 50, 60, null, "Your membership has ended. Your deposit of 50.00 paid part of your fines of 60.00, and you paid the remaining 10.00.")]
+    [InlineData(TerminationReason.DepositWithdrawn, 0, 0, null, "Your membership has ended.")]
+    [InlineData(TerminationReason.DepositDonated, 50, 12.5, 20.0, "Your membership has ended. Your deposit of 50.00 paid fines of 12.50. You donated 20.00 to the library, and 17.50 was handed back to you. Thank you.")]
+    [InlineData(TerminationReason.DepositDonated, 50, 0, 20.0, "Your membership has ended. You donated 20.00 to the library, and 30.00 was handed back to you. Thank you.")]
+    [InlineData(TerminationReason.DepositDonated, 50, 12.5, 37.5, "Your membership has ended. Your deposit of 50.00 paid fines of 12.50. You donated 37.50 to the library. Thank you.")]
+    [InlineData(TerminationReason.RulesBroken, 50, 12.5, null, "Your membership has ended. The library keeps your deposit of 50.00, and fines of 12.50 are still owed.")]
+    [InlineData(TerminationReason.RulesBroken, 50, 0, null, "Your membership has ended. The library keeps your deposit of 50.00.")]
+    public void Step_13_the_notice_of_an_ended_membership_leaves_out_fines_of_0_and_0_handed_back(
+        TerminationReason reason,
+        double deposit,
+        double owed,
+        double? donated,
+        string expected)
+    {
+        var ended = new PatronNotice.MembershipEnded(Patron(1), null, reason, (decimal)deposit, (decimal)owed, (decimal?)donated);
+
+        Assert.Equal(expected, MinioasisBot.EndedText(ended));
+    }
+
+    [Theory]
+    [InlineData("overdue", "Overdue fine")]
+    [InlineData("lost", "Lost book")]
+    [InlineData("enrolment", "Enrolment fee")]
+    [InlineData("membership_renewal", "Membership renewal fee")]
+    [InlineData("membership_upgrade", "Membership upgrade fee")]
+    [InlineData("processing", "Processing fee")]
+    [InlineData("rental", "Rental fee")]
+    [InlineData("other", "Other charge")]
+    public async Task Step_13_the_waiver_notice_names_each_charge_as_the_Fines_tab_does(string kind, string name)
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+
+        await bot.SendNoticesAsync([new PatronNotice.ChargeWaived(Patron(1), null, kind, 2m)], CancellationToken.None);
+
+        Assert.Equal([$"Waived: {name}, 2.00."], telegram.TextsTo(11));
+    }
+
+    [Fact]
+    public async Task Step_13_the_ready_notice_takes_the_last_day_from_the_patrons_own_ready_reservation_or_leaves_it_out()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        koha.TitleReservations[5] =
+        [
+            Stored(9, 2, "Dune", Today, "W", 0, Today.AddDays(3)),
+            Stored(10, 1, "Dune", Today, "W", 0, Today.AddDays(7)),
+        ];
+        koha.TitleReservations[6] = [Stored(11, 1, "Emma", Today, "W", 0, lastDay: null)];
+
+        await bot.SendNoticesAsync(
+            [
+                new PatronNotice.ReadyForCollection(Patron(1), null, Title(5), "Dune", null),
+                new PatronNotice.ReadyForCollection(Patron(1), null, Title(6), "Emma", null),
+            ],
+            CancellationToken.None);
+
+        Assert.Equal(
+            [
+                "Your reservation <b>Dune</b> is ready for collection until 2026-12-24.",
+                "Your reservation <b>Emma</b> is ready for collection.",
+            ],
+            telegram.TextsTo(11));
+    }
+
+    [Fact]
+    public async Task Step_13_a_check_in_that_sets_a_book_aside_reads_the_last_day_and_the_new_places_once()
+    {
+        foreach (var (chat, patron) in new[] { (11L, 1), (21L, 2), (31L, 3), (41L, 4) })
+        {
+            await chats.AddAsync(chat, patron, Now, CancellationToken.None);
+        }
+
+        koha.TitleReservations[5] =
+        [
+            Stored(10, 1, "Dune", Today, "W", 0, Today.AddDays(7)),
+            Stored(11, 4, "Dune", Today, null, 1, null) with { Suspended = true },
+            Stored(12, 2, "Dune", Today, null, 2, null),
+            Stored(13, 3, "Dune", Today, null, 3, null),
+        ];
+
+        await bot.SendNoticesAsync(
+            [
+                new PatronNotice.ReadyForCollection(Patron(1), "1", Title(5), "Dune", null),
+                new PatronNotice.QueueMoved(Title(5), "Dune", null, null),
+            ],
+            CancellationToken.None);
+
+        Assert.Equal(["Your reservation <b>Dune</b> is ready for collection until 2026-12-24."], telegram.TextsTo(11));
+        Assert.Equal(["Your reservation <b>Dune</b>: you are now number 2 in the queue."], telegram.TextsTo(21));
+        Assert.Equal(["Your reservation <b>Dune</b>: you are now number 3 in the queue."], telegram.TextsTo(31));
+        Assert.Empty(telegram.TextsTo(41));
+        Assert.Equal(1, koha.TitleReservationReads);
+    }
+
+    [Fact]
+    public async Task Step_13_check_out_anyway_tells_the_patron_whose_book_it_was_and_those_who_moved_down()
+    {
+        await chats.AddAsync(21, 2, Now, CancellationToken.None);
+        await chats.AddAsync(31, 3, Now, CancellationToken.None);
+        koha.TitleReservations[5] = [Stored(7, 2, "Dune", Today, null, 1, null), Stored(8, 3, "Dune", Today, null, 2, null)];
+
+        await bot.SendNoticesAsync(
+            [
+                new PatronNotice.NoLongerReady(Reservation(7), Title(5), Title: null),
+                new PatronNotice.QueueMoved(Title(5), Title: null, FromPlace: 2, ToPlace: null),
+            ],
+            CancellationToken.None);
+
+        // The notice holds no title, as after "Set aside", so the title comes from the read: the fake's "Title".
+        Assert.Equal(["Your reservation <b>Title</b> is no longer ready for collection. You are number 1 in the queue."], telegram.TextsTo(21));
+        Assert.Equal(["Your reservation <b>Title</b>: you are now number 2 in the queue."], telegram.TextsTo(31));
+    }
+
+    [Fact]
+    public async Task Part_5_when_the_reservations_cannot_be_read_only_the_notices_that_need_them_are_left_out()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        await chats.AddAsync(21, 2, Now, CancellationToken.None);
+        koha.TitleReservationsFail = true;
+
+        await bot.SendNoticesAsync(
+            [
+                new PatronNotice.CheckedIn(Patron(1), null, "Dune"),
+                new PatronNotice.ReadyForCollection(Patron(2), null, Title(5), "Dune", null),
+                new PatronNotice.QueueMoved(Title(5), "Dune", null, null),
+            ],
+            CancellationToken.None);
+
+        Assert.Equal(["Checked in: <b>Dune</b>."], telegram.TextsTo(11));
+        Assert.Empty(telegram.TextsTo(21));
+    }
+
+    [Fact]
+    public async Task Step_14_the_morning_run_announces_the_books_set_aside_today_and_the_new_places_behind_them()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        await chats.AddAsync(21, 2, Now, CancellationToken.None);
+        await chats.AddAsync(31, 3, Now, CancellationToken.None);
+        koha.Ready.Add(Ready(1, 1, "Dune"));
+        koha.Ready.Add(Ready(2, 2, "Set aside yesterday") with
+        {
+            ReadySince = Today.AddDays(-1),
+            TitleId = 6
+        });
+        koha.TitleReservations[5] = [Stored(20, 3, "Dune", Today, null, 1, null), Stored(21, 4, "Dune", Today, null, 2, null)];
+
+        await bot.SendMorningNoticesAsync(Today, CancellationToken.None);
+
+        Assert.Equal(["Your reservation <b>Dune</b> is ready for collection until 2026-12-24."], telegram.TextsTo(11));
+        Assert.Empty(telegram.TextsTo(21));
+        Assert.Equal(["Your reservation <b>Dune</b>: you are now number 1 in the queue."], telegram.TextsTo(31));
+        Assert.Equal(1, koha.TitleReservationReads);
+    }
+
+    [Fact]
+    public async Task Step_14_two_copies_of_one_title_set_aside_overnight_move_each_waiting_patron_once()
+    {
+        await chats.AddAsync(31, 3, Now, CancellationToken.None);
+        koha.Ready.Add(Ready(1, 1, "Dune"));
+        koha.Ready.Add(Ready(2, 2, "Dune"));
+        koha.TitleReservations[5] = [Stored(20, 3, "Dune", Today, null, 1, null)];
+
+        await bot.SendMorningNoticesAsync(Today, CancellationToken.None);
+
+        Assert.Equal(["Your reservation <b>Dune</b>: you are now number 1 in the queue."], telegram.TextsTo(31));
+    }
+
+    [Fact]
+    public async Task Part_5_an_unexpected_failure_of_the_morning_run_is_caught_and_sends_nothing()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        koha.Ready.Add(Ready(1, 1, "Dune"));
+        koha.Throws = new InvalidOperationException("An unknown outcome.");
+
+        await bot.SendMorningNoticesAsync(Today, CancellationToken.None);
+
+        Assert.Empty(telegram.Calls);
+    }
+
+    [Fact]
+    public async Task Part_5_a_morning_run_while_Koha_is_unavailable_sends_nothing()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        koha.Ready.Add(Ready(1, 1, "Dune"));
+        koha.Unavailable = true;
+
+        await bot.SendMorningNoticesAsync(Today, CancellationToken.None);
+
+        Assert.Empty(telegram.Calls);
+    }
+
+    [Fact]
+    public async Task Step_13_a_reservation_that_staff_place_reaches_the_patron_through_the_port_but_one_placed_in_the_bot_does_not()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        using var stop = new CancellationTokenSource();
+        var sending = bot.SendQueuedNoticesAsync(stop.Token);
+
+        await PressAsync(10, 3, "reserve:5");
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var placed = await scope.ServiceProvider.GetRequiredService<PlaceReservationUseCase>()
+                .ExecuteAsync(new PlaceReservationRequest("77", "6"), CancellationToken.None);
+            Assert.True(placed.IsSuccess);
+        }
+
+        await WaitForAsync(() => telegram.TextsTo(10).Count == 2);
+        await stop.CancelAsync();
+        await sending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            ["Reserved. You are number 1 in the queue. /reservation", "Reserved: <b>Title</b>. You are number 1 in the queue."],
+            telegram.TextsTo(10));
+    }
+
+    /// <summary>Waits until <paramref name="condition"/> holds, and fails the test after five seconds (TS-007).</summary>
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The condition did not hold within five seconds.");
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private MinioasisBot NewBot(TimeProvider clock) =>
+        new(
+            new TelegramBotClient(new TelegramBotClientOptions("123:test"), new HttpClient(telegram)),
+            chats,
+            notices,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new LibraryCalendar(clock, LibraryTimeZone),
+            clock,
+            3,
+            NullLogger<MinioasisBot>.Instance);
+
+    private static PatronId Patron(int value) => PatronId.TryCreate(value, out var patronId) ? patronId : throw new ArgumentOutOfRangeException(nameof(value));
+
+    private static TitleId Title(int value) => TitleId.TryCreate(value, out var titleId) ? titleId : throw new ArgumentOutOfRangeException(nameof(value));
+
+    private static ReservationId Reservation(int value) =>
+        ReservationId.TryCreate(value, out var reservationId) ? reservationId : throw new ArgumentOutOfRangeException(nameof(value));
+
     private Task SendAsync(long chatId, string text) =>
         bot.HandleUpdateAsync(
             new Update { Id = 1, Message = new Message { Id = 1, Chat = new Chat { Id = chatId }, Text = text } },
@@ -618,5 +960,13 @@ public sealed class MinioasisBotTests : IDisposable
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
+    }
+
+    /// <summary>A clock that starts at <paramref name="start"/> and runs at the real pace, so that the bot's waits end.</summary>
+    private sealed class RunningClock(DateTimeOffset start) : TimeProvider
+    {
+        private readonly long started = Stopwatch.GetTimestamp();
+
+        public override DateTimeOffset GetUtcNow() => start.ToUniversalTime() + Stopwatch.GetElapsedTime(started);
     }
 }

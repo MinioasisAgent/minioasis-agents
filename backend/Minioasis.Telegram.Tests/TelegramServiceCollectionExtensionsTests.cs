@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Minioasis.Application;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.Notices.Abstractions;
 using Minioasis.Application.Patrons.UseCases;
 using System.Text.Json;
 using Xunit;
@@ -40,6 +41,24 @@ public sealed class TelegramServiceCollectionExtensionsTests : IDisposable
             .AddTelegramBot(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
 
         Assert.DoesNotContain("secret", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Decision_12_with_a_token_the_bot_replaces_the_silent_notice_port_with_its_own_queue()
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            [TelegramServiceCollectionExtensions.TokenSetting] = "123:test",
+            [TelegramServiceCollectionExtensions.DatabasePathSetting] = Path.Combine(folder, "telegram.db"),
+        };
+        var services = new ServiceCollection();
+        services.AddApplication();
+
+        services.AddTelegramBot(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+
+        var port = Assert.Single(services, service => service.ServiceType == typeof(IPatronNoticeGateway));
+        Assert.Equal(ServiceLifetime.Singleton, port.Lifetime);
+        Assert.IsType<TelegramNoticeQueue>(port.ImplementationInstance);
     }
 
     /// <summary>

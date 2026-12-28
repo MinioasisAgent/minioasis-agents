@@ -2,6 +2,8 @@ using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
@@ -15,11 +17,13 @@ namespace Minioasis.Application.Fines.UseCases;
 /// read for the unapplied credit, then the owed charges immediately before the write. The charges still on loan (brief
 /// 037, rule 2) are left owed. The payment is sent only when there is no unapplied credit and the total of the other
 /// owed charges, in cents, is the amount that staff saw; it names exactly those charges, so that Koha sets it against
-/// them only. So a repeated press after a lost answer writes nothing (brief 022, part 5).
+/// them only. So a repeated press after a lost answer writes nothing (brief 022, part 5). After the payment, the patron
+/// is told (brief 038, step 13).
 /// </summary>
 public sealed class PayFinesUseCase(
     FinesPatronReader patrons,
-    IPatronAccountGateway accounts) : IUseCase<PayFinesRequest, FinesRecordedResponse>
+    IPatronAccountGateway accounts,
+    IPatronNoticeGateway notices) : IUseCase<PayFinesRequest, FinesRecordedResponse>
 {
     public async Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(
         PayFinesRequest request,
@@ -35,7 +39,7 @@ public sealed class PayFinesUseCase(
             return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
-        var (_, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
+        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
@@ -71,6 +75,7 @@ public sealed class PayFinesUseCase(
         }
 
         await accounts.PayChargesAsync(patronId, payable, payableCharges, cancellationToken);
+        notices.Send([new PatronNotice.FinesPaid(patronId, patron!.CardNumber, payable)]);
         return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }
 

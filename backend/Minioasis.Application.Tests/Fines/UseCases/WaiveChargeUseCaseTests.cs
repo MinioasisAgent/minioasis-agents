@@ -3,7 +3,9 @@ using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
 using Minioasis.Application.Fines.UseCases;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
@@ -183,6 +185,40 @@ public sealed class WaiveChargeUseCaseTests
     private static PatronAccount Credit(decimal credit) =>
         FakePatronAccountGateway.AccountOf(1.25m, credit);
 
+    [Fact]
+    public async Task Brief_038_step_13_the_patron_is_told_of_the_waiver_with_the_kind_of_charge_and_what_it_still_owed()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(
+            new FakePatronAccountGateway { Charge = FakePatronAccountGateway.ChargeOf("OVERDUE", 5m, 1.75m) }, "42", "153", notices: notices);
+
+        Assert.Equal(new PatronNotice.ChargeWaived(PatronId.TryCreate(42, out var patronId) ? patronId : throw new InvalidOperationException(), "1043", "overdue", 1.75m), Assert.Single(Assert.Single(notices.Actions)));
+    }
+
+    [Fact]
+    public async Task Brief_038_part_5_when_koha_fails_at_the_waiver_no_notice_is_sent()
+    {
+        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
+        account.FailWrites(KohaFailure.Unavailable());
+        var notices = new RecordingPatronNoticeGateway();
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(account, "42", "153", notices: notices));
+
+        Assert.Equal(1, account.Writes);
+        Assert.Empty(notices.Actions);
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_refused_waiver_sends_no_notice()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(new FakePatronAccountGateway { Charge = Charge(owed: 0m) }, "42", "153", notices: notices);
+
+        Assert.Empty(notices.Actions);
+    }
+
     private static void AssertError(ApplicationResult<FinesRecordedResponse> result, ApplicationErrorDefinition expected)
     {
         Assert.False(result.IsSuccess);
@@ -193,9 +229,11 @@ public sealed class WaiveChargeUseCaseTests
         FakePatronAccountGateway account,
         string id,
         string? chargeId,
-        bool staff = false) =>
+        bool staff = false,
+        RecordingPatronNoticeGateway? notices = null) =>
         new WaiveChargeUseCase(
             new FinesPatronReader(FinesPatrons.Patron(staff ? "S" : "M3"), FinesPatrons.Categories()),
-            account)
+            account,
+            notices ?? new RecordingPatronNoticeGateway())
             .ExecuteAsync(new WaiveChargeRequest(id, chargeId), TestContext.Current.CancellationToken);
 }

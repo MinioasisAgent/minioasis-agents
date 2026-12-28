@@ -32,10 +32,12 @@ internal sealed class KohaListReadyReservationsAdapter(
 
     public async Task<ListedPage<ReadyReservation>> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken)
     {
+        // The hold's number breaks a tie of last days, so that each page continues the previous one (EX-014). Koha reads
+        // two sort keys only as one comma list (test Koha, 26.11, 2026-12-28).
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            new Uri(options.Value.ApiBaseAddress, $"holds?status=W&_order_by=%2Bexpiration_date&{KohaPaging.Query(page)}"));
+            new Uri(options.Value.ApiBaseAddress, $"holds?status=W&_order_by=%2Bexpiration_date,%2Bhold_id&{KohaPaging.Query(page)}"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaHoldJson.EmbedHeader, "biblio,item,patron");
 

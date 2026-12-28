@@ -5,11 +5,14 @@ using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Loans.Results;
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Reservations.Abstractions;
+using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
@@ -28,6 +31,12 @@ namespace Minioasis.Application.Loans.UseCases;
 /// the deposit, are refused before anything is written (brief 030, rule 3). Without "check out anyway", the gateway then
 /// makes the one write (brief 045, rule 1); a copy refused only for a reservation is still checked out when enough
 /// spare copies stay on the shelf (brief 045, rule 6). No write is ever repeated (part 5; EX-010).
+/// <para>
+/// Before the check-out, the patron's own reservations are read, because Koha fills the patron's reservation of the
+/// title at the check-out and moves the queue without saying so (brief 038, part 3). After the loan, the patron is told,
+/// and so are the patrons whose reservation or place in the queue the check-out changed (step 13; rule 7). If the
+/// reservations cannot be read, the check-out goes ahead and only the check-out notice is sent.
+/// </para>
 /// </remarks>
 public sealed class CheckOutBookUseCase(
     IGetPatronGateway patronGateway,
@@ -35,6 +44,8 @@ public sealed class CheckOutBookUseCase(
     ICheckOutBookGateway checkOutGateway,
     ICheckOutAnywayGateway anywayGateway,
     ITitleShelfGateway shelf,
+    IListPatronReservationsGateway patronReservations,
+    IPatronNoticeGateway notices,
     LostBookCharge lostCharge,
     TimeProvider timeProvider) : IUseCase<CheckOutBookRequest, LoanResponse>
 {
@@ -71,9 +82,10 @@ public sealed class CheckOutBookUseCase(
             return Failure(refusal, refusalMetadata);
         }
 
-        var result = request.CheckOutAnyway
+        var ownReservations = await ReadOwnReservationsAsync(patronId, cancellationToken);
+        var (result, putBack) = request.CheckOutAnyway
             ? await CheckOutAnywayAsync(patronId, barcode, cancellationToken)
-            : await checkOutGateway.CheckOutBookAsync(patronId, barcode, cancellationToken);
+            : (await checkOutGateway.CheckOutBookAsync(patronId, barcode, cancellationToken), null);
         if (!request.CheckOutAnyway && result.Outcome == CheckOutBookOutcome.Reserved)
         {
             result = await CheckOutSpareCopyAsync(patronId, barcode, cancellationToken);
@@ -81,7 +93,9 @@ public sealed class CheckOutBookUseCase(
         if (result.IsCheckedOut)
         {
             // A new loan is not late, so its copy does not count as lost (brief 051, rule 4).
-            return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(result.Loan, timeProvider.GetUtcNow(), lost: false, lostCharge));
+            var loan = LoanRules.ToResponse(result.Loan, timeProvider.GetUtcNow(), lost: false, lostCharge);
+            notices.Send(Notices(patronId, patron.CardNumber, result.Loan, loan.DueDate, ownReservations, putBack));
+            return ApplicationResult<LoanResponse>.Success(loan);
         }
 
         return result.Outcome switch
@@ -105,30 +119,39 @@ public sealed class CheckOutBookUseCase(
     /// loan before anything is written (rule 2). A copy set aside for the other patron is first put back in the queue,
     /// one time only, and the availability is read again, also when the reservation no longer exists (rules 3 and 5).
     /// If the copy is still set aside, the loan is refused as reserved. A reservation in the queue is overridden with
-    /// the confirmation of the last availability answer (rule 4).
+    /// the confirmation of the last availability answer (rule 4). Also returns the reservation that was put back, or
+    /// <c>null</c> when none was.
     /// </summary>
-    private async Task<CheckOutBookGatewayResult> CheckOutAnywayAsync(PatronId patronId, Barcode barcode, CancellationToken cancellationToken)
+    private async Task<(CheckOutBookGatewayResult Result, ReservationId? PutBack)> CheckOutAnywayAsync(
+        PatronId patronId,
+        Barcode barcode,
+        CancellationToken cancellationToken)
     {
         var copy = await anywayGateway.FindCopyAsync(barcode, cancellationToken);
         if (copy is null)
         {
-            return CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.ItemNotFound);
+            return (CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.ItemNotFound), null);
         }
 
+        ReservationId? putBack = null;
         var availability = await anywayGateway.CheckAvailabilityAsync(patronId, copy, cancellationToken);
         if (availability.IsSetAsideForAnother)
         {
             // Whether Koha still had the reservation or not, the availability is read again (rules 3 and 5).
-            await anywayGateway.PutReservationFirstInQueueAsync(availability.ReservationId, cancellationToken);
+            if (await anywayGateway.PutReservationFirstInQueueAsync(availability.ReservationId, cancellationToken))
+            {
+                putBack = availability.ReservationId;
+            }
+
             availability = await anywayGateway.CheckAvailabilityAsync(patronId, copy, cancellationToken);
         }
 
         if (availability.IsBlocked)
         {
-            return availability.Refusal;
+            return (availability.Refusal, putBack);
         }
 
-        return availability.Outcome switch
+        var result = availability.Outcome switch
         {
             CheckOutAvailabilityOutcome.Available => await anywayGateway.CheckOutAsync(patronId, copy, confirmationToken: null, cancellationToken),
             CheckOutAvailabilityOutcome.ReservedForAnother =>
@@ -136,6 +159,61 @@ public sealed class CheckOutBookUseCase(
             CheckOutAvailabilityOutcome.SetAsideForAnother => CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved),
             _ => throw new InvalidOperationException($"The gateway returned the unknown availability {availability.Outcome}."),
         };
+        return (result, putBack);
+    }
+
+    /// <summary>
+    /// The patron's current reservations before the check-out, or <c>null</c> when they cannot be read. A failure of
+    /// Koha here does not stop the check-out; it only leaves out the notices that need the reservations (brief 038, part
+    /// 3).
+    /// </summary>
+    private async Task<IReadOnlyList<StoredReservation>?> ReadOwnReservationsAsync(PatronId patronId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await patronReservations.ListPatronReservationsAsync(patronId, cancellationToken);
+        }
+        catch (KohaFailedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The notices of a check-out (brief 038, step 13; rule 7). Koha fills the patron's own reservation of the title
+    /// that waits in the queue, so every reservation behind it moves up one place. "Check out anyway" first puts another
+    /// patron's ready reservation back as number 1, so that patron's book is no longer ready, and every reservation from
+    /// place 2 has moved down one place; with the patron's own reservation filled after it, only the reservations ahead
+    /// of the patron's old place have moved. Without the patron's reservations, only the check-out notice is sent.
+    /// </summary>
+    private static List<PatronNotice> Notices(
+        PatronId patronId,
+        string? cardNumber,
+        CurrentLoan loan,
+        DateOnly dueDate,
+        IReadOnlyList<StoredReservation>? ownReservations,
+        ReservationId? putBack)
+    {
+        List<PatronNotice> notices = [new PatronNotice.CheckedOut(patronId, cardNumber, loan.Title, dueDate)];
+        if (ownReservations is null || loan.BibliographicRecordId is not { } titleNumber || !TitleId.TryCreate(titleNumber, out var titleId))
+        {
+            return notices;
+        }
+
+        var ownPlace = ownReservations
+            .FirstOrDefault(reservation => reservation.TitleId == titleNumber && reservation.Status is null)
+            ?.Priority;
+        if (putBack is not null)
+        {
+            notices.Add(new PatronNotice.NoLongerReady(putBack, titleId, loan.Title));
+            notices.Add(new PatronNotice.QueueMoved(titleId, loan.Title, FromPlace: 2, ToPlace: ownPlace));
+        }
+        else if (ownPlace is { } place)
+        {
+            notices.Add(new PatronNotice.QueueMoved(titleId, loan.Title, FromPlace: place, ToPlace: null));
+        }
+
+        return notices;
     }
 
     /// <summary>

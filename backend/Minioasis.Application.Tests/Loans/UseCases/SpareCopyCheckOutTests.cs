@@ -10,6 +10,7 @@ using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using System.Globalization;
 using Xunit;
 
@@ -195,6 +196,8 @@ public sealed class SpareCopyCheckOutTests
                 new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved)),
                 anyway,
                 shelf,
+                new FakeListPatronReservationsGateway([]),
+                new RecordingPatronNoticeGateway(),
                 LostBookCharges.Of(),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(new CheckOutBookRequest("42", "MO-0001"), TestContext.Current.CancellationToken);

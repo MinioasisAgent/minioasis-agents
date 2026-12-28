@@ -4,6 +4,7 @@ using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
@@ -16,6 +17,7 @@ using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
 using Minioasis.Application.Tests.Shared.TestDoubles;
+using Minioasis.Application.Titles.Models;
 using System.Globalization;
 using Xunit;
 
@@ -282,6 +284,103 @@ public sealed class CheckOutBookUseCaseTests
         Assert.Empty(shelf.Calls);
     }
 
+    [Fact]
+    public async Task Brief_038_step_13_the_borrower_is_told_of_the_loan_after_the_reservations_were_read()
+    {
+        var reservations = new FakeListPatronReservationsGateway([]);
+        var notices = new RecordingPatronNoticeGateway();
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(Patron), new FakeCheckOutBookGateway(CheckedOut), new CheckOutBookRequest("42", "MO-0001"),
+            reservations: reservations, notices: notices);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(42, reservations.LastPatronId!.Value);
+        var notice = Assert.Single(Assert.Single(notices.Actions));
+        Assert.Equal(
+            new PatronNotice.CheckedOut(ReservationRecords.Patron(42), "1043", "The Little Prince", new DateOnly(2026, 12, 23)),
+            notice);
+    }
+
+    [Fact]
+    public async Task Brief_038_rule_7_a_check_out_that_fills_the_borrowers_waiting_reservation_moves_the_places_behind_it()
+    {
+        var reservations = new FakeListPatronReservationsGateway(
+        [
+            ReservationRecords.Reservation(5, priority: 3, titleId: 1232),
+            ReservationRecords.Reservation(6, priority: 1, titleId: 999),
+        ]);
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(
+            new FakeGetPatronGateway(Patron), new FakeCheckOutBookGateway(CheckedOut), new CheckOutBookRequest("42", "MO-0001"),
+            reservations: reservations, notices: notices);
+
+        Assert.Equal(
+            new PatronNotice.QueueMoved(Title(1232), "The Little Prince", FromPlace: 3, ToPlace: null),
+            Assert.IsType<PatronNotice.QueueMoved>(Assert.Single(notices.Notices, notice => notice is PatronNotice.QueueMoved)));
+    }
+
+    [Fact]
+    public async Task Brief_038_rule_7_a_waiting_reservation_of_another_title_moves_nobody()
+    {
+        var reservations = new FakeListPatronReservationsGateway([ReservationRecords.Reservation(6, priority: 2, titleId: 999)]);
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(
+            new FakeGetPatronGateway(Patron), new FakeCheckOutBookGateway(CheckedOut), new CheckOutBookRequest("42", "MO-0001"),
+            reservations: reservations, notices: notices);
+
+        Assert.IsType<PatronNotice.CheckedOut>(Assert.Single(notices.Notices));
+    }
+
+    [Fact]
+    public async Task Brief_038_rule_7_collecting_a_ready_book_moves_nobody()
+    {
+        var reservations = new FakeListPatronReservationsGateway([ReservationRecords.Reservation(5, status: "W", priority: 0, titleId: 1232)]);
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(
+            new FakeGetPatronGateway(Patron), new FakeCheckOutBookGateway(CheckedOut), new CheckOutBookRequest("42", "MO-0001"),
+            reservations: reservations, notices: notices);
+
+        Assert.IsType<PatronNotice.CheckedOut>(Assert.Single(notices.Notices));
+    }
+
+    [Fact]
+    public async Task Brief_038_part_3_when_the_reservations_cannot_be_read_the_book_is_checked_out_with_only_its_notice()
+    {
+        var reservations = new FakeListPatronReservationsGateway([ReservationRecords.Reservation(5, priority: 3, titleId: 1232)])
+        {
+            Failure = KohaFailure.Unavailable(),
+        };
+        var checkOut = new FakeCheckOutBookGateway(CheckedOut);
+        var notices = new RecordingPatronNoticeGateway();
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(Patron), checkOut, new CheckOutBookRequest("42", "MO-0001"), reservations: reservations, notices: notices);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, checkOut.Calls);
+        Assert.IsType<PatronNotice.CheckedOut>(Assert.Single(notices.Notices));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_refused_check_out_sends_no_notice()
+    {
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(
+            new FakeGetPatronGateway(Patron),
+            new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.TooMany)),
+            new CheckOutBookRequest("42", "MO-0001"),
+            notices: notices);
+
+        Assert.Empty(notices.Actions);
+    }
+
+    private static TitleId Title(int value) => TitleId.TryCreate(value, out var titleId) ? titleId : throw new ArgumentOutOfRangeException(nameof(value));
+
     /// <summary>Koha's availability for a copy set aside for another patron, which never lets brief 045, rule 6, check it out.</summary>
     private static FakeCheckOutAnywayGateway SetAsideForAnother() =>
         new(CheckOutAvailabilityGatewayResult.SetAsideForAnother(
@@ -293,13 +392,17 @@ public sealed class CheckOutBookUseCaseTests
         CheckOutBookRequest request,
         PatronStanding? standing = null,
         FakeCheckOutAnywayGateway? anyway = null,
-        FakeTitleShelfGateway? shelf = null) =>
+        FakeTitleShelfGateway? shelf = null,
+        FakeListPatronReservationsGateway? reservations = null,
+        RecordingPatronNoticeGateway? notices = null) =>
         new CheckOutBookUseCase(
                 patrons,
                 standing ?? PatronStandings.Of(),
                 checkOut,
                 anyway ?? SetAsideForAnother(),
                 shelf ?? new FakeTitleShelfGateway(),
+                reservations ?? new FakeListPatronReservationsGateway([]),
+                notices ?? new RecordingPatronNoticeGateway(),
                 LostBookCharges.Of(),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(request, TestContext.Current.CancellationToken);
