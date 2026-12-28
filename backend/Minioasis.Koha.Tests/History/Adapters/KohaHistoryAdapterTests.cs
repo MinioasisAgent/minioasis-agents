@@ -134,7 +134,7 @@ public sealed class KohaHistoryAdapterTests
                                 { "module": "CIRCULATION", "object": 51 },
                                 { "-or": [
                                   { "module": "CIRCULATION", "action": [ "ISSUE", "RENEWAL" ],
-                                    "info": { "-regexp": "\"itemnumber\" : (7|279)[[:space:]]*[}][[:space:]]*$" } },
+                                    "info": { "-regexp": "\"itemnumber\" : (7|279)[[:space:]]*[,}]" } },
                                   { "module": "CIRCULATION", "action": "RETURN", "info": [ "7", "279" ] },
                                   { "module": "CATALOGUING", "info": { "-like": "item%" }, "object": [ 7, 279 ] } ] } ] }
                     """),
@@ -148,7 +148,11 @@ public sealed class KohaHistoryAdapterTests
     [InlineData("\n   \"itemnumber\" : 279\n}", true)]
     [InlineData("\n   \"itemnumber\" : 2790\n}\n", false)]
     [InlineData("\n   \"itemnumber\" : 17\n}\n", false)]
-    [InlineData("\n   \"itemnumber\" : 279,\n   \"issue\" : 7\n}\n", false)]
+    [InlineData("\n   \"itemnumber\" : 279,\n   \"issue\" : 54\n}\n", true)]
+    [InlineData("\n   \"itemnumber\" : 7,\"issue\" : 54}", true)]
+    [InlineData("\n   \"itemnumber\" : 70,\n   \"issue\" : 54\n}\n", false)]
+    [InlineData("\n   \"itemnumber\" : 15,\n   \"issue\" : 7\n}\n", false)]
+    [InlineData("\n   \"issue\" : 7,\n   \"itemnumber\" : 15\n}\n", false)]
     public void Rule_053_5_the_pattern_of_a_checkout_or_renewal_matches_only_the_copies_numbers(string info, bool matches)
     {
         var pattern = KohaHistoryAdapter.CirculationCopies([7, 279])["-regexp"]!.GetValue<string>();
