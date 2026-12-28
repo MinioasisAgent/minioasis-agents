@@ -110,15 +110,19 @@ class ProxyTest(unittest.TestCase):
         self.fake.stop()
         self.folder.cleanup()
 
-    def start_proxy(self, upstream=None):
+    def start_proxy(self, upstream=None, both_ask=True):
+        """Starts the proxy. By default both bots ask it for messages once, so that it does not hold the updates."""
         self.proxy = proxy.Proxy(self.db, REAL, MADE_UP, upstream or self.fake.url, {"7": "1007"})
         self.proxy.start(("127.0.0.1", 0), ("127.0.0.1", 0))
         self.urls = {bot: f"http://127.0.0.1:{server.server_address[1]}"
                      for bot, server in zip((proxy.OLD, proxy.NEW), self.proxy.servers)}
+        if both_ask:
+            self.updates(proxy.OLD)
+            self.updates(proxy.NEW)
 
-    def restart_proxy(self):
+    def restart_proxy(self, both_ask=True):
         self.proxy.stop()
-        self.start_proxy()
+        self.start_proxy(both_ask=both_ask)
 
     def call(self, bot, method, payload=None, token=None, body=None, content_type="application/json", verb="POST"):
         token = token or (REAL if bot == proxy.OLD else MADE_UP)
@@ -136,6 +140,21 @@ class ProxyTest(unittest.TestCase):
         status, body = self.call(bot, "getUpdates", {"timeout": 0, **payload})
         self.assertEqual(200, status)
         return json.loads(body)["result"]
+
+    def ids(self, bot, **payload):
+        return [u["update_id"] for u in self.updates(bot, **payload)]
+
+    def long_poll(self, bot, timeout):
+        """Starts a getUpdates call in the background. The returned function waits for it and returns its update IDs."""
+        result = []
+        worker = threading.Thread(target=lambda: result.append(self.ids(bot, timeout=timeout)), daemon=True)
+        worker.start()
+
+        def finish(within):
+            worker.join(within)
+            self.assertFalse(worker.is_alive(), f"the {bot} bot's long poll did not return within {within} seconds")
+            return result[0]
+        return finish
 
     def inject(self, *updates):
         self.fake.updates.extend(updates)
@@ -270,6 +289,75 @@ class ProxyTest(unittest.TestCase):
         self.inject(message(3, 10, "/reservation"))
         self.assertEqual([3], [u["update_id"] for u in self.updates(proxy.OLD, offset=1)],
                          "telegrambots 4.3.1 asks with offset 1 after each restart")
+
+    # Holding both bots while one of them does not ask for messages
+
+    def test_no_update_is_handed_out_after_a_start_before_both_bots_have_asked(self):
+        self.inject(message(1, 10, "/due"), message(2, 20, "/renew"))
+        for first, second in ((proxy.OLD, proxy.NEW), (proxy.NEW, proxy.OLD)):
+            with self.subTest(first=first):
+                self.restart_proxy(both_ask=False)
+                self.assertEqual([], self.ids(first))
+                self.assertEqual([], self.ids(first), "the bot's own second call does not end the hold")
+                self.assertEqual([1, 2], self.ids(second))
+                self.assertEqual([1, 2], self.ids(first))
+
+    def test_while_one_bot_is_silent_the_other_receives_nothing_and_later_both_receive_everything_once(self):
+        with unittest.mock.patch.object(proxy, "SILENCE_LIMIT_SECONDS", 1):
+            for update_id, silent, other in ((1, proxy.NEW, proxy.OLD), (4, proxy.OLD, proxy.NEW)):
+                with self.subTest(silent=silent):
+                    self.ids(silent, offset=update_id)
+                    self.inject(message(update_id, 10, "/due"))
+                    self.assertEqual([update_id], self.ids(other), "the silence is still shorter than the limit")
+                    time.sleep(1.3)
+                    self.inject(message(update_id + 1, 20, "/renew"), message(update_id + 2, 30, "/due"))
+                    self.assertEqual([], self.ids(other, offset=update_id + 1))
+                    self.assertEqual([], self.ids(other, timeout=1))
+                    self.assertEqual(200, self.call(other, "sendMessage", {"chat_id": 10, "text": "x"})[0])
+                    self.assertEqual([update_id, update_id + 1, update_id + 2], self.ids(silent))
+                    self.assertEqual([update_id + 1, update_id + 2], self.ids(other), "the confirmed update is not repeated")
+                    for bot in (silent, other):
+                        self.assertEqual([], self.ids(bot, offset=update_id + 3))
+        self.assertEqual(1, len(self.fake.calls), "the old bot's answer is forwarded also while the updates are held")
+
+    def test_a_waiting_bot_receives_nothing_once_the_other_bot_has_become_silent(self):
+        with unittest.mock.patch.object(proxy, "SILENCE_LIMIT_SECONDS", 1):
+            self.ids(proxy.NEW)
+            finish = self.long_poll(proxy.OLD, timeout=3)
+            time.sleep(1.3)
+            self.inject(message(1, 10, "/due"))
+            self.assertEqual([], finish(within=8))
+
+    def test_a_bot_with_an_open_long_poll_is_not_silent(self):
+        with unittest.mock.patch.object(proxy, "SILENCE_LIMIT_SECONDS", 1):
+            finish_old, finish_new = self.long_poll(proxy.OLD, timeout=10), self.long_poll(proxy.NEW, timeout=10)
+            time.sleep(1.3)
+            self.inject(message(1, 10, "/due"))
+            self.assertEqual(([1], [1]), (finish_old(within=5), finish_new(within=5)))
+
+    def test_a_held_long_poll_returns_as_soon_as_the_other_bot_asks(self):
+        self.restart_proxy(both_ask=False)
+        self.inject(message(1, 10, "/due"))
+        finish = self.long_poll(proxy.OLD, timeout=15)
+        time.sleep(0.3)
+        self.assertEqual([1], self.ids(proxy.NEW))
+        self.assertEqual([1], finish(within=5))
+
+    def test_the_log_names_the_silent_bot_once_for_each_hold(self):
+        with unittest.mock.patch.object(proxy, "SILENCE_LIMIT_SECONDS", 1), self.assertLogs("proxy", "INFO") as logs:
+            self.ids(proxy.OLD)
+            self.ids(proxy.NEW)
+            finish = self.long_poll(proxy.OLD, timeout=5)
+            time.sleep(1.3)
+            self.inject(message(1, 10, "/due private words"))
+            self.assertEqual([1], self.ids(proxy.NEW))
+            finish(within=8)
+        warnings = [record.getMessage() for record in logs.records if record.levelname == "WARNING"]
+        self.assertEqual(1, len(warnings), warnings)
+        self.assertIn("new bot", warnings[0])
+        self.assertNotIn("old bot", warnings[0])
+        for secret in (REAL, MADE_UP, "private words"):
+            self.assertNotIn(secret, "".join(logs.output))
 
     # The old bot's calls
 

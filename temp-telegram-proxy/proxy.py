@@ -2,7 +2,8 @@
 
 The proxy is the only client of Telegram for the library's real bot token. It stores every update in SQLite and hands
 the same updates, except /sendall messages, to two bots: the old bot, whose calls it forwards to Telegram, and the
-new bot, which is muted: its calls are recorded and answered with made-up results, and nothing it sends reaches Telegram. It uses only the
+new bot, which is muted: its calls are recorded and answered with made-up results, and nothing it sends reaches
+Telegram. While either bot does not ask for updates, the proxy hands out updates to neither bot. It uses only the
 standard library.
 """
 
@@ -13,6 +14,7 @@ import email.policy
 import hmac
 import json
 import logging
+import math
 import os
 import signal
 import sqlite3
@@ -26,9 +28,10 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 OLD, NEW = "old", "new"
-MAX_POLL_SECONDS = 50  # the longest that a getUpdates call of a bot is held open
+MAX_POLL_SECONDS = 10  # the longest that a getUpdates call of a bot is held open; short, so that a stopped bot shows soon
 UPSTREAM_POLL_SECONDS = 50  # the long poll that the proxy asks of Telegram
 RETRY_SECONDS = 5  # the wait after Telegram failed or could not be reached
+SILENCE_LIMIT_SECONDS = 10  # a bot whose last getUpdates call ended this long ago is silent, and both bots are held
 FORWARD_TIMEOUT_SECONDS = 60  # the limit on one forwarded call, an upload included
 LINK_SECONDS = 60  # an answer is linked to an update delivered at most this long before it
 ANNOUNCEMENT = "/sendall"  # the old bot sends a message that starts with this to every patron who allowed announcements
@@ -101,7 +104,10 @@ class Proxy:
     def __init__(self, db_path, token, new_token, upstream, titles):
         self.store = Store(db_path)
         self.token, self.new_token, self.upstream, self.titles = token, new_token, upstream.rstrip("/"), titles
-        self.arrived = threading.Condition()
+        self.arrived = threading.Condition()  # also guards the three fields below
+        self.open_polls = {OLD: 0, NEW: 0}  # the getUpdates calls of each bot that are open now
+        self.last_poll_end = {OLD: -math.inf, NEW: -math.inf}  # monotonic; a bot is silent until its first call
+        self.silent = []  # the silent bots, as last logged
         self.stopped = threading.Event()
         self.servers = []
 
@@ -129,6 +135,8 @@ class Proxy:
     def poll_upstream(self):
         """Fetches updates from Telegram and stores them, until the proxy stops. A failure only delays the next try."""
         while not self.stopped.is_set():
+            with self.arrived:
+                self.is_holding()  # so that the log also shows a hold while no bot asks
             try:
                 self.poll_once()
             except Exception as error:
@@ -151,8 +159,36 @@ class Proxy:
             with self.arrived:
                 self.arrived.notify_all()
 
+    def is_holding(self):
+        """True while either bot is silent, so that no bot may receive an update. Logs each change of the silent bots.
+        The caller holds `arrived`."""
+        now = time.monotonic()
+        silent = [bot for bot in (OLD, NEW)
+                  if not self.open_polls[bot] and now - self.last_poll_end[bot] >= SILENCE_LIMIT_SECONDS]
+        if silent != self.silent:
+            self.silent = silent
+            if silent:
+                log.warning("holding the updates of both bots: no request for updates from the %s bot",
+                            " bot and the ".join(silent))
+            else:
+                log.info("no longer holding the updates: both bots ask for updates")
+        return bool(silent)
+
     def get_updates(self, bot, params):
-        """Telegram's getUpdates for one bot, with that bot's own confirmed offset."""
+        """Telegram's getUpdates for one bot. While the call is open, the bot is not silent."""
+        with self.arrived:
+            self.open_polls[bot] += 1
+            self.arrived.notify_all()  # the other bot may be waiting for this call
+        try:
+            return self.answer_updates(bot, params)
+        finally:
+            with self.arrived:
+                self.open_polls[bot] -= 1
+                self.last_poll_end[bot] = time.monotonic()
+
+    def answer_updates(self, bot, params):
+        """The answer to getUpdates, with that bot's own confirmed offset. While the proxy holds the updates, there are
+        none to give, so the call waits for its timeout as it does without updates."""
         offset = int(params.get("offset") or 0)
         limit = min(max(int(params.get("limit") or 100), 1), 100)
         timeout = min(max(int(params.get("timeout") or 0), 0), MAX_POLL_SECONDS)
@@ -161,7 +197,8 @@ class Proxy:
             self.store.set(f"offset:{bot}", offset, keep_highest=True)
         deadline = time.monotonic() + timeout
         with self.arrived:
-            while not (rows := self.store.pending(bot, limit, allowed)) and not self.stopped.is_set():
+            while not (rows := [] if self.is_holding() else self.store.pending(bot, limit, allowed)
+                       ) and not self.stopped.is_set():
                 if (left := deadline - time.monotonic()) <= 0:
                     break
                 self.arrived.wait(left)
