@@ -8,6 +8,7 @@
 - **Changes data in Koha:** yes
 - **Changed on 2026-12-27:** staff confirm a waiver by typing "confirm" (brief 014, part 2, step 7) (part 2, step 5).
 - **Changed on 2026-12-28:** "Charges" shows the dates of the loan that a charge comes from (part 2, step 8; part 3, rule 9; decision 12). The change only reads from Koha.
+- **Replaced in part:** brief 037 replaces what this brief says about when Koha charges an overdue fine and about the estimate for late books (part 2, step 10; rule 7; decisions 5 and 6). Koha's nightly job now charges the fine, on closed days too.
 - **Related briefs:** 003 (the enrolment fee and its payment), 004 (the fine per day of a patron type), 007 (a patron who owes money cannot borrow), 008 (Koha charges the overdue fine at the return), 017 and 020 (the patron's page and its summary card), 021 (the "Renew" tab).
 
 The Koha behavior in this brief comes from Koha's source at `v26.11.00` (`Koha/REST/V1/Patrons/Account.pm`, `Koha/Account.pm`, `Koha/Account/Line.pm`, `C4/Circulation.pm`) and from the test Koha on 2026-12-11.
