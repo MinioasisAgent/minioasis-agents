@@ -23,7 +23,7 @@ tundx approved this plan on 2026-12-18.
 10. tundx copies the old chat links into the new bot's SQLite file himself.
 11. The comparison is a daily side-by-side HTML report.
 12. The proxy gives `/sendall` messages to neither bot, and it stores them and shows them in the report (tundx, 2026-12-26). A `/sendall` message is a message whose text starts with `/sendall`. When a space and a text follow `/sendall`, the old bot sends that text to every patron who allowed announcements, and it does not check who sent the command. During the UAT week, whoever sends `/sendall` gets no answer. The new bot has no announcements (brief 038).
-13. When either bot stops responding, the proxy hands out updates to neither bot (tundx, 2026-12-28). A bot stops responding when it has not asked the proxy for updates with `getUpdates` for 90 seconds. The proxy still fetches and stores every update, and it hands out the held updates once both bots ask again. As a consequence, a failure of the testing server also stops the old bot's answers to patrons. tundx chose this knowing that consequence.
+13. When either bot stops responding, the proxy hands out updates to neither bot (tundx, 2026-12-28). A bot stops responding when it has not asked the proxy for updates with `getUpdates` for 10 seconds. The proxy still fetches and stores every update, and it hands out the held updates once both bots ask again. The reason is that staff use the old system and Minioasis side by side during the UAT week: if only one bot acted on a patron's message, such as a renewal, the two systems would show staff different data. As a consequence, a failure of the testing server also stops the old bot's answers to patrons. tundx chose this knowing that consequence. The proxy keeps each `getUpdates` call open for at most 10 seconds, so that it notices a stopped bot within about 20 seconds.
 
 ## How it works
 
@@ -36,7 +36,7 @@ The proxy has two endpoints, one for each bot. Each endpoint answers `getUpdates
 
 The proxy holds the updates of both bots while either bot is not responding (decision 13):
 
-- A bot is responding while one of its `getUpdates` calls is open, and for 90 seconds after its last call ended. After the proxy starts, a bot is not responding until its first call.
+- A bot is responding while one of its `getUpdates` calls is open, and for 10 seconds after its last call ended. The proxy answers each call after at most 10 seconds, with no updates if none arrived, and the bot then asks again. After the proxy starts, a bot is not responding until its first call.
 - During a hold, `getUpdates` gives each bot the same empty answer as when there are no updates. The hold concerns only the updates: the proxy still forwards the old bot's other calls, such as its reminders, and still records the new bot's.
 - When both bots are responding again, each bot receives the held updates from its own confirmed offset. A `getUpdates` call that is already waiting receives them at once.
 - The proxy logs one line when a hold starts, when the bots that are not responding change, and when the hold ends. The line names the bots that are not asking.
@@ -131,8 +131,8 @@ The line "no longer holding the updates" shows that the hold is over. The bots t
 
 ## Known limitations
 
-- The proxy notices that a bot has stopped only when the bot's open `getUpdates` call has ended, after at most 50 seconds, and 90 more seconds have passed. Until then, the other bot still receives updates. The stopped bot receives the same updates when it returns.
-- The new bot handles all updates of one `getUpdates` answer before it asks again. If that takes longer than 90 seconds, for example because the staging Koha is slow or many chats are waiting after a hold, the proxy holds both bots until the new bot asks again.
+- The proxy notices that a bot has stopped only when the bot's open `getUpdates` call has ended, after at most 10 seconds, and 10 more seconds have passed. Until then, the other bot still receives updates. The stopped bot receives the same updates when it returns.
+- The new bot handles all updates of one `getUpdates` answer before it asks again. If that takes longer than 10 seconds, for example because the staging Koha is slow or many chats are waiting after a hold, the proxy holds both bots until the new bot asks again. Such a hold ends by itself. If the log shows it often, raise `SILENCE_LIMIT_SECONDS` in `proxy.py`.
 - When a bot stops after the proxy handed it an update and before it confirmed the update, it receives the update again when it returns. If that is more than 60 seconds later, the report shows its answer as an unprompted message.
 - When a patron presses a page button on an older search list of the old bot, the new bot pages its latest search list instead. The report does not flag this.
 - When one getUpdates answer to the old bot holds several messages from one chat and the old bot ignores one of them, such as a greeting, the report can show the old bot's answer beside the ignored message instead of the message that it answers.
@@ -166,5 +166,6 @@ These points have not been shown by a test or a check. tundx checks them at setu
 - The old bot's calls other than `deleteWebhook`, `sendMessage`, `editMessageText`, and `sendPhoto`.
 - Chunked uploads from the real old bot. Only the tests sent a chunked upload.
 - The old bot's announcement command in production. The old bot reads its name from its settings. The proxy holds back `/sendall`, the name in the old bot's source code. If the production settings name another command, the proxy gives it to both bots, and the old bot sends the announcement.
-- How both real bots ask for updates. The tests of the hold use simple HTTP calls. Earlier checks showed that `telegrambots` 4.3.1 and Telegram.Bot ask again directly after each answer, but the hold was not run with either library. If the old bot ever pauses for more than 90 seconds between two calls, the proxy holds both bots for that time.
+- The value of 10 seconds. How long the new bot takes for one `getUpdates` answer against the staging Koha was not measured, so how often a slow new bot causes a hold is not known.
+- How both real bots ask for updates. The tests of the hold use simple HTTP calls. Earlier checks showed that `telegrambots` 4.3.1 and Telegram.Bot ask again directly after each answer, but the hold was not run with either library. If the old bot ever pauses for more than 10 seconds between two calls, the proxy holds both bots for that time.
 - The old bot reaching Telegram directly after `docker compose stop` of the proxy, without a restart of the old bot.

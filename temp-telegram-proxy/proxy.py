@@ -28,10 +28,10 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 OLD, NEW = "old", "new"
-MAX_POLL_SECONDS = 50  # the longest that a getUpdates call of a bot is held open
+MAX_POLL_SECONDS = 10  # the longest that a getUpdates call of a bot is held open; short, so that a stopped bot shows soon
 UPSTREAM_POLL_SECONDS = 50  # the long poll that the proxy asks of Telegram
 RETRY_SECONDS = 5  # the wait after Telegram failed or could not be reached
-SILENCE_LIMIT_SECONDS = 90  # a bot whose last getUpdates call ended this long ago is silent, and both bots are held
+SILENCE_LIMIT_SECONDS = 10  # a bot whose last getUpdates call ended this long ago is silent, and both bots are held
 FORWARD_TIMEOUT_SECONDS = 60  # the limit on one forwarded call, an upload included
 LINK_SECONDS = 60  # an answer is linked to an update delivered at most this long before it
 ANNOUNCEMENT = "/sendall"  # the old bot sends a message that starts with this to every patron who allowed announcements
