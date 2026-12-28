@@ -29,7 +29,8 @@ namespace Minioasis.Koha.Fines.Adapters;
 /// for one page of all lines (<c>_per_page=-1</c>). The filter key of the debit type is <c>type</c>, because Koha
 /// answers 500 to <c>debit_type</c> (test Koha, 26.11, 2026-12-15). The paths, parameters, and bodies come from <c>getPatronAccount</c>,
 /// <c>listPatronDebits</c>, <c>getPatronDebit</c>, <c>listPatronCredits</c>, and <c>addPatronCredit</c> in
-/// <c>contracts/patrons.openapi.json</c>, and from <c>listItems</c> in <c>contracts/items.openapi.json</c> (EX-001).
+/// <c>contracts/patrons.openapi.json</c>, from <c>listItems</c> in <c>contracts/items.openapi.json</c>, and from
+/// <c>listCheckouts</c> in <c>contracts/checkouts.openapi.json</c> (EX-001).
 /// A write is sent one time and never repeated (EX-010).
 /// </remarks>
 internal sealed class KohaPatronAccountAdapter(
@@ -133,6 +134,14 @@ internal sealed class KohaPatronAccountAdapter(
                 embed: "biblio");
         }
 
+        List<(int ItemId, ChargeLoan Dates)> loans = itemIds.Count > 0
+            ?
+            [
+                .. await ReadLoansAsync(patronId, itemIds, returned: false, cancellationToken),
+                .. await ReadLoansAsync(patronId, itemIds, returned: true, cancellationToken),
+            ]
+            : [];
+
         return new ListedPage<AccountCharge>(
             debits.Total,
             [
@@ -145,6 +154,7 @@ internal sealed class KohaPatronAccountAdapter(
                         TitleId = item?.Title is null ? null : item.BibliographicRecordId,
                         Title = item?.Title,
                         Barcode = item?.Barcode,
+                        Loan = LoanOf(debit, loans),
                     };
                 }),
             ]);
@@ -253,6 +263,71 @@ internal sealed class KohaPatronAccountAdapter(
                 ["amount"] = amount,
                 ["account_lines_ids"] = new JsonArray(chargeId.Value),
                 ["library_id"] = options.Value.LibraryId,
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Rule 9: the patron's loan of the charge's item whose checkout is the latest one not after the charge, or
+    /// <c>null</c>. The charge's <c>checkout_id</c> is not used, because Koha empties it at the check-in (test Koha,
+    /// 26.11, 2026-12-28).
+    /// </summary>
+    private static ChargeLoan? LoanOf(AccountCharge charge, IReadOnlyList<(int ItemId, ChargeLoan Dates)> loans) =>
+        charge.ItemId is { } itemId
+            ? loans
+                .Where(loan => loan.ItemId == itemId && loan.Dates.CheckoutDate <= charge.Date)
+                .Select(loan => loan.Dates)
+                .MaxBy(dates => dates.CheckoutDate)
+            : null;
+
+    /// <summary>
+    /// Reads every loan of the patron of the <paramref name="itemIds"/> in one page of all loans: those still out, or
+    /// with <c>checked_in</c> those returned (rule 9). Without <c>checked_in</c> Koha answers only the loans still out
+    /// (test Koha, 26.11, 2026-12-28). A loan needs a positive <c>item_id</c>, a <c>checkout_date</c>, a
+    /// <c>due_date</c>, and, when it is returned, a <c>checkin_date</c>.
+    /// </summary>
+    private Task<List<(int ItemId, ChargeLoan Dates)>> ReadLoansAsync(
+        PatronId patronId,
+        IReadOnlyList<int> itemIds,
+        bool returned,
+        CancellationToken cancellationToken)
+    {
+        var filter = new JsonObject
+        {
+            ["patron_id"] = patronId.Value,
+            ["item_id"] = new JsonArray([.. itemIds.Select(id => (JsonNode)id)]),
+        };
+        return ReadAsync(
+            "listCheckouts",
+            $"checkouts?q={Uri.EscapeDataString(filter.ToJsonString())}&_per_page=-1{(returned ? "&checked_in=true" : string.Empty)}",
+            (_, answer) =>
+            {
+                if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } checkouts)
+                {
+                    return null;
+                }
+
+                var loans = new List<(int ItemId, ChargeLoan Dates)>();
+                foreach (var checkout in checkouts.EnumerateArray())
+                {
+                    if (checkout.ValueKind != JsonValueKind.Object
+                        || PositiveNumber(checkout, "item_id") is not { } itemId
+                        || KohaLoanJson.DateTime(checkout, "checkout_date") is not { } checkedOutAt
+                        || KohaLoanJson.DateTime(checkout, "due_date") is not { } dueAt)
+                    {
+                        return null;
+                    }
+
+                    var checkedInAt = KohaLoanJson.DateTime(checkout, "checkin_date");
+                    if (returned && checkedInAt is null)
+                    {
+                        return null;
+                    }
+
+                    loans.Add((itemId, new ChargeLoan(checkedOutAt, dueAt, returned ? checkedInAt : null)));
+                }
+
+                return loans;
             },
             cancellationToken);
     }

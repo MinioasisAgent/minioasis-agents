@@ -2067,6 +2067,26 @@ export interface components {
             owed: number;
             /** @description True when Koha's status of the debit is UNRETURNED and its checkout_id is not null: the fine of a book still on loan, which Koha's nightly job raises (brief 037, rule 2). Such a charge cannot be paid or waived until the book is returned. */
             stillOnLoan: boolean;
+            /** @description The loan that the charge comes from, as brief 022, rule 9, finds it, or null when the charge names no item or no such loan exists. */
+            loan: components["schemas"]["ChargeLoan"] | null;
+        };
+        /** @description The dates of the loan that a charge comes from (brief 022, step 8). */
+        ChargeLoan: {
+            /**
+             * Format: date-time
+             * @description When Koha recorded the checkout.
+             */
+            checkoutDate: string;
+            /**
+             * Format: date-time
+             * @description The loan's due date and time.
+             */
+            dueDate: string;
+            /**
+             * Format: date-time
+             * @description When Koha recorded the check-in, or null while the book is on loan.
+             */
+            checkinDate: string | null;
         };
         /** @description One page of a patron's charges (brief 022, step 8). */
         ChargePage: {

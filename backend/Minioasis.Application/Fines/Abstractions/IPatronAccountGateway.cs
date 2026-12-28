@@ -17,7 +17,8 @@ public interface IPatronAccountGateway
 
     /// <summary>
     /// Returns one page of the patron's charges, the largest owed amount first, then the newest, then the highest
-    /// account line number, in the library system's order, with the book that each names (rule 8).
+    /// account line number, in the library system's order, with the book that each names (rule 8) and the loan that each
+    /// comes from (rule 9).
     /// </summary>
     Task<ListedPage<AccountCharge>> ListChargesAsync(
         PatronId patronId,
