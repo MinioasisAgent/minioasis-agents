@@ -39,7 +39,11 @@ internal static class KohaHolds
             ["timestamp"] = "2026-12-11T08:00:00+08:00",
         };
 
-    public static JsonObject Item(int itemId, int lost = 0, int withdrawn = 0, int notForLoan = 0, string? checkedOutDate = null) =>
+    /// <summary>
+    /// An item whose own "not for loan" status is 0. <paramref name="effectiveNotForLoan"/> is therefore what its item
+    /// type gives, as Koha sends it (brief 023, rule 3).
+    /// </summary>
+    public static JsonObject Item(int itemId, int lost = 0, int withdrawn = 0, int effectiveNotForLoan = 0, string? checkedOutDate = null) =>
         new()
         {
             ["item_id"] = itemId,
@@ -47,7 +51,8 @@ internal static class KohaHolds
             ["external_id"] = $"MO-{itemId}",
             ["lost_status"] = lost,
             ["withdrawn"] = withdrawn,
-            ["not_for_loan_status"] = notForLoan,
+            ["not_for_loan_status"] = 0,
+            ["effective_not_for_loan_status"] = effectiveNotForLoan,
             ["checked_out_date"] = checkedOutDate,
             ["damaged_status"] = 0,
             ["home_library_id"] = "TEST",

@@ -31,14 +31,14 @@ public sealed class KohaTitleShelfAdapterTests
         withoutBarcode.Remove("external_id");
         using var host = new KohaTestHost(api: Answer(() => Array(
             Item(1010, checkedOutDate: "2026-12-11"),
-            Item(1011, lost: 1, withdrawn: 2, notForLoan: -1),
+            Item(1011, lost: 1, withdrawn: 2, effectiveNotForLoan: 1),
             withoutBarcode)));
 
         var result = await CopiesAsync(host, 977);
 
         Assert.Equal("The Little Prince", result?.Title);
         Assert.Equal(
-            [(1010, 0, 0, 0, true, "MO-1010"), (1011, 1, 2, -1, false, "MO-1011"), (1012, 0, 0, 0, false, null)],
+            [(1010, 0, 0, 0, true, "MO-1010"), (1011, 1, 2, 1, false, "MO-1011"), (1012, 0, 0, 0, false, null)],
             result!.Copies.Select(copy => (copy.ItemId.Value, copy.LostStatus, copy.Withdrawn, copy.NotForLoanStatus, copy.CheckedOut, copy.Barcode)));
     }
 
@@ -67,7 +67,7 @@ public sealed class KohaTitleShelfAdapterTests
     [Theory]
     [InlineData("lost_status")]
     [InlineData("withdrawn")]
-    [InlineData("not_for_loan_status")]
+    [InlineData("effective_not_for_loan_status")]
     [InlineData("item_id")]
     public async Task A_copy_without_a_whole_number_that_the_rules_read_is_an_invalid_response(string field)
     {

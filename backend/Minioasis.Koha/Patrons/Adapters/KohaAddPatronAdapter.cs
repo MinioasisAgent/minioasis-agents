@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
@@ -37,6 +38,7 @@ internal sealed class KohaAddPatronAdapter(
     /// <summary>
     /// Sends the fields of the mapping of brief 003, part 3, and no other: a property left <c>null</c> is not sent. The
     /// dates come from <paramref name="membership"/>, and no <c>statistics_1</c> is sent (brief 028, rules 1 and 3).
+    /// <paramref name="paidFee"/> is sent as the attribute <c>TERM_FEE</c>, beside the ID (brief 029, rule 11).
     /// A JSON object with a positive <c>patron_id</c>, a <c>cardnumber</c> that is not empty, and <c>firstname</c>
     /// and <c>surname</c> as strings is the new patron. Only these fields are read. Any other answer is an invalid
     /// response (brief 003, parts 3 and 8).
@@ -44,6 +46,7 @@ internal sealed class KohaAddPatronAdapter(
     public async Task<AddPatronGatewayResult> AddPatronAsync(
         NewPatron patron,
         PatronMembership membership,
+        PaidFee paidFee,
         CancellationToken cancellationToken)
     {
         var body = new Patron
@@ -55,7 +58,11 @@ internal sealed class KohaAddPatronAdapter(
             Expiry_date = membership.ExpiryDate,
             Category_id = patron.PatronTypeId,
             Gender = patron.Details.Gender == PatronGender.Male ? "M" : "F",
-            Extended_attributes = [new Patron_extended_attribute { Type = KohaPatronAttributeTypes.IdNumber, Value = patron.Details.IdNumber }],
+            Extended_attributes =
+            [
+                new Patron_extended_attribute { Type = KohaPatronAttributeTypes.IdNumber, Value = patron.Details.IdNumber },
+                new Patron_extended_attribute { Type = KohaPatronAttributeTypes.TermFee, Value = KohaTermFeeValue.Format(paidFee) },
+            ],
             Phone = patron.Details.Mobile,
             Email = patron.Details.Email,
             Address = patron.Details.AddressLine1,

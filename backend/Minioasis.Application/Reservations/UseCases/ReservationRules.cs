@@ -39,7 +39,10 @@ internal static class ReservationRules
     public static IEnumerable<StoredReservation> Ordered(IEnumerable<StoredReservation> reservations) =>
         reservations.OrderBy(reservation => reservation.ReservedOn).ThenBy(reservation => reservation.Id.Value);
 
-    /// <summary>A copy can be lent when it is not lost, not withdrawn, and not marked "not for loan" (rule 3).</summary>
+    /// <summary>
+    /// A copy can be lent when it is not lost, not withdrawn, and not marked "not for loan", itself or through its item
+    /// type (rule 3).
+    /// </summary>
     public static bool CanBeLent(TitleCopy copy) => copy.LostStatus == 0 && copy.Withdrawn == 0 && copy.NotForLoanStatus == 0;
 
     /// <summary>

@@ -46,6 +46,24 @@ public sealed class MembershipEndpointsTests
     }
 
     [Fact]
+    public async Task List_upgrade_options_shows_the_fee_paid_as_the_current_fee()
+    {
+        var koha = new FakeMembershipGateways
+        {
+            Membership = new("Tan", "MAIN", "GOLD", new DateOnly(2027, 6, 29), null, PaidFee: new StoredPaidFee(501, new PaidFee("GOLD", 80m))),
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/membership/upgrade-options", Token);
+
+        var option = Assert.Single(JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!["options"]!.AsArray())!;
+        Assert.Equal((80m, 43.84m, 38.35m), (
+            option["currentFee"]!.GetValue<decimal>(),
+            option["credit"]!.GetValue<decimal>(),
+            option["amount"]!.GetValue<decimal>()));
+    }
+
+    [Fact]
     public async Task List_upgrade_options_of_a_patron_with_a_booked_type_names_the_reason_and_the_type()
     {
         var koha = new FakeMembershipGateways
@@ -77,7 +95,22 @@ public sealed class MembershipEndpointsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""{ "patronTypeId": "PLAT", "expiryDate": "2027-06-29", "amount": 27.40, "payment": "recorded", "stoppedAt": null }"""),
             body), body?.ToJsonString());
-        Assert.Equal(["read", "charge Upgrade 27.40", "update PLAT ", "pay 458 27.40"], koha.Calls);
+        Assert.Equal(["read", "charge Upgrade 27.40", "update PLAT ", "pay 458 27.40", "save fee PLAT 150"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Upgrade_whose_fee_paid_could_not_be_saved_answers_as_if_it_had_been_saved()
+    {
+        var koha = new FakeMembershipGateways { SaveFeeFailure = KohaFailure.Unavailable() };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2027-06-29"}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token));
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{ "patronTypeId": "PLAT", "expiryDate": "2027-06-29", "amount": 27.40, "payment": "recorded", "stoppedAt": null }"""),
+            body), body?.ToJsonString());
     }
 
     [Fact]
@@ -264,7 +297,7 @@ public sealed class MembershipEndpointsTests
                   "payment": "recorded", "stoppedAt": null }
                 """),
             body), body?.ToJsonString());
-        Assert.Equal(["read", "charge Renewal 150", "book PLAT 2027-06-30", "update GOLD 2028-06-28", "pay 458 150"], koha.Calls);
+        Assert.Equal(["read", "charge Renewal 150", "book PLAT 2027-06-30", "update GOLD 2028-06-28", "pay 458 150", "save fee PLAT 150"], koha.Calls);
     }
 
     [Fact]

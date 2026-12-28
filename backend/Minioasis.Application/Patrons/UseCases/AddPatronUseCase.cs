@@ -1,3 +1,4 @@
+using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
@@ -12,8 +13,8 @@ namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
 /// Adds a patron (brief 003, part 3): checks every field, then the patron type against Koha's list, calculates the
-/// membership from the type's length (brief 028, rules 1 and 2), creates the patron, and records the payment of the
-/// enrolment fee when the patron type has one.
+/// membership from the type's length (brief 028, rules 1 and 2), creates the patron with the type's fee as the fee paid
+/// (brief 029, rule 11), and records the payment of the enrolment fee when the patron type has one.
 /// </summary>
 public sealed class AddPatronUseCase(
     IListPatronCategoriesGateway categories,
@@ -45,7 +46,7 @@ public sealed class AddPatronUseCase(
             return Failure(PatronErrorDefinitions.UnusableMembershipLength);
         }
 
-        var created = await patrons.AddPatronAsync(patron, membership, cancellationToken);
+        var created = await patrons.AddPatronAsync(patron, membership, MembershipRules.PaidToday(patronType), cancellationToken);
         if (!created.IsAdded)
         {
             return Failure(created.Outcome switch

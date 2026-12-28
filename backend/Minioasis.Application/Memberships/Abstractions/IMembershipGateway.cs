@@ -41,10 +41,16 @@ public interface IMembershipGateway
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Removes the stored attribute <paramref name="attributeId"/>: a booking (brief 029, rule 9) or the termination
-    /// (brief 030, rule 8). An attribute that is already gone counts as removed.
+    /// Removes the stored attribute <paramref name="attributeId"/>: a booking (brief 029, rule 9), the fee paid (brief
+    /// 029, rule 11), or the termination (brief 030, rule 8). An attribute that is already gone counts as removed.
     /// </summary>
     Task RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores the fee that the patron paid (rule 11). The library system holds one such entry for each patron, so an
+    /// earlier entry must be removed first.
+    /// </summary>
+    Task AddPaidFeeAsync(PatronId patronId, PaidFee paidFee, CancellationToken cancellationToken);
 
     /// <summary>Records a payment of <paramref name="amount"/> for the one charge <paramref name="chargeId"/>.</summary>
     Task RecordPaymentAsync(

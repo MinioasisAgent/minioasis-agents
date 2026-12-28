@@ -75,6 +75,47 @@ public sealed class KohaMembershipAdapterTests
         Assert.False(result!.IsTerminated);
     }
 
+    public static TheoryData<string?, PaidFee?> StoredFees => new()
+    {
+        { "GOLD 100.00", new PaidFee("GOLD", 100m) },
+        { "FREE 0.00", new PaidFee("FREE", 0m) },
+        { null, null },
+        { "", null },
+        { "GOLD", null },
+        { " 100.00", null },
+        { "GOLD hundred", null },
+        { "GOLD -100.00", null },
+        { "GOLD 1,000.00", null },
+    };
+
+    /// <summary>A value that cannot be read keeps its number, so that the next save replaces it, and the read succeeds.</summary>
+    [Theory]
+    [MemberData(nameof(StoredFees))]
+    public async Task Rule_11_reads_the_number_and_the_value_of_the_attribute_term_fee(string? value, PaidFee? expected)
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IDNUMBER", ["value"] = "900101011234" },
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 501, ["type"] = "TERM_FEE", ["value"] = value },
+        };
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token);
+
+        Assert.Equal(new StoredPaidFee(501, expected), result!.PaidFee);
+    }
+
+    [Fact]
+    public async Task Rule_11_a_patron_without_term_fee_has_no_stored_fee()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(KohaPatrons.FullPatron(51))));
+
+        var result = await Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token);
+
+        Assert.Null(result!.PaidFee);
+    }
+
     public static TheoryData<string, string, object?> UnreadableMemberships => new()
     {
         { "expiry_date null", "expiry_date", null },
@@ -162,6 +203,39 @@ public sealed class KohaMembershipAdapterTests
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes")), (request.Method, request.Uri));
         AssertBody("""{"type":"NEXT_TYPE","value":"SILVER 2027-06-30"}""", request.Body);
+    }
+
+    [Theory]
+    [InlineData("GOLD", "100", "GOLD 100.00")]
+    [InlineData("PLAT", "149.5", "PLAT 149.50")]
+    [InlineData("FREE", "0", "FREE 0.00")]
+    public async Task Rule_11_saves_the_fee_paid_in_the_attribute_term_fee_with_two_decimal_places(string type, string fee, string value)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.Created,
+            $$"""{"extended_attribute_id":501,"type":"TERM_FEE","value":"{{value}}"}""")));
+
+        await Gateway(host).AddPaidFeeAsync(
+            KohaPatrons.Id(51), new PaidFee(type, decimal.Parse(fee, System.Globalization.CultureInfo.InvariantCulture)), Token);
+
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes")), (request.Method, request.Uri));
+        AssertBody($$"""{"type":"TERM_FEE","value":"{{value}}"}""", request.Body);
+    }
+
+    /// <summary>Koha answers 400 when it lacks the attribute type. The use case catches the failure, so it must be logged here.</summary>
+    [Fact]
+    public async Task Rule_11_a_refused_save_of_the_fee_paid_is_a_logged_koha_failure()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.BadRequest,
+            """{"error":"Tried to use an invalid attribute type. type=TERM_FEE","error_code":"invalid_attribute_type"}""")));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).AddPaidFeeAsync(KohaPatrons.Id(51), new PaidFee("GOLD", 100m), Token));
+
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
+        Assert.Contains(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
     }
 
     /// <summary>Koha answers 409 when the patron already has a booking, because NEXT_TYPE is not repeatable (test Koha, 26.11).</summary>

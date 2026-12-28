@@ -18,7 +18,7 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Memberships.Adapters;
 
 /// <summary>
-/// Reads a patron's membership from Koha and makes the writes of brief 029 (rules 5, 7, and 9) and the deletion of the
+/// Reads a patron's membership from Koha and makes the writes of brief 029 (rules 5, 7, 9, and 11) and the deletion of the
 /// attribute <c>TERMINATED</c> of brief 030 (rule 8), and translates Koha's
 /// answers (ER-010). An answer that cannot be used is thrown as a <c>KohaFailedException</c>. Each write is sent one time and is never repeated (EX-010).
 /// </summary>
@@ -42,8 +42,9 @@ internal sealed class KohaMembershipAdapter(
     /// <summary>
     /// A JSON object whose <c>patron_id</c> is the requested number, with <c>category_id</c> and <c>library_id</c> as
     /// strings that are not empty, <c>surname</c> as a string or <c>null</c>, <c>expiry_date</c> as a date, and
-    /// <c>extended_attributes</c> as an array, is the membership. The attributes are read by <see cref="TryBooking"/> and
-    /// <see cref="TryTermination"/>. Any other answer is an invalid response, and nothing is written.
+    /// <c>extended_attributes</c> as an array, is the membership. The attributes are read by <see cref="TryBooking"/>,
+    /// <see cref="TryTermination"/>, and <see cref="ReadPaidFee"/>. Any other answer is an invalid response, and nothing is
+    /// written.
     /// </summary>
     public async Task<StoredMembership?> ReadMembershipAsync(
         PatronId patronId,
@@ -76,7 +77,7 @@ internal sealed class KohaMembershipAdapter(
             throw KohaFailures.InvalidAnswer(logger, Operation("getPatron", patronId), exchange.Status);
         }
 
-        return new StoredMembership(surname.GetString(), libraryCode, categoryCode, expiryDate, booking, terminationId);
+        return new StoredMembership(surname.GetString(), libraryCode, categoryCode, expiryDate, booking, terminationId, ReadPaidFee(patron));
     }
 
     public async Task<ChargeId> ChargeAsync(
@@ -123,11 +124,7 @@ internal sealed class KohaMembershipAdapter(
             ["type"] = KohaPatronAttributeTypes.NextType,
             ["value"] = KohaNextTypeValue.Format(patronTypeId, from),
         };
-        using var exchange = await SendAsync(HttpMethod.Post, $"patrons/{patronId}/extended_attributes", body, cancellationToken);
-        if (exchange.Status != 201)
-        {
-            throw KohaFailures.Status(logger, Operation("addPatronAttribute", patronId), exchange.Status);
-        }
+        await AddAttributeAsync(patronId, body, cancellationToken);
     }
 
     public async Task UpdateMembershipAsync(
@@ -176,6 +173,16 @@ internal sealed class KohaMembershipAdapter(
         }
     }
 
+    public async Task AddPaidFeeAsync(PatronId patronId, PaidFee paidFee, CancellationToken cancellationToken)
+    {
+        var body = new JsonObject
+        {
+            ["type"] = KohaPatronAttributeTypes.TermFee,
+            ["value"] = KohaTermFeeValue.Format(paidFee),
+        };
+        await AddAttributeAsync(patronId, body, cancellationToken);
+    }
+
     public async Task RecordPaymentAsync(
         PatronId patronId,
         ChargeId chargeId,
@@ -193,6 +200,15 @@ internal sealed class KohaMembershipAdapter(
         if (exchange.Status != 201)
         {
             throw KohaFailures.Status(logger, Operation("addPatronCredit", patronId), exchange.Status);
+        }
+    }
+
+    private async Task AddAttributeAsync(PatronId patronId, JsonObject body, CancellationToken cancellationToken)
+    {
+        using var exchange = await SendAsync(HttpMethod.Post, $"patrons/{patronId}/extended_attributes", body, cancellationToken);
+        if (exchange.Status != 201)
+        {
+            throw KohaFailures.Status(logger, Operation("addPatronAttribute", patronId), exchange.Status);
         }
     }
 
@@ -289,6 +305,28 @@ internal sealed class KohaMembershipAdapter(
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// The first attribute <c>TERM_FEE</c> (brief 029, rule 11), or <c>null</c> when there is none. A value that cannot be
+    /// read keeps the attribute's number, so that the next save replaces it, and never fails the read of the membership.
+    /// <see cref="TryBooking"/> has already checked that the array is there.
+    /// </summary>
+    private static StoredPaidFee? ReadPaidFee(JsonElement patron)
+    {
+        foreach (var element in patron.GetProperty(KohaPatronJson.ExtendedAttributes).EnumerateArray())
+        {
+            if (element.ValueKind == JsonValueKind.Object
+                && Text(element, "type") == KohaPatronAttributeTypes.TermFee
+                && element.TryGetProperty("extended_attribute_id", out var id)
+                && id.ValueKind == JsonValueKind.Number
+                && id.TryGetInt32(out var attributeId))
+            {
+                return new StoredPaidFee(attributeId, KohaTermFeeValue.Parse(Text(element, "value")));
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The <c>error_code</c> of an error answer, or <c>null</c> when it has none.</summary>

@@ -30,11 +30,11 @@ public sealed class KohaSetAsideCopyAdapterTests
     [Fact]
     public async Task Rule_023_11_reads_the_values_that_decide_whether_the_copy_is_on_the_shelf()
     {
-        using var host = new KohaTestHost(api: Answer(() => Array(Item(1012, lost: 1, withdrawn: 2, notForLoan: -1, checkedOutDate: "2026-12-11"))));
+        using var host = new KohaTestHost(api: Answer(() => Array(Item(1012, lost: 1, withdrawn: 2, effectiveNotForLoan: 1, checkedOutDate: "2026-12-11"))));
 
         var copy = (await FindAsync(host, "MO-1012"))!.Copy;
 
-        Assert.Equal((1, 2, -1, true), (copy.LostStatus, copy.Withdrawn, copy.NotForLoanStatus, copy.CheckedOut));
+        Assert.Equal((1, 2, 1, true), (copy.LostStatus, copy.Withdrawn, copy.NotForLoanStatus, copy.CheckedOut));
     }
 
     [Fact]
