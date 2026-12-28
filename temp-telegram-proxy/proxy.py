@@ -168,7 +168,7 @@ class Proxy:
         if silent != self.silent:
             self.silent = silent
             if silent:
-                log.warning("holding the updates of both bots: the %s bot does not ask for updates",
+                log.warning("holding the updates of both bots: no request for updates from the %s bot",
                             " bot and the ".join(silent))
             else:
                 log.info("no longer holding the updates: both bots ask for updates")

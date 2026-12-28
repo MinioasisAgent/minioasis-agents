@@ -127,7 +127,7 @@ If patrons get no answers from the old bot, look in the proxy's log for the late
 - **The new bot:** check that the backend runs on the testing server, that the testing server reaches the tunnel's hostname, and that its IP address is still the one in the WAF rule. Then restart the backend.
 - **The old bot:** check its container, and start it again with `docker compose up -d` in its folder.
 
-The line "no longer holding the updates" shows that the hold is over. The bots then answer the messages that patrons sent during the hold. If the new bot cannot be repaired soon, stop the proxy with `docker compose stop` in this folder, so that the old bot reaches Telegram directly and answers new messages. The old bot does not receive the held updates then, because the proxy has already confirmed them to Telegram.
+The line "no longer holding the updates" shows that the hold is over. The bots then answer the messages that patrons sent during the hold. If the new bot cannot be repaired soon, stop the proxy with `docker compose stop` in this folder, so that the old bot reaches Telegram directly and answers new messages. The old bot does not receive the held updates then, because the proxy has already confirmed them to Telegram. To use the proxy again, repeat setup steps 4 to 6, so that the old bot and the proxy never fetch updates from Telegram at the same time.
 
 ## Known limitations
 
