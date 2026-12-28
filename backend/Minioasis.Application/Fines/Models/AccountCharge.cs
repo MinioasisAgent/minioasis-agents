@@ -16,8 +16,8 @@ namespace Minioasis.Application.Fines.Models;
 /// <param name="Owed">The amount still owed, not rounded.</param>
 /// <param name="Status">Koha's status of the debit, such as <c>UNRETURNED</c>, or <c>null</c> when Koha holds none.</param>
 /// <param name="CheckoutId">Koha's number of the current loan that the charge belongs to, or <c>null</c>.</param>
-/// <param name="Loan">The loan that the charge comes from, or <c>null</c> when the charge names no item, when no such loan
-/// exists, or when the read does not look for it (only the list of charges does).</param>
+/// <param name="Loan">The loan that the charge comes from, or <c>null</c> when rule 9 finds no single loan for it, or when
+/// the read does not look for it (only the list of charges does).</param>
 public sealed record AccountCharge(
     int Id,
     DateTimeOffset Date,
