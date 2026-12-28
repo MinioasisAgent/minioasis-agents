@@ -8,7 +8,7 @@
 - **Changes data in Koha:** yes
 - **Changed on 2026-12-26:** a title can be reserved while a copy is on the shelf, and staff fetch such copies from the list "To fetch from the shelf" (part 2, steps 3 and 11 to 13; part 3, rules 4, 10, and 11; decisions 3 and 10). Every reservation is placed as non-priority, so that it never stops a renewal (rule 5; decision 11).
 - **Changed on 2026-12-27:** staff confirm the cancellation of a reservation by typing "confirm" (brief 014, part 2, step 7) (part 2, step 4).
-- **Changed on 2026-12-28:** a copy whose item type is not for loan cannot be lent (part 3, rule 3), and the ready reservations are ordered by the last day and then by the hold's number. Rule 3 is not built yet.
+- **Changed on 2026-12-28:** a copy whose item type is not for loan cannot be lent (part 3, rule 3), and the ready reservations are ordered by the last day and then by the hold's number. Built on 2026-12-28.
 - **Related briefs:** 004 (the patron types page), 007 (check out a reserved book), 008 (a returned book is set aside), 010 (the title search), 017 and 020 (the patron's page).
 
 The Koha behavior in this brief comes from Koha's source at `v26.11.00`: `Koha/REST/V1/Holds.pm` (`add`, `delete`), `Koha/REST/V1/Checkins.pm` (`add`), `C4/Reserves.pm` (`CanBookBeReserved`, `CanItemBeReserved`, `CancelExpiredReserves`), `Koha/Hold.pm` (`cancel`, `set_waiting`), and `debian/koha-core.koha-common.cron.daily`. Koha calls a reservation a "hold". This brief calls a book that Koha has set aside for its patron "ready for pickup".
