@@ -432,6 +432,9 @@ const chargeColumns: TableColumn[] = [
   { key: "date", header: "Date" },
   { key: "charge", header: "Charge" },
   { key: "book", header: "Book" },
+  { key: "checkedOut", header: "Checked out" },
+  { key: "due", header: "Due" },
+  { key: "checkedIn", header: "Checked in" },
   { key: "amount", header: "Amount", className: "text-right" },
   { key: "owed", header: "Owed", className: "text-right" },
   { key: "action", header: "" },
@@ -492,6 +495,9 @@ function ChargesSection({
                 <TableCell>
                   <LinkedText cell={row.book} />
                 </TableCell>
+                <TableCell className="tabular-nums">{row.checkedOut}</TableCell>
+                <TableCell className="tabular-nums">{row.due}</TableCell>
+                <TableCell className="tabular-nums">{row.checkedIn}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {row.amount}
                 </TableCell>
