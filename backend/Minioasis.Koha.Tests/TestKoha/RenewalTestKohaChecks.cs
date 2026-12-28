@@ -19,23 +19,36 @@ namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
 /// The checks of brief 021 against the test Koha (TS-013): a renewal that moves the due date and raises the renewal
-/// count, a renewal by barcode, rule 5 for a returned loan, rule 6 for Koha's <c>too_many</c>, and rule 10. They run the
-/// use cases of Application with the Koha integration, as Api does. Each check creates its own patron of the patron type
-/// <c>FREE</c> and its own items, returns what it checked out, and deletes them all. They skip themselves when the five
-/// MINIOASIS_TEST_KOHA_* variables are absent.
+/// count, a renewal by barcode, rule 5 for a returned loan, rule 6 for Koha's <c>too_many</c> and <c>too_soon</c>, rule
+/// 10, and decision 7. They run the use cases of Application with the Koha integration, as Api does. Each check creates
+/// its own patron of the patron type <c>FREE</c> and its own items, returns what it checked out, and deletes them all.
+/// They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 /// <remarks>
-/// The limit of rule 6 is the test Koha's own effective rule for <c>FREE</c>, read by rule 10, so the check holds for
-/// any limit the maintainer sets there, up to <see cref="MostRenewals"/>.
+/// The checks set "No renewal before", the number of renewals, and the renewal days in Koha's default circulation rule,
+/// and put back the values that they found. <c>FREE</c> must hold none of these three rules itself, because its own value,
+/// even a blank one, would hide the default. Koha's REST API can read a system preference but cannot change one, so the
+/// checks read <c>ManualRenewalPeriodBase</c> and <c>NoRenewalBeforePrecision</c> and expect what the found values mean.
+/// Decision 7 is therefore proven only when the test Koha holds the values of <c>koha-config.md</c>, "now" and "date".
 /// </remarks>
 [Trait("Category", "TestKoha")]
-public sealed class RenewalTestKohaChecks
+[Collection(DefaultRuleCollection.Name)]
+public sealed class RenewalTestKohaChecks(ITestOutputHelper output)
 {
     /// <summary>The patron type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>).</summary>
     private const string PatronType = "FREE";
 
-    /// <summary>The most renewals that the check makes to reach the limit, so that a large limit cannot make it slow.</summary>
-    private const int MostRenewals = 20;
+    /// <summary>The number of renewals that the checks allow.</summary>
+    private const int RenewalsAllowed = 2;
+
+    /// <summary>
+    /// The renewal days that the checks set. They are more than the loan days of <see cref="PatronType"/>, so that a
+    /// renewal on the day of the check-out moves the due date later even when Koha counts from the day of the renewal.
+    /// </summary>
+    private const int RenewalDays = 28;
+
+    /// <summary>A "No renewal before" that is longer than any loan of these checks, so that no renewal is too soon.</summary>
+    private const int AnyDay = 365;
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);
 
@@ -51,15 +64,16 @@ public sealed class RenewalTestKohaChecks
         await using var record = await TestKohaRecord.CreateAsync(client, Cancellation);
         await using var returns = new TestKohaReturns(client);
         returns.CheckedOut(record.ItemId);
+        await using var rule = await DefaultRule.ReadAsync(client);
+        await rule.SetAsync(AnyDay);
         var patron = await CreatePatronAsync(client, patrons);
         await CheckOutAsync(client, patron, record.ItemId);
 
         // Rule 10: the limit is the value of Koha's effective rule for the patron's category.
         var listed = await ListAsync(host, patron);
-        var effective = await EffectiveRenewalsAllowedAsync(client);
+        var effective = await EffectiveRuleAsync(client, "renewalsallowed");
         Assert.Equal(int.Parse(effective, NumberStyles.None, CultureInfo.InvariantCulture), listed.RenewalsAllowed);
-        var limit = listed.RenewalsAllowed!.Value;
-        Assert.InRange(limit, 1, MostRenewals);
+        Assert.Equal(RenewalsAllowed, listed.RenewalsAllowed);
         var before = Assert.Single(listed.Loans);
         Assert.Equal(0, before.Renewals);
 
@@ -81,15 +95,15 @@ public sealed class RenewalTestKohaChecks
         Assert.Equal(renewed.Value, Assert.Single((await ListAsync(host, patron)).Loans));
 
         // Rule 6: once the loan has been renewed as often as the limit allows, Koha refuses with too_many.
-        for (var count = 2; count <= limit; count++)
+        for (var count = 2; count <= RenewalsAllowed; count++)
         {
             var again = await RenewAsync(host, patron, record.ItemId.ToString(CultureInfo.InvariantCulture));
-            Assert.True(again.IsSuccess, $"Expected renewal {count} of {limit}, got {again.Error?.Definition.Code}.");
+            Assert.True(again.IsSuccess, $"Expected renewal {count} of {RenewalsAllowed}, got {again.Error?.Definition.Code}.");
             Assert.Equal(count, again.Value.Renewals);
         }
 
         AssertError(await RenewAsync(host, patron, record.ItemId.ToString(CultureInfo.InvariantCulture)), RenewalErrorDefinitions.LimitReached);
-        Assert.Equal(limit, Assert.Single(await RawCheckoutsAsync(client, patron)).GetProperty("renewals_count").GetInt32());
+        Assert.Equal(RenewalsAllowed, Assert.Single(await RawCheckoutsAsync(client, patron)).GetProperty("renewals_count").GetInt32());
     }
 
     [Fact]
@@ -102,6 +116,8 @@ public sealed class RenewalTestKohaChecks
         await using var record = await TestKohaRecord.CreateAsync(client, Cancellation);
         await using var returns = new TestKohaReturns(client);
         returns.CheckedOut(record.ItemId);
+        await using var rule = await DefaultRule.ReadAsync(client);
+        await rule.SetAsync(AnyDay);
         var patron = await CreatePatronAsync(client, patrons);
         await CheckOutAsync(client, patron, record.ItemId);
         var checkoutId = Assert.Single(await RawCheckoutsAsync(client, patron)).GetProperty("checkout_id").GetInt32();
@@ -127,6 +143,51 @@ public sealed class RenewalTestKohaChecks
         Assert.Equal(RenewLoanOutcome.NotOnLoan, direct.Outcome);
     }
 
+    [Fact]
+    public async Task Rule_021_6_and_decision_7_refuse_a_renewal_that_is_too_soon_and_renew_inside_the_last_days()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await using var record = await TestKohaRecord.CreateAsync(client, Cancellation);
+        await using var returns = new TestKohaReturns(client);
+        returns.CheckedOut(record.ItemId);
+        await using var rule = await DefaultRule.ReadAsync(client);
+        var periodBase = await PreferenceAsync(client, "ManualRenewalPeriodBase");
+        var precision = await PreferenceAsync(client, "NoRenewalBeforePrecision");
+        output.WriteLine($"The test Koha holds ManualRenewalPeriodBase \"{periodBase}\" and NoRenewalBeforePrecision \"{precision}\".");
+        var patron = await CreatePatronAsync(client, patrons);
+        await CheckOutAsync(client, patron, record.ItemId);
+        var itemId = record.ItemId.ToString(CultureInfo.InvariantCulture);
+        var before = Assert.Single((await ListAsync(host, patron)).Loans);
+        var daysLeft = before.DueDate.DayNumber - TestKohaHost.Today.DayNumber;
+        Assert.InRange(daysLeft, 2, RenewalDays - 1);
+
+        // Rule 6: the loan is due one day later than the number of days, so Koha refuses, and the loan is unchanged.
+        await rule.SetAsync(daysLeft - 1);
+        Assert.Equal($"{daysLeft - 1}", await EffectiveRuleAsync(client, "norenewalbefore"));
+        AssertError(await RenewAsync(host, patron, itemId), RenewalErrorDefinitions.TooSoon);
+        Assert.Equal(0, Assert.Single(await RawCheckoutsAsync(client, patron)).GetProperty("renewals_count").GetInt32());
+        Assert.Equal(before, Assert.Single((await ListAsync(host, patron)).Loans));
+
+        // Decision 7: the renewal succeeds on the first day that the number of days allows. With "date", that is the day
+        // that lies the number of days before the due date. With "exact_time", Koha counts from the time of day of the due
+        // date, 23:59, so one day more is needed.
+        await rule.SetAsync(precision == "date" ? daysLeft : daysLeft + 1);
+        var renewalDay = TestKohaHost.Today;
+        var renewed = await RenewAsync(host, patron, itemId);
+        Assert.True(renewed.IsSuccess, $"Expected a renewal, got {renewed.Error?.Definition.Code}.");
+        Assert.Equal(1, renewed.Value.Renewals);
+        var countedFrom = periodBase switch
+        {
+            "now" => renewalDay,
+            "date_due" => before.DueDate,
+            _ => throw new InvalidOperationException($"The test Koha holds an unknown ManualRenewalPeriodBase, \"{periodBase}\"."),
+        };
+        Assert.Equal(await NextOpenDayAsync(client, countedFrom.AddDays(RenewalDays)), renewed.Value.DueDate);
+    }
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     private static void AssertError<TResponse>(ApplicationResult<TResponse> result, ApplicationErrorDefinition expected)
@@ -149,14 +210,42 @@ public sealed class RenewalTestKohaChecks
         return result.Value;
     }
 
-    /// <summary>Koha's effective rule <c>renewalsallowed</c> for <see cref="PatronType"/>, read without the application.</summary>
-    private static async Task<string> EffectiveRenewalsAllowedAsync(HttpClient client)
+    /// <summary>One of Koha's effective rules for <see cref="PatronType"/>, read without the application.</summary>
+    private static async Task<string> EffectiveRuleAsync(HttpClient client, string name)
     {
-        using var response = await client.GetAsync($"circulation_rules?patron_category_id={PatronType}&rules=renewalsallowed", Cancellation);
+        using var response = await client.GetAsync($"circulation_rules?patron_category_id={PatronType}&rules={name}", Cancellation);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var entry = Assert.Single((await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).EnumerateArray());
         Assert.Equal("*", entry.GetProperty("context").GetProperty("patron_category_id").GetString());
-        return entry.GetProperty("renewalsallowed").GetString()!;
+        return entry.GetProperty(name).GetString()!;
+    }
+
+    /// <summary>The value of a system preference, read with <c>listSysprefs</c>, without the application.</summary>
+    private static async Task<string> PreferenceAsync(HttpClient client, string name)
+    {
+        using var response = await client.GetAsync($"sysprefs?variable={name}&_match=exact", Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var preference = Assert.Single((await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).EnumerateArray());
+        return preference.GetProperty("value").GetString()!;
+    }
+
+    /// <summary>
+    /// The day itself, or the next day on which the library is open, as Koha moves a due date with <c>useDaysMode</c>
+    /// "Datedue" (<c>koha-config.md</c>).
+    /// </summary>
+    private static async Task<DateOnly> NextOpenDayAsync(HttpClient client, DateOnly day)
+    {
+        using var response = await client.GetAsync(
+            $"libraries/{TestKohaHost.LibraryId}/closed_dates?from={day:yyyy-MM-dd}&to={day.AddDays(60):yyyy-MM-dd}",
+            Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var closed = await response.Content.ReadFromJsonAsync<HashSet<DateOnly>>(Cancellation);
+        while (closed!.Contains(day))
+        {
+            day = day.AddDays(1);
+        }
+
+        return day;
     }
 
     /// <summary>Koha's own record of the patron's current checkouts, read without the application.</summary>
@@ -197,5 +286,76 @@ public sealed class RenewalTestKohaChecks
         var patronId = (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("patron_id").GetInt32();
         patrons.Created(patronId);
         return patronId;
+    }
+
+    /// <summary>
+    /// The three rules that the checks set in Koha's default circulation rule. The clean-up puts back the values that
+    /// Koha held before, also after a failed assertion, and fails the check when Koha does not hold them again.
+    /// </summary>
+    private sealed class DefaultRule : IAsyncDisposable
+    {
+        private readonly HttpClient client;
+        private readonly (string? NoRenewalBefore, string? RenewalsAllowed, string? RenewalDays) found;
+
+        private DefaultRule(HttpClient client, (string? NoRenewalBefore, string? RenewalsAllowed, string? RenewalDays) found)
+        {
+            this.client = client;
+            this.found = found;
+        }
+
+        /// <summary>Reads the values to put back, and changes nothing.</summary>
+        public static async Task<DefaultRule> ReadAsync(HttpClient client) => new(client, await StoredAsync(client));
+
+        /// <summary>
+        /// Sets "No renewal before" to <paramref name="noRenewalBefore"/> days, with <see cref="RenewalsAllowed"/> and
+        /// <see cref="RenewalDays"/>.
+        /// </summary>
+        public Task SetAsync(int noRenewalBefore) =>
+            WriteAsync((
+                noRenewalBefore.ToString(CultureInfo.InvariantCulture),
+                RenewalsAllowed.ToString(CultureInfo.InvariantCulture),
+                RenewalDays.ToString(CultureInfo.InvariantCulture)));
+
+        public async ValueTask DisposeAsync()
+        {
+            await WriteAsync(found);
+            Assert.Equal(found, await StoredAsync(client));
+        }
+
+        /// <summary>Writes the three rules with <c>setCirculationRules</c>. A <c>null</c> removes the rule.</summary>
+        private async Task WriteAsync((string? NoRenewalBefore, string? RenewalsAllowed, string? RenewalDays) values)
+        {
+            using var response = await client.PutAsJsonAsync(
+                "circulation_rules",
+                new
+                {
+                    context = new
+                    {
+                        patron_category_id = "*",
+                        library_id = "*",
+                        item_type_id = "*"
+                    },
+                    norenewalbefore = values.NoRenewalBefore,
+                    renewalsallowed = values.RenewalsAllowed,
+                    renewalperiod = values.RenewalDays,
+                },
+                CancellationToken.None);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        /// <summary>The three rules as the default entry holds them, or <c>null</c> for each one that it does not hold.</summary>
+        private static async Task<(string? NoRenewalBefore, string? RenewalsAllowed, string? RenewalDays)> StoredAsync(HttpClient client)
+        {
+            using var response = await client.GetAsync("circulation_rules?effective=false", CancellationToken.None);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var entries = await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
+            var entry = entries.EnumerateArray().SingleOrDefault(candidate =>
+                candidate.GetProperty("context").EnumerateObject().All(property => property.Value.GetString() == "*"));
+            return entry.ValueKind == JsonValueKind.Undefined
+                ? (null, null, null)
+                : (entry.GetProperty("norenewalbefore").GetString(),
+                    entry.GetProperty("renewalsallowed").GetString(),
+                    entry.GetProperty("renewalperiod").GetString());
+        }
     }
 }
