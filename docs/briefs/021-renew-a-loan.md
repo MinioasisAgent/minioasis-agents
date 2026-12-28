@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-28
 
 # 021 — Renew a loan
 
@@ -91,7 +91,7 @@ Staff renew in three ways (tundx, 2026-12-11). All three show their messages abo
 10. `renewalsAllowed` is the value of Koha's effective rule `renewalsallowed` for the patron's category, and `null` when the value is not a usable whole number by the test of brief 004, part 3. In effective mode, Koha returns one entry whose context is `*`, so the context filter of brief 004 does not apply. `listPatronLoans` reads the patron first, and responds with `patrons.not_found` if Koha has none.
 11. If Koha fails, times out, or cannot be reached, the response is brief 001's masked error. The backend never repeats the renewal by itself (`EX-010`).
 
-The test Koha check (`TS-013`) creates and deletes its own patron and items. It covers a renewal that moves the due date and raises `renewals`, a renewal by barcode, rule 5 for a returned loan, rule 6 for `too_many`, and rule 10. Since decision 7, it sets "No renewal before" in the default rule only for its run, and it covers rule 6 for `too_soon` with a loan that is due later than the number of days, and a renewal inside those days with its exact new due date. Koha's API cannot write a preference, so the check reads `ManualRenewalPeriodBase` and `NoRenewalBeforePrecision` and expects the due date that their values mean: the day of the renewal plus the renewal days only when the test Koha holds "the current date".
+The test Koha check (`TS-013`) creates and deletes its own patron and items. It covers a renewal that moves the due date and raises `renewals`, a renewal by barcode, rule 5 for a returned loan, rule 6 for `too_many`, and rule 10. Since decision 7, it sets "No renewal before", the renewals allowed, and the renewal days in the default rule only for its run, and it covers rule 6 for `too_soon` with a loan that is due later than the number of days, and a renewal inside those days with its exact new due date. Koha's API cannot write a preference, so the check reads the two preferences. It expects the due date that `ManualRenewalPeriodBase` means: the day of the renewal plus the renewal days only when the test Koha holds "the current date". It sets one more day when `NoRenewalBeforePrecision` is "exact_time".
 
 ## 4. Decisions
 
