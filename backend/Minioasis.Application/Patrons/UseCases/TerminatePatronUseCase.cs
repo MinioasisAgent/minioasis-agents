@@ -2,6 +2,8 @@ using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Loans.Abstractions;
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
@@ -21,15 +23,16 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// the dialog showed, in cents, and a donated amount against the deposit minus the amount owed. Then the attribute
 /// <c>TERMINATED</c> is stored, and only after it, for "deposit withdrawn" or "deposit donated" and an amount owed
 /// above 0, one payment of the whole amount owed. When the attribute fails, nothing is written; when the payment fails,
-/// the patron stays terminated (part 5).
+/// the patron stays terminated (part 5). Only a termination that made every write is announced to the patron, with the
+/// deposit, the amount owed, and the amount donated (brief 038, step 13).
 /// </summary>
 public sealed class TerminatePatronUseCase(
     FinesPatronReader patrons,
-    IListPatronCategoriesGateway categories,
     IListPatronLoansGateway loans,
     IListPatronReservationsGateway reservations,
     IPatronAccountGateway accounts,
     IPatronMarkGateway marks,
+    IPatronNoticeGateway notices,
     LibraryCalendar calendar) : IUseCase<TerminatePatronRequest, TerminationResponse>
 {
     /// <summary>The most characters of an explanation, which leave room for the date and "rules" in Koha's 255 (decision 10).</summary>
@@ -59,7 +62,7 @@ public sealed class TerminatePatronUseCase(
             return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
-        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
+        var (patron, deposit, patronError) = await patrons.ReadWithDepositAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
@@ -92,29 +95,31 @@ public sealed class TerminatePatronUseCase(
 
         // Rule 6: answered 400 and not 409, because the dialog limits the amount and only a change of the deposit while
         // the dialog is open can cause it.
-        if (donated is { } amount && amount > await DepositAsync(patron.PatronTypeId, cancellationToken) - owed)
+        if (donated is { } amount && amount > deposit - owed)
         {
             return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         await marks.AddTerminationAsync(patronId, calendar.Today(), reason, donated, explanation, cancellationToken);
 
-        if (reason == TerminationReason.RulesBroken || owed <= 0m)
+        var payment = TerminationPayment.None;
+        if (reason != TerminationReason.RulesBroken && owed > 0m)
         {
-            return Answer(TerminationPayment.None, paymentFailed: false);
+            try
+            {
+                await accounts.PayAsync(patronId, owed, cancellationToken);
+            }
+            catch (KohaFailedException)
+            {
+                // Part 5: the patron stays terminated, and the answer names the payment as the step that failed.
+                return Answer(TerminationPayment.NotConfirmed, paymentFailed: true);
+            }
+
+            payment = TerminationPayment.Recorded;
         }
 
-        try
-        {
-            await accounts.PayAsync(patronId, owed, cancellationToken);
-        }
-        catch (KohaFailedException)
-        {
-            // Part 5: the patron stays terminated, and the answer names the payment as the step that failed.
-            return Answer(TerminationPayment.NotConfirmed, paymentFailed: true);
-        }
-
-        return Answer(TerminationPayment.Recorded, paymentFailed: false);
+        notices.Send([new PatronNotice.MembershipEnded(patronId, patron.CardNumber, reason, deposit, owed, donated)]);
+        return Answer(payment, paymentFailed: false);
     }
 
     /// <summary>
@@ -158,15 +163,6 @@ public sealed class TerminatePatronUseCase(
     {
         var stored = text?.Trim().ReplaceLineEndings(" ");
         return stored is { Length: >= 1 and <= MaxExplanationLength } ? stored : null;
-    }
-
-    /// <summary>The deposit of the patron type <paramref name="patronTypeId"/>, 0 when Koha holds none (rule 1).</summary>
-    private async Task<int> DepositAsync(string? patronTypeId, CancellationToken cancellationToken)
-    {
-        var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        return categoryList
-            .FirstOrDefault(category => string.Equals(category.Code, patronTypeId, StringComparison.Ordinal))
-            ?.DepositOrZero ?? 0;
     }
 
     /// <summary><c>patrons.loans_or_reservations</c> while the patron has a loan or a reservation, or "not found".</summary>

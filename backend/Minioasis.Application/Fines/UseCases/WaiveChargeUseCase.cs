@@ -3,6 +3,8 @@ using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
@@ -16,11 +18,13 @@ namespace Minioasis.Application.Fines.UseCases;
 /// another patron is not found; then the account is read immediately before the write, and the waiver is sent only
 /// when there is no unapplied credit, the charge still owes something, and it is not the fine of a book still on loan
 /// (brief 037, rule 3), because Koha's nightly job would raise a waived growing fine again (brief 037, decision 3). So
-/// a repeated press after a lost answer writes nothing (part 5).
+/// a repeated press after a lost answer writes nothing (part 5). After the waiver, the patron is told (brief 038, step
+/// 13).
 /// </summary>
 public sealed class WaiveChargeUseCase(
     FinesPatronReader patrons,
-    IPatronAccountGateway accounts) : IUseCase<WaiveChargeRequest, FinesRecordedResponse>
+    IPatronAccountGateway accounts,
+    IPatronNoticeGateway notices) : IUseCase<WaiveChargeRequest, FinesRecordedResponse>
 {
     public async Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(
         WaiveChargeRequest request,
@@ -36,7 +40,7 @@ public sealed class WaiveChargeUseCase(
             return Failure(FineErrorDefinitions.InvalidIdentifier);
         }
 
-        var (_, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
+        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
@@ -67,6 +71,11 @@ public sealed class WaiveChargeUseCase(
         }
 
         await accounts.WaiveAsync(patronId, chargeId, charge.Owed, cancellationToken);
+        notices.Send([new PatronNotice.ChargeWaived(
+            patronId,
+            patron!.CardNumber,
+            FinesRules.ChargeKind(charge.DebitType),
+            FinesRules.Round(charge.Owed))]);
         return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }
 

@@ -1,3 +1,5 @@
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Reservations.Abstractions;
@@ -8,6 +10,7 @@ using Minioasis.Application.Reservations.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
+using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Application.Reservations.UseCases;
 
@@ -17,11 +20,14 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// <remarks>
 /// Koha checks no ownership when it deletes a reservation, so the patron's own current reservations are read first,
 /// and only one of them is cancelled. A reservation whose book is ready for pickup, or is being set aside, is not
-/// cancelled (decision 4). The gateway then makes the one write, which is never repeated (part 5; EX-010).
+/// cancelled (decision 4). The gateway then makes the one write, which is never repeated (part 5; EX-010). After the
+/// cancellation, the patron is told, and so are the patrons behind the reservation in the queue, who move up one place
+/// (brief 038, step 13; rule 7).
 /// </remarks>
 public sealed class CancelReservationUseCase(
     IListPatronReservationsGateway patronReservations,
-    ICancelReservationGateway cancellations) : IUseCase<CancelReservationRequest, ReservationCancelledResponse>
+    ICancelReservationGateway cancellations,
+    IPatronNoticeGateway notices) : IUseCase<CancelReservationRequest, ReservationCancelledResponse>
 {
     public async Task<ApplicationResult<ReservationCancelledResponse>> ExecuteAsync(
         CancelReservationRequest request,
@@ -56,9 +62,19 @@ public sealed class CancelReservationUseCase(
             return Failure(ReservationErrorDefinitions.ReadyForPickup);
         }
 
-        return await cancellations.CancelReservationAsync(reservationId, cancellationToken)
-            ? ApplicationResult<ReservationCancelledResponse>.Success(new ReservationCancelledResponse(reservationId.ToString()))
-            : Failure(ReservationErrorDefinitions.NotFound);
+        if (!await cancellations.CancelReservationAsync(reservationId, cancellationToken))
+        {
+            return Failure(ReservationErrorDefinitions.NotFound);
+        }
+
+        List<PatronNotice> cancelled = [new PatronNotice.ReservationCancelled(patronId, reservation.Title)];
+        if (reservation.TitleId is { } titleNumber && TitleId.TryCreate(titleNumber, out var titleId))
+        {
+            cancelled.Add(new PatronNotice.QueueMoved(titleId, reservation.Title, FromPlace: reservation.Priority, ToPlace: null));
+        }
+
+        notices.Send(cancelled);
+        return ApplicationResult<ReservationCancelledResponse>.Success(new ReservationCancelledResponse(reservationId.ToString()));
     }
 
     private static ApplicationResult<ReservationCancelledResponse> Failure(ApplicationErrorDefinition definition) =>

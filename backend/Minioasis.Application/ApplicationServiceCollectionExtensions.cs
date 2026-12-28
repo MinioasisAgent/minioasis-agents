@@ -8,6 +8,8 @@ using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.LostLoans.UseCases;
 using Minioasis.Application.Memberships.UseCases;
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Adapters;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
 using Minioasis.Application.Renewals.UseCases;
@@ -21,11 +23,14 @@ namespace Minioasis.Application;
 public static class ApplicationServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the use cases, each as its concrete class, the steps that use cases share, and the clock (AR-005).
+    /// Registers the use cases, each as its concrete class, the steps that use cases share, the clock, and the
+    /// notification port's default, which sends nothing until the patrons' Telegram bot replaces it (AR-005; brief 038,
+    /// part 3).
     /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IPatronNoticeGateway, SilentPatronNoticeAdapter>();
         services.AddScoped<GetItemUseCase>();
         services.AddScoped<AddPatronUseCase>();
         services.AddScoped<PatronStanding>();
@@ -84,6 +89,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<PlaceReservationUseCase>();
         services.AddScoped<CancelReservationUseCase>();
         services.AddScoped<ListReadyReservationsUseCase>();
+        services.AddScoped<ListTitleReservationsUseCase>();
         services.AddScoped<ListReservationsToFetchUseCase>();
         services.AddScoped<SetAsideCopyUseCase>();
         services.AddScoped<MembershipReader>();

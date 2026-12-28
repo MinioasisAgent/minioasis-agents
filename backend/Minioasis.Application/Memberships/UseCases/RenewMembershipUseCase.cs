@@ -4,6 +4,8 @@ using Minioasis.Application.Memberships.Errors;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
+using Minioasis.Application.Notices.Abstractions;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
@@ -18,11 +20,13 @@ namespace Minioasis.Application.Memberships.UseCases;
 /// 8). Every check is made before the first write, and the guard of rule 4 compares the fee and the expiration date
 /// that the dialog showed with Koha's. The writes are a charge of the fee, the booking of a type when one is needed,
 /// the new expiration date, the deletion of the attribute <c>TERMINATED</c> for a terminated patron, and a payment for
-/// the charge, in this order; after a write fails, no further write is made (part 5).
+/// the charge, in this order; after a write fails, no further write is made (part 5). Only a renewal that made every
+/// write is announced to the patron, with the deposit that a terminated patron paid to rejoin (brief 038, step 13).
 /// </summary>
 public sealed class RenewMembershipUseCase(
     MembershipReader reader,
     IMembershipGateway memberships,
+    IPatronNoticeGateway notices,
     LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, RenewalResponse>
 {
     public async Task<ApplicationResult<RenewalResponse>> ExecuteAsync(
@@ -78,8 +82,10 @@ public sealed class RenewMembershipUseCase(
         var needsBooking = !term.Restarts
             && term.Membership.Booking is null
             && !string.Equals(newType.Code, term.Membership.CategoryCode, StringComparison.Ordinal);
+        // Brief 030, rule 9: a terminated patron pays the whole deposit again to rejoin.
         var plan = new RenewalPlan(
             fee,
+            membership.IsTerminated ? newType.DepositOrZero : null,
             needsBooking ? new BookedType(newType.Code, term.Start) : null,
             new MembershipUpdate(term.Restarts ? newType.Code : membership.CategoryCode, newMembership.ExpiryDate, term.Today),
             term.Restarts || typeChangesOn is null ? null : new BookedType(newType.Code, typeChangesOn.Value));
@@ -138,21 +144,20 @@ public sealed class RenewMembershipUseCase(
             }
         }
 
-        if (charge is null)
+        if (charge is not null)
         {
-            return Answer(plan, charge, stoppedAt: null);
+            try
+            {
+                await memberships.RecordPaymentAsync(patronId, charge, plan.Fee, cancellationToken);
+            }
+            catch (KohaFailedException)
+            {
+                return Answer(plan, charge, RenewalStep.Payment);
+            }
         }
 
-        try
-        {
-            await memberships.RecordPaymentAsync(patronId, charge, plan.Fee, cancellationToken);
-        }
-        catch (KohaFailedException)
-        {
-            return Answer(plan, charge, RenewalStep.Payment);
-        }
-
-        return Answer(plan, charge, stoppedAt: null, paymentRecorded: true);
+        notices.Send([new PatronNotice.MembershipRenewed(patronId, plan.Fee, plan.Update.ExpiryDate!.Value, plan.RejoiningDeposit)]);
+        return Answer(plan, charge, stoppedAt: null, paymentRecorded: charge is not null);
     }
 
     private static ApplicationResult<RenewalResponse> Answer(
@@ -172,10 +177,11 @@ public sealed class RenewMembershipUseCase(
         MembershipFailure.Of<RenewalResponse>(definition, patronId);
 
     /// <summary>
-    /// What a renewal writes: the fee, the booking when one is needed, and the change of the record; and the type that
-    /// is booked after the renewal, which the answer names.
+    /// What a renewal writes: the fee, the booking when one is needed, and the change of the record; the type that is
+    /// booked after the renewal, which the answer names; and the deposit that a terminated patron pays to rejoin, which
+    /// only the notice names.
     /// </summary>
-    private sealed record RenewalPlan(decimal Fee, BookedType? NewBooking, MembershipUpdate Update, BookedType? Next);
+    private sealed record RenewalPlan(decimal Fee, decimal? RejoiningDeposit, BookedType? NewBooking, MembershipUpdate Update, BookedType? Next);
 
     private sealed record BookedType(string PatronTypeId, DateOnly From);
 }

@@ -1,4 +1,5 @@
 using Minioasis.Application.Items.Models;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Returns.Errors;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Outcomes;
@@ -10,6 +11,7 @@ using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Returns.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Minioasis.Application.Titles.Models;
 using Xunit;
 
@@ -367,6 +369,49 @@ public sealed class ReturnBookUseCaseTests
         Assert.Empty(gateway.Log);
     }
 
+    [Fact]
+    public async Task Brief_038_step_13_the_borrower_is_told_and_a_book_set_aside_tells_the_reader_and_moves_the_queue()
+    {
+        var reader = ReturnRecords.Patron(7, "0007");
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(
+            ReturnRecords.Book(ReturnRecords.Patron(), FoundReservation.SetAsideFor(reader))));
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(gateway, "30001", notices: notices);
+
+        var title = TitleId.TryCreate(12, out var titleId) ? titleId : throw new InvalidOperationException();
+        Assert.Equal(
+            [
+                new PatronNotice.CheckedIn(ReturnRecords.Patron().Id, "1043", "The Little Prince"),
+                new PatronNotice.ReadyForCollection(reader.Id, "0007", title, "The Little Prince", LastDay: null),
+                new PatronNotice.QueueMoved(title, "The Little Prince", FromPlace: null, ToPlace: null),
+            ],
+            Assert.Single(notices.Actions));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_reservation_that_koha_did_not_set_aside_tells_only_the_borrower()
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(
+            ReturnRecords.Book(ReturnRecords.Patron(), FoundReservation.NotSetAside("hold_auto_fill_failed"))));
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(gateway, "30001", notices: notices);
+
+        Assert.IsType<PatronNotice.CheckedIn>(Assert.Single(notices.Notices));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_refused_return_sends_no_notice()
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Failed(ReturnBookOutcome.NotOnLoan));
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(gateway, "30001", notices: notices);
+
+        Assert.Empty(notices.Actions);
+    }
+
     private static CopyToReturn Copy(bool onLoan, bool damaged) =>
         new(
             TitleId.TryCreate(12, out var titleId) ? titleId : throw new InvalidOperationException(),
@@ -379,6 +424,11 @@ public sealed class ReturnBookUseCaseTests
             !result.IsSuccess && ReferenceEquals(expected, result.Error.Definition),
             $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
-    private static Task<ApplicationResult<BookReturnResponse>> ExecuteAsync(FakeReturnBookGateway gateway, string? barcode, bool damaged = false) =>
-        new ReturnBookUseCase(gateway, LibraryCalendars.On()).ExecuteAsync(new ReturnBookRequest(barcode, damaged), TestContext.Current.CancellationToken);
+    private static Task<ApplicationResult<BookReturnResponse>> ExecuteAsync(
+        FakeReturnBookGateway gateway,
+        string? barcode,
+        bool damaged = false,
+        RecordingPatronNoticeGateway? notices = null) =>
+        new ReturnBookUseCase(gateway, notices ?? new RecordingPatronNoticeGateway(), LibraryCalendars.On())
+            .ExecuteAsync(new ReturnBookRequest(barcode, damaged), TestContext.Current.CancellationToken);
 }

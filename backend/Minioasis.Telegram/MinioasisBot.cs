@@ -6,6 +6,8 @@ using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.Notices.Models;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
@@ -17,6 +19,7 @@ using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Application.Titles.UseCases;
@@ -31,15 +34,16 @@ using Telegram.Bot.Types.ReplyMarkups;
 namespace Minioasis.Telegram;
 
 /// <summary>
-/// The patrons' Telegram bot (brief 038): the commands, their texts, the daily reminders, and the formatting. It fetches
-/// messages by long polling and answers each one in turn. It calls only the use cases of Minioasis.Application, each
-/// resolved in a scope of its own update or reminder run, so every library rule stays there. The rules about Telegram
-/// itself are here: the registration check (rule 1), the patron a chat acts for (rule 3), and who receives each
-/// reminder (step 11).
+/// The patrons' Telegram bot (brief 038): the commands, their texts, the daily reminders, the notices of staff actions,
+/// and the formatting. It fetches messages by long polling and answers each one in turn. It calls only the use cases of
+/// Minioasis.Application, each resolved in a scope of its own update, reminder run, or notice, so every library rule
+/// stays there. The rules about Telegram itself are here: the registration check (rule 1), the patron a chat acts for
+/// (rule 3), who receives each reminder (step 11), and which chats receive each notice (steps 13 and 14).
 /// </summary>
 internal sealed class MinioasisBot(
     ITelegramBotClient bot,
     TelegramChatStore chats,
+    TelegramNoticeQueue notices,
     IServiceScopeFactory scopes,
     LibraryCalendar calendar,
     TimeProvider timeProvider,
@@ -94,6 +98,12 @@ internal sealed class MinioasisBot(
     /// <summary>The hour of the daily reminders, at the library's local time (step 11).</summary>
     private const int ReminderHour = 21;
 
+    /// <summary>
+    /// The hour at which the books that Koha set aside overnight are announced, at the library's local time (step 14;
+    /// decision 11).
+    /// </summary>
+    private const int MorningHour = 7;
+
     /// <summary>The days before the expiry date on which the membership reminder is sent (step 11).</summary>
     private static readonly int[] ExpiryReminderDays = [14, 7];
 
@@ -131,7 +141,11 @@ internal sealed class MinioasisBot(
         }
 
         logger.LogInformation("The Telegram bot started.");
-        await Task.WhenAll(PollAsync(stoppingToken), RemindDailyAsync(stoppingToken));
+        await Task.WhenAll(
+            PollAsync(stoppingToken),
+            RunDailyAsync(ReminderHour, SendRemindersAsync, stoppingToken),
+            RunDailyAsync(MorningHour, SendMorningNoticesAsync, stoppingToken),
+            SendQueuedNoticesAsync(stoppingToken));
     }
 
     /// <summary>Fetches the messages with getUpdates and handles each in turn, until the backend stops.</summary>
@@ -765,7 +779,7 @@ internal sealed class MinioasisBot(
         try
         {
             result = await services.GetRequiredService<PlaceReservationUseCase>()
-                .ExecuteAsync(new PlaceReservationRequest(Id(patronId), titleId), cancellationToken);
+                .ExecuteAsync(new PlaceReservationRequest(Id(patronId), titleId, PlacedByPatron: true), cancellationToken);
         }
         catch (KohaFailedException exception)
         {
@@ -783,31 +797,34 @@ internal sealed class MinioasisBot(
         return await ReplyAsync(chatId, "Reservation failed: " + PatronText(Code(result.Error)), Code(result.Error), cancellationToken);
     }
 
-    /// <summary>Waits for 21:00 at the library's local time each day, and sends the reminders (step 11).</summary>
-    private async Task RemindDailyAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Waits for <paramref name="hour"/> o'clock at the library's local time each day, and then runs
+    /// <paramref name="run"/> for that day: the reminders at 21:00 (step 11) and the morning notices at 07:00 (step 14).
+    /// </summary>
+    private async Task RunDailyAsync(int hour, Func<DateOnly, CancellationToken, Task> run, CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
             var now = timeProvider.GetUtcNow();
             try
             {
-                await Task.Delay(NextReminderAt(now) - now, timeProvider, cancellationToken);
+                await Task.Delay(NextRunAt(now, hour) - now, timeProvider, cancellationToken);
             }
             catch (OperationCanceledException)
             {
                 return;
             }
 
-            await SendRemindersAsync(calendar.Today(), cancellationToken);
+            await run(calendar.Today(), cancellationToken);
         }
     }
 
-    /// <summary>The next 21:00 at the library's local time after <paramref name="now"/>.</summary>
-    internal DateTimeOffset NextReminderAt(DateTimeOffset now)
+    /// <summary>The next <paramref name="hour"/> o'clock at the library's local time after <paramref name="now"/>.</summary>
+    internal DateTimeOffset NextRunAt(DateTimeOffset now, int hour)
     {
-        var today = calendar.Today();
-        var tonight = calendar.StartOf(today).AddHours(ReminderHour);
-        return tonight > now ? tonight : calendar.StartOf(today.AddDays(1)).AddHours(ReminderHour);
+        var today = calendar.DateOf(now);
+        var todayAt = calendar.StartOf(today).AddHours(hour);
+        return todayAt > now ? todayAt : calendar.StartOf(today.AddDays(1)).AddHours(hour);
     }
 
     /// <summary>
@@ -903,7 +920,7 @@ internal sealed class MinioasisBot(
             {
                 foreach (var chat in ChatsOf(byPatron, reservation.Patron?.Id))
                 {
-                    var text = $"Your reservation <b>{Escape(reservation.Title)}</b> is ready for collection.";
+                    var text = ReadyText(reservation.Title, reservation.LastDay);
                     await RemindAsync(chat.ChatId, CardNumber(reservation.Patron!.CardNumber), "ready", text, cancellationToken);
                 }
             }
@@ -960,6 +977,341 @@ internal sealed class MinioasisBot(
 
         return true;
     }
+
+    /// <summary>
+    /// Sends the notices that staff actions hand over (step 13), one action at a time and in order, until the backend
+    /// stops.
+    /// </summary>
+    internal async Task SendQueuedNoticesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await foreach (var action in notices.Reader.ReadAllAsync(cancellationToken))
+            {
+                await SendNoticesAsync(action, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The backend stops; a notice that still waits is lost (decision 12).
+        }
+    }
+
+    /// <summary>
+    /// Announces the books that Koha set aside overnight (step 14): the ready notice for each reservation that became
+    /// ready on <paramref name="today"/>, and the queue notice to every patron still waiting for the same title. When
+    /// Koha cannot be reached, the run is logged and not repeated; the reminder of step 11 still tells the patron that
+    /// evening (part 5, "Notices").
+    /// </summary>
+    internal async Task SendMorningNoticesAsync(DateOnly today, CancellationToken cancellationToken)
+    {
+        List<PatronNotice> ready = [];
+        List<PatronNotice> queues = [];
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var useCase = scope.ServiceProvider.GetRequiredService<ListReadyReservationsUseCase>();
+            for (var page = 1; ; page++)
+            {
+                var result = await useCase.ExecuteAsync(
+                    new ListReadyReservationsRequest(page.ToString(CultureInfo.InvariantCulture), ReminderPageSize.ToString(CultureInfo.InvariantCulture)),
+                    cancellationToken);
+                if (!result.IsSuccess)
+                {
+                    logger.LogError("The Telegram morning notices of {Date} stopped, because a list could not be read.", Date(today));
+                    return;
+                }
+
+                foreach (var reservation in result.Value.Reservations.Where(reservation => reservation.ReadySince == today))
+                {
+                    if (!PatronId.TryCreate(reservation.Patron?.Id, out var patronId) || !TitleId.TryCreate(reservation.TitleId, out var titleId))
+                    {
+                        continue;
+                    }
+
+                    ready.Add(new PatronNotice.ReadyForCollection(
+                        patronId, reservation.Patron!.CardNumber, titleId, reservation.Title, reservation.LastDay));
+                    if (!queues.OfType<PatronNotice.QueueMoved>().Any(queue => queue.TitleId == titleId))
+                    {
+                        queues.Add(new PatronNotice.QueueMoved(titleId, reservation.Title, FromPlace: 1, ToPlace: null));
+                    }
+                }
+
+                if (result.Value.Reservations.Count == 0 || page * ReminderPageSize >= result.Value.Total)
+                {
+                    break;
+                }
+            }
+        }
+        catch (KohaFailedException exception)
+        {
+            logger.LogError(exception, "The Telegram morning notices of {Date} stopped, because the library system is not available.", Date(today));
+            return;
+        }
+
+        await SendNoticesAsync([.. ready, .. queues], cancellationToken);
+    }
+
+    /// <summary>
+    /// Sends the notices of one staff action, or of the morning run, to every chat registered for each patron concerned,
+    /// whatever its reminder setting (steps 13 and 14). A notice that needs a title's reservations reads them after the
+    /// action, once for each title; when that read fails, the notices that need it are not sent, and the failure is
+    /// logged (part 5, "Notices"). Any other failure is logged and ends the action's notices.
+    /// </summary>
+    internal async Task SendNoticesAsync(IReadOnlyList<PatronNotice> action, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var byPatron = ByPatron(await chats.ListAsync(cancellationToken));
+            if (byPatron.Count == 0)
+            {
+                return;
+            }
+
+            await using var scope = scopes.CreateAsyncScope();
+            var titles = new Dictionary<int, TitleReservationsResponse?>();
+            foreach (var notice in action)
+            {
+                foreach (var text in await NoticeTextsAsync(scope.ServiceProvider, notice, byPatron, titles, cancellationToken))
+                {
+                    foreach (var chat in byPatron.GetValueOrDefault(text.PatronId) ?? [])
+                    {
+                        var sent = await SendAsync(chat.ChatId, text.Html, null, cancellationToken) is not null;
+                        logger.LogInformation(
+                            "Telegram notice {Notice} to chat {ChatId}, card {CardNumber}: {Outcome}",
+                            text.Kind,
+                            chat.ChatId,
+                            text.CardNumber is null ? null : CardNumber(text.CardNumber),
+                            sent ? "sent" : "not_sent");
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(exception, "The Telegram notices of a staff action failed.");
+        }
+    }
+
+    /// <summary>
+    /// The texts of one notice (step 13), each for one patron. A value that is unknown is left out, as /reservation
+    /// leaves it out. A notice whose title's reservations cannot be read has no text.
+    /// </summary>
+    private async Task<IReadOnlyList<NoticeText>> NoticeTextsAsync(
+        IServiceProvider services,
+        PatronNotice notice,
+        Dictionary<int, List<TelegramChatStore.Chat>> byPatron,
+        Dictionary<int, TitleReservationsResponse?> titles,
+        CancellationToken cancellationToken)
+    {
+        switch (notice)
+        {
+            case PatronNotice.CheckedOut checkedOut:
+                return [new(checkedOut.PatronId.Value, checkedOut.CardNumber, "checked_out", $"Checked out{Colon(checkedOut.Title)}. Due {Date(checkedOut.DueDate)}.")];
+            case PatronNotice.CheckedIn checkedIn:
+                return [new(checkedIn.PatronId.Value, checkedIn.CardNumber, "checked_in", $"Checked in{Colon(checkedIn.Title)}.")];
+            case PatronNotice.ReadyForCollection ready:
+                if (!byPatron.ContainsKey(ready.PatronId.Value))
+                {
+                    return [];
+                }
+
+                var (title, lastDay) = (ready.Title, ready.LastDay);
+                if (title is null || lastDay is null)
+                {
+                    if (await ReadTitleAsync(services, ready.TitleId, titles, cancellationToken) is not { } read)
+                    {
+                        return [];
+                    }
+
+                    title ??= read.Title;
+                    lastDay ??= read.Reservations
+                        .FirstOrDefault(reservation => reservation.PatronId == ready.PatronId.ToString() && reservation.State == ReservationStates.ReadyForPickup)
+                        ?.LastDay;
+                }
+
+                return [new(ready.PatronId.Value, ready.CardNumber, "ready", ReadyText(title, lastDay))];
+            case PatronNotice.ReservationCancelled cancelled:
+                return [new(cancelled.PatronId.Value, null, "cancelled", $"Your reservation{Named(cancelled.Title)} was cancelled.")];
+            case PatronNotice.ReservationPlaced placed:
+                return
+                [
+                    new(placed.PatronId.Value, placed.CardNumber, "reserved", placed.QueuePosition is { } position
+                        ? string.Create(CultureInfo.InvariantCulture, $"Reserved{Colon(placed.Title)}. You are number {position} in the queue.")
+                        : $"Reserved{Colon(placed.Title)}."),
+                ];
+            case PatronNotice.NoLongerReady noLongerReady:
+                {
+                    if (await ReadTitleAsync(services, noLongerReady.TitleId, titles, cancellationToken) is not { } read
+                        || read.Reservations.FirstOrDefault(reservation => reservation.Id == noLongerReady.ReservationId.ToString()) is not { } reservation
+                        || !PatronId.TryCreate(reservation.PatronId, out var patronId))
+                    {
+                        return [];
+                    }
+
+                    var text = $"Your reservation{Named(noLongerReady.Title ?? read.Title)} is no longer ready for collection. You are number 1 in the queue.";
+                    return [new(patronId.Value, null, "no_longer_ready", text)];
+                }
+
+            case PatronNotice.QueueMoved queue:
+                {
+                    if (await ReadTitleAsync(services, queue.TitleId, titles, cancellationToken) is not { } read)
+                    {
+                        return [];
+                    }
+
+                    var named = Named(queue.Title ?? read.Title);
+                    return
+                    [
+                        .. queue.Moved(read.Reservations)
+                        .Where(reservation => PatronId.TryCreate(reservation.PatronId, out _))
+                        .Select(reservation => new NoticeText(
+                            int.Parse(reservation.PatronId, CultureInfo.InvariantCulture),
+                            null,
+                            "queue",
+                            string.Create(CultureInfo.InvariantCulture, $"Your reservation{named}: you are now number {reservation.QueuePosition} in the queue."))),
+                ];
+                }
+
+            case PatronNotice.FinesPaid paid:
+                return [new(paid.PatronId.Value, paid.CardNumber, "payment", $"Payment received: {Amount(paid.Amount)}. Thank you.")];
+            case PatronNotice.ChargeWaived waived:
+                return [new(waived.PatronId.Value, waived.CardNumber, "waiver", $"Waived: {ChargeName(waived.ChargeKind)}, {Amount(waived.Amount)}.")];
+            case PatronNotice.MembershipRenewed renewed:
+                return
+                [
+                    new(renewed.PatronId.Value, null, "membership_renewed", renewed.RejoiningDeposit is { } deposit
+                        ? $"Welcome back. Paid: fee {Amount(renewed.Fee)} and deposit {Amount(deposit)}. Your membership expires on {Date(renewed.ExpiryDate)}."
+                        : $"Membership renewed. Fee paid: {Amount(renewed.Fee)}. Your membership now expires on {Date(renewed.ExpiryDate)}."),
+                ];
+            case PatronNotice.MembershipUpgraded upgraded:
+                return
+                [
+                    new(
+                        upgraded.PatronId.Value,
+                        null,
+                        "membership_upgraded",
+                        $"Membership changed to {Escape(upgraded.PatronType)}. Fee paid: {Amount(upgraded.Fee)}. Your membership expires on {Date(upgraded.ExpiryDate)}."),
+                ];
+            case PatronNotice.MembershipEnded ended:
+                return [new(ended.PatronId.Value, ended.CardNumber, "membership_ended", EndedText(ended))];
+            default:
+                throw new InvalidOperationException($"The bot has no text for the notice {notice.GetType().Name}.");
+        }
+    }
+
+    /// <summary>
+    /// The title's name and reservations after the action, read once for each title of an action (part 3, "Koha
+    /// operations"), or <c>null</c> when they cannot be read, which is logged.
+    /// </summary>
+    private async Task<TitleReservationsResponse?> ReadTitleAsync(
+        IServiceProvider services,
+        TitleId titleId,
+        Dictionary<int, TitleReservationsResponse?> titles,
+        CancellationToken cancellationToken)
+    {
+        if (titles.TryGetValue(titleId.Value, out var known))
+        {
+            return known;
+        }
+
+        TitleReservationsResponse? read = null;
+        try
+        {
+            var result = await services.GetRequiredService<ListTitleReservationsUseCase>()
+                .ExecuteAsync(new ListTitleReservationsRequest(titleId.ToString()), cancellationToken);
+            if (result.IsSuccess)
+            {
+                read = result.Value;
+            }
+            else
+            {
+                logger.LogError("The Telegram notices of title {TitleId} were not sent: {Outcome}", titleId.Value, Code(result.Error));
+            }
+        }
+        catch (KohaFailedException exception)
+        {
+            logger.LogError(exception, "The Telegram notices of title {TitleId} were not sent, because the library system is not available.", titleId.Value);
+        }
+
+        titles[titleId.Value] = read;
+        return read;
+    }
+
+    /// <summary>
+    /// The notice of the end of a membership (step 13). The part about fines is left out when the patron owed nothing,
+    /// and an amount of 0 handed back is left out.
+    /// </summary>
+    internal static string EndedText(PatronNotice.MembershipEnded ended)
+    {
+        var (deposit, owed) = (ended.Deposit, ended.Owed);
+        var text = new StringBuilder("Your membership has ended.");
+        switch (ended.Reason)
+        {
+            case TerminationReason.DepositDonated:
+                var donated = ended.Donated ?? 0m;
+                var rest = deposit - owed - donated;
+                if (owed > 0m)
+                {
+                    text.Append(CultureInfo.InvariantCulture, $" Your deposit of {Amount(deposit)} paid fines of {Amount(owed)}.");
+                }
+
+                text.Append(CultureInfo.InvariantCulture, $" You donated {Amount(donated)} to the library")
+                    .Append(rest > 0m ? $", and {Amount(rest)} was handed back to you." : ".")
+                    .Append(" Thank you.");
+                break;
+            case TerminationReason.RulesBroken:
+                text.Append(CultureInfo.InvariantCulture, $" The library keeps your deposit of {Amount(deposit)}")
+                    .Append(owed > 0m ? $", and fines of {Amount(owed)} are still owed." : ".");
+                break;
+            default:
+                if (owed > deposit)
+                {
+                    text.Append(CultureInfo.InvariantCulture, $" Your deposit of {Amount(deposit)} paid part of your fines of {Amount(owed)}, and you paid the remaining {Amount(owed - deposit)}.");
+                }
+                else if (owed > 0m)
+                {
+                    text.Append(CultureInfo.InvariantCulture, $" Your deposit of {Amount(deposit)} paid fines of {Amount(owed)}")
+                        .Append(deposit > owed ? $", and {Amount(deposit - owed)} was handed back to you." : ".");
+                }
+                else if (deposit > 0m)
+                {
+                    text.Append(CultureInfo.InvariantCulture, $" Your deposit of {Amount(deposit)} was handed back to you.");
+                }
+
+                break;
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>The ready notice and reminder (steps 11 and 13), without the last day when it is unknown.</summary>
+    internal static string ReadyText(string? title, DateOnly? lastDay) =>
+        lastDay is { } day
+            ? $"Your reservation{Named(title)} is ready for collection until {Date(day)}."
+            : $"Your reservation{Named(title)} is ready for collection.";
+
+    /// <summary>A charge as the Fines tab names it (brief 022, step 8).</summary>
+    private static string ChargeName(string kind) => kind switch
+    {
+        "overdue" => "Overdue fine",
+        "lost" => "Lost book",
+        "enrolment" => "Enrolment fee",
+        "membership_renewal" => "Membership renewal fee",
+        "membership_upgrade" => "Membership upgrade fee",
+        "processing" => "Processing fee",
+        "rental" => "Rental fee",
+        _ => "Other charge",
+    };
+
+    /// <summary>": " and the title in bold, or nothing when the title is unknown.</summary>
+    private static string Colon(string? title) => string.IsNullOrEmpty(title) ? string.Empty : $": <b>{Escape(title)}</b>";
+
+    /// <summary>A space and the title in bold, or nothing when the title is unknown.</summary>
+    private static string Named(string? title) => string.IsNullOrEmpty(title) ? string.Empty : $" <b>{Escape(title)}</b>";
+
+    /// <summary>An amount as staff see it: two decimal places and no currency sign.</summary>
+    private static string Amount(decimal amount) => amount.ToString("0.00", CultureInfo.InvariantCulture);
 
     private async Task RemindAsync(long chatId, string? cardNumber, string reminder, string text, CancellationToken cancellationToken)
     {
@@ -1069,4 +1421,7 @@ internal sealed class MinioasisBot(
 
     /// <summary>A chat's last search: the message that shows it, its kind, and its words.</summary>
     private sealed record LastSearch(int MessageId, bool ByPublisher, string Words);
+
+    /// <summary>One notice's text for one patron, with what the log names: the card number when the notice holds it, and the kind.</summary>
+    private sealed record NoticeText(int PatronId, string? CardNumber, string Kind, string Html);
 }

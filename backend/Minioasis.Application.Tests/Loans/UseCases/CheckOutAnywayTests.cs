@@ -4,6 +4,7 @@ using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.Notices.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
@@ -14,6 +15,7 @@ using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
 using Minioasis.Application.Tests.Shared.TestDoubles;
+using Minioasis.Application.Titles.Models;
 using System.Globalization;
 using Xunit;
 
@@ -229,6 +231,48 @@ public sealed class CheckOutAnywayTests
         Assert.Empty(koha.Calls);
     }
 
+    [Fact]
+    public async Task Brief_038_rule_7_a_book_taken_from_another_patron_puts_that_patron_back_as_number_1_and_moves_the_queue_down()
+    {
+        var koha = new FakeCheckOutAnywayGateway(SetAside, CheckOutAvailabilityGatewayResult.ReservedForAnother("token-2"));
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(koha, notices: notices);
+
+        var title = TitleId.TryCreate(1232, out var titleId) ? titleId : throw new InvalidOperationException();
+        Assert.Equal(
+            [
+                new PatronNotice.CheckedOut(ReservationRecords.Patron(42), "1043", "The Little Prince", new DateOnly(2026, 12, 23)),
+                new PatronNotice.NoLongerReady(Reservation(7), title, "The Little Prince"),
+                new PatronNotice.QueueMoved(title, "The Little Prince", FromPlace: 2, ToPlace: null),
+            ],
+            Assert.Single(notices.Actions));
+    }
+
+    [Fact]
+    public async Task Brief_038_rule_7_with_the_borrowers_own_reservation_filled_only_the_places_ahead_of_it_move_down()
+    {
+        var koha = new FakeCheckOutAnywayGateway(SetAside, CheckOutAvailabilityGatewayResult.ReservedForAnother("token-2"));
+        var reservations = new FakeListPatronReservationsGateway([ReservationRecords.Reservation(5, priority: 3, titleId: 1232)]);
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(koha, reservations: reservations, notices: notices);
+
+        var moved = Assert.IsType<PatronNotice.QueueMoved>(notices.Notices[^1]);
+        Assert.Equal((2, (int?)3), (moved.FromPlace, moved.ToPlace));
+    }
+
+    [Fact]
+    public async Task Brief_038_step_13_a_reservation_that_no_longer_existed_is_not_announced()
+    {
+        var koha = new FakeCheckOutAnywayGateway(SetAside, Available) { ReservationExists = false };
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(koha, notices: notices);
+
+        Assert.IsType<PatronNotice.CheckedOut>(Assert.Single(notices.Notices));
+    }
+
     private static ReservationId Reservation(int value) =>
         ReservationId.TryCreate(value, out var reservationId) ? reservationId : throw new ArgumentOutOfRangeException(nameof(value));
 
@@ -236,7 +280,9 @@ public sealed class CheckOutAnywayTests
         FakeCheckOutAnywayGateway anyway,
         string barcode = "MO-0001",
         FakeGetPatronGateway? patrons = null,
-        PatronStanding? standing = null)
+        PatronStanding? standing = null,
+        FakeListPatronReservationsGateway? reservations = null,
+        RecordingPatronNoticeGateway? notices = null)
     {
         var checkOut = new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved));
         return new CheckOutBookUseCase(
@@ -245,6 +291,8 @@ public sealed class CheckOutAnywayTests
                 checkOut,
                 anyway,
                 new FakeTitleShelfGateway(),
+                reservations ?? new FakeListPatronReservationsGateway([]),
+                notices ?? new RecordingPatronNoticeGateway(),
                 LostBookCharges.Of(),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(new CheckOutBookRequest("42", barcode, CheckOutAnyway: true), TestContext.Current.CancellationToken);
