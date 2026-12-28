@@ -273,16 +273,17 @@ internal sealed class KohaHistoryAdapter(
     };
 
     /// <summary>
-    /// A <c>-regexp</c> condition that <c>info</c> of a checkout or a renewal ends with <c>"itemnumber" : {number}</c> and
-    /// a closing brace, for one of <paramref name="numbers"/>. Koha writes this <c>info</c> as JSON with
-    /// <c>"itemnumber" : {number}</c>, a line break, and <c>}</c> at its end (test Koha, 26.11, 2026-12-21). One
-    /// expression keeps the address short for 50 copies (brief 053, decision 4); the white space before and after the
-    /// brace may be any.
+    /// A <c>-regexp</c> condition that <c>info</c> of a checkout or a renewal holds <c>"itemnumber" : {number}</c> for one
+    /// of <paramref name="numbers"/>, followed by any white space and then a comma or a closing brace. Koha writes this
+    /// <c>info</c> as JSON with <c>"itemnumber" : {number}</c> (test Koha, 26.11, 2026-12-21). The comma or the brace
+    /// ends the number, so that copy 7 does not match <c>"itemnumber" : 70</c>; the key may stand anywhere in
+    /// <c>info</c>, so that a key after it does not hide the row. One expression keeps the address short for 50 copies
+    /// (brief 053, decision 4).
     /// </summary>
     internal static JsonObject CirculationCopies(IReadOnlyList<int> numbers)
     {
         var alternatives = string.Join('|', numbers.Select(number => number.ToString(CultureInfo.InvariantCulture)));
-        return new JsonObject { ["-regexp"] = $"\"itemnumber\" : ({alternatives})[[:space:]]*[}}][[:space:]]*$" };
+        return new JsonObject { ["-regexp"] = $"\"itemnumber\" : ({alternatives})[[:space:]]*[,}}]" };
     }
 
     /// <summary>
