@@ -96,13 +96,13 @@ internal sealed class MinioasisBot(
     private const int ReminderPageSize = 100;
 
     /// <summary>The hour of the daily reminders, at the library's local time (step 11).</summary>
-    private const int ReminderHour = 21;
+    internal const int ReminderHour = 21;
 
     /// <summary>
     /// The hour at which the books that Koha set aside overnight are announced, at the library's local time (step 14;
     /// decision 11).
     /// </summary>
-    private const int MorningHour = 7;
+    internal const int MorningHour = 7;
 
     /// <summary>The days before the expiry date on which the membership reminder is sent (step 11).</summary>
     private static readonly int[] ExpiryReminderDays = [14, 7];
@@ -1001,7 +1001,7 @@ internal sealed class MinioasisBot(
     /// Announces the books that Koha set aside overnight (step 14): the ready notice for each reservation that became
     /// ready on <paramref name="today"/>, and the queue notice to every patron still waiting for the same title. When
     /// Koha cannot be reached, the run is logged and not repeated; the reminder of step 11 still tells the patron that
-    /// evening (part 5, "Notices").
+    /// evening (part 5, "Notices"). Any other failure is also logged, so that the next day's run still takes place.
     /// </summary>
     internal async Task SendMorningNoticesAsync(DateOnly today, CancellationToken cancellationToken)
     {
@@ -1046,6 +1046,11 @@ internal sealed class MinioasisBot(
         catch (KohaFailedException exception)
         {
             logger.LogError(exception, "The Telegram morning notices of {Date} stopped, because the library system is not available.", Date(today));
+            return;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(exception, "The Telegram morning notices of {Date} failed.", Date(today));
             return;
         }
 

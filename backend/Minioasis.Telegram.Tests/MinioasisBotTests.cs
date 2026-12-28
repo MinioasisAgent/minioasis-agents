@@ -27,6 +27,7 @@ using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Telegram.Tests.TestDoubles;
+using System.Diagnostics;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Xunit;
@@ -79,15 +80,7 @@ public sealed class MinioasisBotTests : IDisposable
         services.AddSingleton<ISearchTitlesGateway>(koha);
         services.Replace(ServiceDescriptor.Singleton<IPatronNoticeGateway>(notices));
         provider = services.BuildServiceProvider();
-        bot = new MinioasisBot(
-            new TelegramBotClient(new TelegramBotClientOptions("123:test"), new HttpClient(telegram)),
-            chats,
-            notices,
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            calendar,
-            clock,
-            3,
-            NullLogger<MinioasisBot>.Instance);
+        bot = NewBot(clock);
         chats.CreateAsync(CancellationToken.None).GetAwaiter().GetResult();
     }
 
@@ -316,19 +309,35 @@ public sealed class MinioasisBotTests : IDisposable
     [Fact]
     public void The_reminders_run_at_21_00_in_the_library_time_zone()
     {
-        Assert.Equal(new DateTimeOffset(2026, 12, 17, 21, 0, 0, TimeSpan.FromHours(8)), bot.NextRunAt(Now, 21));
+        Assert.Equal(new DateTimeOffset(2026, 12, 17, 21, 0, 0, TimeSpan.FromHours(8)), bot.NextRunAt(Now, MinioasisBot.ReminderHour));
         Assert.Equal(
             new DateTimeOffset(2026, 12, 18, 21, 0, 0, TimeSpan.FromHours(8)),
-            bot.NextRunAt(new DateTimeOffset(2026, 12, 17, 21, 0, 0, TimeSpan.FromHours(8)), 21));
+            bot.NextRunAt(new DateTimeOffset(2026, 12, 17, 21, 0, 0, TimeSpan.FromHours(8)), MinioasisBot.ReminderHour));
     }
 
     [Fact]
     public void The_morning_notices_run_at_07_00_in_the_library_time_zone()
     {
-        Assert.Equal(new DateTimeOffset(2026, 12, 18, 7, 0, 0, TimeSpan.FromHours(8)), bot.NextRunAt(Now, 7));
+        Assert.Equal(new DateTimeOffset(2026, 12, 18, 7, 0, 0, TimeSpan.FromHours(8)), bot.NextRunAt(Now, MinioasisBot.MorningHour));
         Assert.Equal(
             new DateTimeOffset(2026, 12, 17, 7, 0, 0, TimeSpan.FromHours(8)),
-            bot.NextRunAt(new DateTimeOffset(2026, 12, 17, 6, 59, 0, TimeSpan.FromHours(8)), 7));
+            bot.NextRunAt(new DateTimeOffset(2026, 12, 17, 6, 59, 0, TimeSpan.FromHours(8)), MinioasisBot.MorningHour));
+    }
+
+    [Fact]
+    public async Task The_running_bot_sends_the_notices_of_staff_actions_and_the_morning_notices_at_07_00()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        koha.Ready.Add(Ready(1, 1, "Dune"));
+        using var running = NewBot(new RunningClock(new DateTimeOffset(2026, 12, 17, 6, 59, 59, 500, TimeSpan.FromHours(8))));
+
+        await running.StartAsync(TestContext.Current.CancellationToken);
+        notices.Send([new PatronNotice.CheckedIn(Patron(1), null, "Dune")]);
+        await WaitForAsync(() => telegram.TextsTo(11).Count >= 2);
+        await running.StopAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Contains("Checked in: <b>Dune</b>.", telegram.TextsTo(11));
+        Assert.Contains("Your reservation <b>Dune</b> is ready for collection until 2026-12-24.", telegram.TextsTo(11));
     }
 
     [Fact]
@@ -682,6 +691,50 @@ public sealed class MinioasisBotTests : IDisposable
         Assert.Equal(expected, MinioasisBot.EndedText(ended));
     }
 
+    [Theory]
+    [InlineData("overdue", "Overdue fine")]
+    [InlineData("lost", "Lost book")]
+    [InlineData("enrolment", "Enrolment fee")]
+    [InlineData("membership_renewal", "Membership renewal fee")]
+    [InlineData("membership_upgrade", "Membership upgrade fee")]
+    [InlineData("processing", "Processing fee")]
+    [InlineData("rental", "Rental fee")]
+    [InlineData("other", "Other charge")]
+    public async Task Step_13_the_waiver_notice_names_each_charge_as_the_Fines_tab_does(string kind, string name)
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+
+        await bot.SendNoticesAsync([new PatronNotice.ChargeWaived(Patron(1), null, kind, 2m)], CancellationToken.None);
+
+        Assert.Equal([$"Waived: {name}, 2.00."], telegram.TextsTo(11));
+    }
+
+    [Fact]
+    public async Task Step_13_the_ready_notice_takes_the_last_day_from_the_patrons_own_ready_reservation_or_leaves_it_out()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        koha.TitleReservations[5] =
+        [
+            Stored(9, 2, "Dune", Today, "W", 0, Today.AddDays(3)),
+            Stored(10, 1, "Dune", Today, "W", 0, Today.AddDays(7)),
+        ];
+        koha.TitleReservations[6] = [Stored(11, 1, "Emma", Today, "W", 0, lastDay: null)];
+
+        await bot.SendNoticesAsync(
+            [
+                new PatronNotice.ReadyForCollection(Patron(1), null, Title(5), "Dune", null),
+                new PatronNotice.ReadyForCollection(Patron(1), null, Title(6), "Emma", null),
+            ],
+            CancellationToken.None);
+
+        Assert.Equal(
+            [
+                "Your reservation <b>Dune</b> is ready for collection until 2026-12-24.",
+                "Your reservation <b>Emma</b> is ready for collection.",
+            ],
+            telegram.TextsTo(11));
+    }
+
     [Fact]
     public async Task Step_13_a_check_in_that_sets_a_book_aside_reads_the_last_day_and_the_new_places_once()
     {
@@ -773,6 +826,31 @@ public sealed class MinioasisBotTests : IDisposable
     }
 
     [Fact]
+    public async Task Step_14_two_copies_of_one_title_set_aside_overnight_move_each_waiting_patron_once()
+    {
+        await chats.AddAsync(31, 3, Now, CancellationToken.None);
+        koha.Ready.Add(Ready(1, 1, "Dune"));
+        koha.Ready.Add(Ready(2, 2, "Dune"));
+        koha.TitleReservations[5] = [Stored(20, 3, "Dune", Today, null, 1, null)];
+
+        await bot.SendMorningNoticesAsync(Today, CancellationToken.None);
+
+        Assert.Equal(["Your reservation <b>Dune</b>: you are now number 1 in the queue."], telegram.TextsTo(31));
+    }
+
+    [Fact]
+    public async Task Part_5_an_unexpected_failure_of_the_morning_run_is_caught_and_sends_nothing()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        koha.Ready.Add(Ready(1, 1, "Dune"));
+        koha.Throws = new InvalidOperationException("An unknown outcome.");
+
+        await bot.SendMorningNoticesAsync(Today, CancellationToken.None);
+
+        Assert.Empty(telegram.Calls);
+    }
+
+    [Fact]
     public async Task Part_5_a_morning_run_while_Koha_is_unavailable_sends_nothing()
     {
         await chats.AddAsync(11, 1, Now, CancellationToken.None);
@@ -818,6 +896,17 @@ public sealed class MinioasisBotTests : IDisposable
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
     }
+
+    private MinioasisBot NewBot(TimeProvider clock) =>
+        new(
+            new TelegramBotClient(new TelegramBotClientOptions("123:test"), new HttpClient(telegram)),
+            chats,
+            notices,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new LibraryCalendar(clock, LibraryTimeZone),
+            clock,
+            3,
+            NullLogger<MinioasisBot>.Instance);
 
     private static PatronId Patron(int value) => PatronId.TryCreate(value, out var patronId) ? patronId : throw new ArgumentOutOfRangeException(nameof(value));
 
@@ -871,5 +960,13 @@ public sealed class MinioasisBotTests : IDisposable
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
+    }
+
+    /// <summary>A clock that starts at <paramref name="start"/> and runs at the real pace, so that the bot's waits end.</summary>
+    private sealed class RunningClock(DateTimeOffset start) : TimeProvider
+    {
+        private readonly long started = Stopwatch.GetTimestamp();
+
+        public override DateTimeOffset GetUtcNow() => start.ToUniversalTime() + Stopwatch.GetElapsedTime(started);
     }
 }

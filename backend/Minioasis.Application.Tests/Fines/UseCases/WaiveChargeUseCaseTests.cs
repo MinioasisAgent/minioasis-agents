@@ -197,6 +197,19 @@ public sealed class WaiveChargeUseCaseTests
     }
 
     [Fact]
+    public async Task Brief_038_part_5_when_koha_fails_at_the_waiver_no_notice_is_sent()
+    {
+        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
+        account.FailWrites(KohaFailure.Unavailable());
+        var notices = new RecordingPatronNoticeGateway();
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(account, "42", "153", notices: notices));
+
+        Assert.Equal(1, account.Writes);
+        Assert.Empty(notices.Actions);
+    }
+
+    [Fact]
     public async Task Brief_038_step_13_a_refused_waiver_sends_no_notice()
     {
         var notices = new RecordingPatronNoticeGateway();

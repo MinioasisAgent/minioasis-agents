@@ -111,7 +111,7 @@ internal sealed class FakeKoha :
         get; set;
     }
 
-    /// <summary>When set, the read of a patron throws it, as an unexpected failure would.</summary>
+    /// <summary>When set, the read of a patron and the list of ready reservations throw it, as an unexpected failure would.</summary>
     public Exception? Throws
     {
         get; set;
@@ -197,6 +197,11 @@ internal sealed class FakeKoha :
     public Task<ListedPage<ReadyReservation>> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken)
     {
         ThrowIfUnavailable();
+        if (Throws is not null)
+        {
+            throw Throws;
+        }
+
         return Task.FromResult(new ListedPage<ReadyReservation>(Ready.Count, [.. Ready.Skip((page.Number - 1) * page.Size).Take(page.Size)]));
     }
 

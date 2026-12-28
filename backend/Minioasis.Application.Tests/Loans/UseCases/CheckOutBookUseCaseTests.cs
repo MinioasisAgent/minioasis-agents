@@ -322,6 +322,19 @@ public sealed class CheckOutBookUseCaseTests
     }
 
     [Fact]
+    public async Task Brief_038_rule_7_a_waiting_reservation_of_another_title_moves_nobody()
+    {
+        var reservations = new FakeListPatronReservationsGateway([ReservationRecords.Reservation(6, priority: 2, titleId: 999)]);
+        var notices = new RecordingPatronNoticeGateway();
+
+        await ExecuteAsync(
+            new FakeGetPatronGateway(Patron), new FakeCheckOutBookGateway(CheckedOut), new CheckOutBookRequest("42", "MO-0001"),
+            reservations: reservations, notices: notices);
+
+        Assert.IsType<PatronNotice.CheckedOut>(Assert.Single(notices.Notices));
+    }
+
+    [Fact]
     public async Task Brief_038_rule_7_collecting_a_ready_book_moves_nobody()
     {
         var reservations = new FakeListPatronReservationsGateway([ReservationRecords.Reservation(5, status: "W", priority: 0, titleId: 1232)]);
