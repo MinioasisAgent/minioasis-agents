@@ -163,7 +163,7 @@ public sealed class GetPatronUseCaseTests
         });
         Assert.Equal(["read", "update", "remove"], memberships.Calls);
         Assert.Equal(new MembershipUpdate("M5", null, null), memberships.Updated!.Value.Update);
-        Assert.Equal(998, memberships.RemovedBooking);
+        Assert.Equal([998], memberships.RemovedAttributes);
         Assert.Equal(2, gateway.Calls);
     }
 

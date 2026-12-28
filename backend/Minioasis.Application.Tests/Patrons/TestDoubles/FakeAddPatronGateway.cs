@@ -1,3 +1,4 @@
+using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Results;
@@ -23,6 +24,11 @@ internal sealed class FakeAddPatronGateway(
         get; private set;
     }
 
+    public PaidFee? LastPaidFee
+    {
+        get; private set;
+    }
+
     public PatronId? PaymentPatronId
     {
         get; private set;
@@ -36,11 +42,13 @@ internal sealed class FakeAddPatronGateway(
     public Task<AddPatronGatewayResult> AddPatronAsync(
         NewPatron patron,
         PatronMembership membership,
+        PaidFee paidFee,
         CancellationToken cancellationToken)
     {
         calls.Add("add");
         LastPatron = patron;
         LastMembership = membership;
+        LastPaidFee = paidFee;
         return Task.FromResult(result);
     }
 

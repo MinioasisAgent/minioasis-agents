@@ -26,7 +26,7 @@ public static class MembershipErrorDefinitions
     public static readonly ApplicationErrorDefinition Changed =
         new("membership.changed", ApplicationErrorCategory.Conflict);
 
-    /// <summary>From 1 month to 1 year, the credit is larger than the new type's fee.</summary>
+    /// <summary>The credit is larger than what the new type costs (rule 3), so the amount would be below 0.</summary>
     public static readonly ApplicationErrorDefinition CreditExceedsFee =
         new("membership.credit_exceeds_fee", ApplicationErrorCategory.Conflict);
 }

@@ -1,3 +1,4 @@
+using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Responses;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.UseCases;
@@ -7,7 +8,7 @@ namespace Minioasis.Application.Memberships.UseCases;
 
 /// <summary>
 /// The rules of brief 029, part 3, that the membership operations share: lengths, days left, what counts as an
-/// upgrade, the calculation of an upgrade, and the start of a renewal.
+/// upgrade, the fee paid, the calculation of an upgrade, and the start of a renewal.
 /// </summary>
 internal static class MembershipRules
 {
@@ -42,22 +43,39 @@ internal static class MembershipRules
             || (current.MembershipMonths == 1 && candidate.MembershipMonths == 12));
 
     /// <summary>
-    /// Rules 2 and 3 for an upgrade from <paramref name="current"/> to <paramref name="candidate"/>, which must be an
-    /// upgrade (<see cref="IsUpgrade"/>), of a membership that has not expired. Each line is rounded, and the amount is
-    /// the difference of the rounded lines; it is below 0 when the credit is larger than the new fee.
+    /// Rule 11: what a patron who pays for <paramref name="type"/> today has paid, which is its enrolment fee today.
+    /// </summary>
+    public static PaidFee PaidToday(PatronCategory type) => new(type.Code, Round(type.EnrolmentFee));
+
+    /// <summary>
+    /// Rule 11: the fee that the credit of an upgrade uses. It is the stored fee when that was paid for the patron's
+    /// current type. Otherwise, and when no fee is stored or it cannot be read, it is the current type's fee today.
+    /// </summary>
+    public static decimal FeePaid(StoredMembership membership, PatronCategory current) =>
+        membership.PaidFee?.Value is { } paid && string.Equals(paid.PatronTypeId, current.Code, StringComparison.Ordinal)
+            ? paid.Fee
+            : current.EnrolmentFee;
+
+    /// <summary>
+    /// Rules 2 and 3 for an upgrade of <paramref name="membership"/>, which has not expired, from its type
+    /// <paramref name="current"/> to <paramref name="candidate"/>, which must be an upgrade (<see cref="IsUpgrade"/>).
+    /// The credit uses the fee paid (<see cref="FeePaid"/>). Each line is rounded, and the amount is the difference of
+    /// the rounded lines; it is below 0 when the credit is larger than the cost of the new type.
     /// </summary>
     public static UpgradeOptionResponse Quote(
+        StoredMembership membership,
         PatronCategory current,
         PatronCategory candidate,
-        DateOnly expiryDate,
         DateOnly today)
     {
+        var expiryDate = membership.ExpiryDate;
+        var feePaid = FeePaid(membership, current);
         var currentDays = LengthInDays(current.MembershipMonths)
             ?? throw new ArgumentException("The current type has no usable length.", nameof(current));
         var newDays = LengthInDays(candidate.MembershipMonths)
             ?? throw new ArgumentException("The new type has no usable length.", nameof(candidate));
         var daysLeft = expiryDate.DayNumber - today.DayNumber + 1;
-        var credit = Round(current.EnrolmentFee * daysLeft / currentDays);
+        var credit = Round(feePaid * daysLeft / currentDays);
         var sameLength = currentDays == newDays;
         var newTypeCost = sameLength ? Round(candidate.EnrolmentFee * daysLeft / newDays) : Round(candidate.EnrolmentFee);
         var newExpiry = sameLength
@@ -68,7 +86,7 @@ internal static class MembershipRules
             candidate.Code,
             Name(candidate),
             daysLeft,
-            current.EnrolmentFee,
+            feePaid,
             currentDays,
             credit,
             candidate.EnrolmentFee,

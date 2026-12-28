@@ -21,11 +21,13 @@ namespace Minioasis.Application.Memberships.UseCases;
 /// that the dialog showed with Koha's. The writes are a charge of the fee, the booking of a type when one is needed,
 /// the new expiration date, the deletion of the attribute <c>TERMINATED</c> for a terminated patron, and a payment for
 /// the charge, in this order; after a write fails, no further write is made (part 5). Only a renewal that made every
-/// write is announced to the patron, with the deposit that a terminated patron paid to rejoin (brief 038, step 13).
+/// of these writes is announced to the patron, with the deposit that a terminated patron paid to rejoin (brief 038, step
+/// 13), and only then is the fee paid saved, whose failure changes neither the notice nor the answer (rule 11).
 /// </summary>
 public sealed class RenewMembershipUseCase(
     MembershipReader reader,
     IMembershipGateway memberships,
+    PaidFeeSaving paidFees,
     IPatronNoticeGateway notices,
     LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, RenewalResponse>
 {
@@ -85,6 +87,7 @@ public sealed class RenewMembershipUseCase(
         // Brief 030, rule 9: a terminated patron pays the whole deposit again to rejoin.
         var plan = new RenewalPlan(
             fee,
+            MembershipRules.PaidToday(newType),
             membership.IsTerminated ? newType.DepositOrZero : null,
             needsBooking ? new BookedType(newType.Code, term.Start) : null,
             new MembershipUpdate(term.Restarts ? newType.Code : membership.CategoryCode, newMembership.ExpiryDate, term.Today),
@@ -157,6 +160,7 @@ public sealed class RenewMembershipUseCase(
         }
 
         notices.Send([new PatronNotice.MembershipRenewed(patronId, plan.Fee, plan.Update.ExpiryDate!.Value, plan.RejoiningDeposit)]);
+        await paidFees.SaveAsync(patronId, membership, plan.PaidFee, cancellationToken);
         return Answer(plan, charge, stoppedAt: null, paymentRecorded: charge is not null);
     }
 
@@ -177,11 +181,17 @@ public sealed class RenewMembershipUseCase(
         MembershipFailure.Of<RenewalResponse>(definition, patronId);
 
     /// <summary>
-    /// What a renewal writes: the fee, the booking when one is needed, and the change of the record; the type that is
-    /// booked after the renewal, which the answer names; and the deposit that a terminated patron pays to rejoin, which
-    /// only the notice names.
+    /// What a renewal writes: the fee, the fee paid with the type that it is for, the booking when one is needed, and the
+    /// change of the record; the type that is booked after the renewal, which the answer names; and the deposit that a
+    /// terminated patron pays to rejoin, which only the notice names.
     /// </summary>
-    private sealed record RenewalPlan(decimal Fee, decimal? RejoiningDeposit, BookedType? NewBooking, MembershipUpdate Update, BookedType? Next);
+    private sealed record RenewalPlan(
+        decimal Fee,
+        PaidFee PaidFee,
+        decimal? RejoiningDeposit,
+        BookedType? NewBooking,
+        MembershipUpdate Update,
+        BookedType? Next);
 
     private sealed record BookedType(string PatronTypeId, DateOnly From);
 }

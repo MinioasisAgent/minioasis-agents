@@ -16,7 +16,7 @@ using static Minioasis.Application.Tests.Memberships.TestDoubles.MembershipTypes
 
 namespace Minioasis.Application.Tests.Memberships.UseCases;
 
-/// <summary><c>upgradeMembership</c> (brief 029, rules 1 to 5, and part 5). Today is 12/12/2026.</summary>
+/// <summary><c>upgradeMembership</c> (brief 029, rules 1 to 5 and 11, and part 5). Today is 12/12/2026.</summary>
 public sealed class UpgradeMembershipUseCaseTests
 {
     private static readonly DateOnly YearlyExpiry = new(2027, 6, 29);
@@ -30,7 +30,7 @@ public sealed class UpgradeMembershipUseCaseTests
         var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
 
         Assert.Equal(new UpgradeResponse("PLAT", YearlyExpiry, 27.40m, MembershipPayment.Recorded, null), result.Value);
-        Assert.Equal(["read", "charge", "update", "pay"], gateway.Calls);
+        Assert.Equal(["read", "charge", "update", "pay", "save fee"], gateway.Calls);
         Assert.Equal((MembershipCharge.Upgrade, 27.40m), gateway.Charged);
         Assert.Equal(new MembershipUpdate("PLAT", null, null), gateway.Updated!.Value.Update);
         Assert.Equal((FakeMembershipGateway.ChargeNumber, 27.40m), (gateway.Paid!.Value.Charge.Value, gateway.Paid.Value.Amount));
@@ -63,7 +63,7 @@ public sealed class UpgradeMembershipUseCaseTests
         var result = await ExecuteAsync(gateway, "GOLDPLUS", 0m, "2026-12-12", [Gold, nearlyGold]);
 
         Assert.Equal(new UpgradeResponse("GOLDPLUS", LibraryCalendars.Today, 0m, MembershipPayment.None, null), result.Value);
-        Assert.Equal(["read", "update"], gateway.Calls);
+        Assert.Equal(["read", "update", "save fee"], gateway.Calls);
     }
 
     [Theory]
@@ -296,16 +296,98 @@ public sealed class UpgradeMembershipUseCaseTests
         Assert.Empty(notices.Actions);
     }
 
-    private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null) =>
+    /// <summary>The credit is 80.00 × 200 ÷ 365 = 43.84, so the amount is 82.19 − 43.84 = 38.35.</summary>
+    [Fact]
+    public async Task Rules_3_and_4_the_charge_and_the_guard_use_the_fee_paid()
+    {
+        var stored = new StoredPaidFee(501, new PaidFee("GOLD", 80m));
+        var gateway = Gateway(YearlyExpiry, "GOLD", paidFee: stored);
+
+        var todaysFee = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
+        var feePaid = await ExecuteAsync(gateway, "PLAT", 38.35m, "2027-06-29");
+
+        Assert.Same(MembershipErrorDefinitions.Changed, todaysFee.Error!.Definition);
+        Assert.Equal(38.35m, feePaid.Value!.Amount);
+        Assert.Equal((MembershipCharge.Upgrade, 38.35m), gateway.Charged);
+    }
+
+    /// <summary>The fee of the current type fell after the patron paid 200.00: the credit of 109.59 is above 82.19.</summary>
+    [Fact]
+    public async Task Rule_3_a_fee_paid_whose_credit_is_larger_than_the_new_type_costs_is_refused_without_a_write()
+    {
+        var gateway = Gateway(YearlyExpiry, "GOLD", paidFee: new StoredPaidFee(501, new PaidFee("GOLD", 200m)));
+
+        var result = await ExecuteAsync(gateway, "PLAT", 0m, "2027-06-29");
+
+        Assert.Same(MembershipErrorDefinitions.CreditExceedsFee, result.Error!.Definition);
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_11_an_upgrade_replaces_the_fee_paid_after_the_payment_with_the_whole_fee_of_the_new_type()
+    {
+        var gateway = Gateway(YearlyExpiry, "GOLD", paidFee: new StoredPaidFee(501, new PaidFee("GOLD", 100m)));
+
+        await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
+
+        Assert.Equal(["read", "charge", "update", "pay", "remove", "save fee"], gateway.Calls);
+        Assert.Equal([501], gateway.RemovedAttributes);
+        Assert.Equal(new PaidFee("PLAT", 150m), gateway.SavedFee);
+    }
+
+    [Fact]
+    public async Task Rule_11_an_entry_that_cannot_be_read_is_replaced_too()
+    {
+        var gateway = Gateway(YearlyExpiry, "GOLD", paidFee: new StoredPaidFee(501, null));
+
+        await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
+
+        Assert.Equal([501], gateway.RemovedAttributes);
+        Assert.Equal(new PaidFee("PLAT", 150m), gateway.SavedFee);
+    }
+
+    [Theory]
+    [InlineData("remove", null)]
+    [InlineData("save fee", "PLAT")]
+    public async Task Rule_11_a_failed_save_changes_neither_the_answer_nor_the_notice(string failed, string? savedType)
+    {
+        var gateway = Gateway(YearlyExpiry, "GOLD", paidFee: new StoredPaidFee(501, new PaidFee("GOLD", 100m)));
+        gateway.Failures[failed] = KohaFailure.Unavailable();
+        var notices = new RecordingPatronNoticeGateway();
+
+        var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29", notices: notices);
+
+        Assert.Equal(new UpgradeResponse("PLAT", YearlyExpiry, 27.40m, MembershipPayment.Recorded, null), result.Value);
+        Assert.Single(notices.Actions);
+        // When the old entry could not be deleted, no new one is added beside it.
+        Assert.Equal(savedType, gateway.SavedFee?.PatronTypeId);
+    }
+
+    [Theory]
+    [InlineData("update")]
+    [InlineData("pay")]
+    public async Task Rule_11_and_part_5_an_upgrade_that_stopped_half_way_leaves_the_fee_paid_unchanged(string failed)
+    {
+        var gateway = Gateway(YearlyExpiry, "GOLD", paidFee: new StoredPaidFee(501, new PaidFee("GOLD", 100m)));
+        gateway.Failures[failed] = KohaFailure.Unavailable();
+
+        await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
+
+        Assert.Empty(gateway.RemovedAttributes);
+        Assert.Null(gateway.SavedFee);
+    }
+
+    private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null, StoredPaidFee? paidFee = null) =>
         new()
         {
-            Read = FakeMembershipGateway.Membership(expiryDate, categoryCode, booking)
+            Read = FakeMembershipGateway.Membership(expiryDate, categoryCode, booking, paidFee: paidFee)
         };
 
     private static UpgradeMembershipUseCase UseCase(FakeMembershipGateway gateway, PatronCategory[] types, RecordingPatronNoticeGateway? notices = null) =>
         new(
             new MembershipReader(new FakeListPatronCategoriesGateway(types), gateway),
             gateway,
+            new PaidFeeSaving(gateway),
             notices ?? new RecordingPatronNoticeGateway(),
             LibraryCalendars.On());
 

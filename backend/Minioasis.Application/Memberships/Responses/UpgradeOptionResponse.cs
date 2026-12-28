@@ -6,6 +6,10 @@ namespace Minioasis.Application.Memberships.Responses;
 /// <paramref name="NewTypeCost"/> minus <paramref name="Credit"/>.
 /// </summary>
 /// <param name="DaysLeft">The days from today to the expiration date, both included.</param>
+/// <param name="CurrentFee">
+/// The fee that the credit uses: the fee that the patron paid for the current type, or that type's fee today when the
+/// fee paid is not known (rule 11).
+/// </param>
 /// <param name="CurrentDays">The length of the current type in days: 30 or 365.</param>
 /// <param name="NewDays">The length of the new type in days: 30 or 365.</param>
 /// <param name="NewTypeCost">

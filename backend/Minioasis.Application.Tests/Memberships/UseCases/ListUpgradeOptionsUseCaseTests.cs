@@ -12,7 +12,7 @@ using static Minioasis.Application.Tests.Memberships.TestDoubles.MembershipTypes
 
 namespace Minioasis.Application.Tests.Memberships.UseCases;
 
-/// <summary><c>listUpgradeOptions</c> (brief 029, part 2, steps 2 and 3, and rules 1 to 3). Today is 12/12/2026.</summary>
+/// <summary><c>listUpgradeOptions</c> (brief 029, part 2, steps 2 and 3, and rules 1 to 3 and 11). Today is 12/12/2026.</summary>
 public sealed class ListUpgradeOptionsUseCaseTests
 {
     [Fact]
@@ -215,10 +215,69 @@ public sealed class ListUpgradeOptionsUseCaseTests
         Assert.Empty(gateway.Calls);
     }
 
-    private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null) =>
+    /// <summary>With 200 days left, a fee paid of 80.00 gives a credit of 43.84, and today's fee would give 54.79.</summary>
+    [Theory]
+    [InlineData("80.00", "43.84", "38.35")]
+    [InlineData("0.00", "0.00", "82.19")]
+    public async Task Rules_3_and_11_the_credit_and_the_current_fee_are_the_fee_paid_for_the_current_type(string paid, string credit, string amount)
+    {
+        var gateway = Gateway(new DateOnly(2027, 6, 29), "GOLD", paidFee: new StoredPaidFee(501, new PaidFee("GOLD", Amount(paid))));
+
+        var result = await ExecuteAsync(gateway, Gold, Platinum);
+
+        var option = Assert.Single(result.Value!.Options);
+        Assert.Equal(
+            (Amount(paid), Amount(credit), 82.19m, Amount(amount)),
+            (option.CurrentFee, option.Credit, option.NewTypeCost, option.Amount));
+    }
+
+    [Fact]
+    public async Task Rules_3_and_11_from_1_month_to_1_year_the_credit_is_the_fee_paid_too()
+    {
+        var gateway = Gateway(new DateOnly(2026, 12, 23), "MONTH", paidFee: new StoredPaidFee(501, new PaidFee("MONTH", 6m)));
+
+        var result = await ExecuteAsync(gateway, Monthly, Gold);
+
+        var option = Assert.Single(result.Value!.Options);
+        Assert.Equal((6m, 2.40m, 97.60m), (option.CurrentFee, option.Credit, option.Amount));
+    }
+
+    public static TheoryData<string, StoredPaidFee?> FeesThatDoNotCount => new()
+    {
+        { "missing", null },
+        { "unreadable", new StoredPaidFee(501, null) },
+        { "of another type", new StoredPaidFee(501, new PaidFee("SILVER", 50m)) },
+    };
+
+    [Theory]
+    [MemberData(nameof(FeesThatDoNotCount))]
+    public async Task Rule_11_without_a_fee_paid_for_the_current_type_the_credit_uses_its_fee_today(string because, StoredPaidFee? paidFee)
+    {
+        var gateway = Gateway(new DateOnly(2027, 6, 29), "GOLD", paidFee: paidFee);
+
+        var result = await ExecuteAsync(gateway, Gold, Platinum);
+
+        var option = Assert.Single(result.Value!.Options);
+        Assert.True((option.CurrentFee, option.Credit, option.Amount) == (100m, 54.79m, 27.40m), because);
+    }
+
+    [Fact]
+    public async Task Rule_1_compares_the_fees_of_today_and_not_the_fee_paid()
+    {
+        // SILVER costs 50.00 today: more than the fee paid, but less than GOLD costs today.
+        var gateway = Gateway(new DateOnly(2027, 6, 29), "GOLD", paidFee: new StoredPaidFee(501, new PaidFee("GOLD", 10m)));
+
+        var result = await ExecuteAsync(gateway, All);
+
+        Assert.Equal(["PLAT"], result.Value!.Options.Select(option => option.PatronTypeId));
+    }
+
+    private static decimal Amount(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+
+    private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null, StoredPaidFee? paidFee = null) =>
         new()
         {
-            Read = FakeMembershipGateway.Membership(expiryDate, categoryCode, booking)
+            Read = FakeMembershipGateway.Membership(expiryDate, categoryCode, booking, paidFee: paidFee)
         };
 
     private static Task<ApplicationResult<UpgradeOptionsResponse>> ExecuteAsync(FakeMembershipGateway gateway, params PatronCategory[] types) =>

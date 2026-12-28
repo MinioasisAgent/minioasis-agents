@@ -23,4 +23,10 @@ internal static class KohaPatronAttributeTypes
     /// not repeatable (test Koha, 2026-12-12). Its value is written by <see cref="KohaTerminatedValue"/>.
     /// </summary>
     public const string Terminated = "TERMINATED";
+
+    /// <summary>
+    /// The type that holds the patron type that the patron last paid for and the fee paid (brief 029, rule 11, and
+    /// decision 8). Its value is written by <see cref="KohaTermFeeValue"/>.
+    /// </summary>
+    public const string TermFee = "TERM_FEE";
 }

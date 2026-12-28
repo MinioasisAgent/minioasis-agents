@@ -1,3 +1,4 @@
+using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
@@ -144,6 +145,7 @@ internal sealed class FakePatronGateways
     public Task<AddPatronGatewayResult> AddPatronAsync(
         NewPatron patron,
         PatronMembership membership,
+        PaidFee paidFee,
         CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);

@@ -8,7 +8,7 @@ namespace Minioasis.Application.Tests.Memberships.TestDoubles;
 
 /// <summary>
 /// The membership gateway, answering with what the test sets and recording each call in order: <c>read</c>,
-/// <c>charge</c>, <c>book</c>, <c>update</c>, <c>remove</c>, and <c>pay</c>.
+/// <c>charge</c>, <c>book</c>, <c>update</c>, <c>remove</c>, <c>pay</c>, and <c>save fee</c>.
 /// </summary>
 internal sealed class FakeMembershipGateway : IMembershipGateway
 {
@@ -44,13 +44,16 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
         get; private set;
     }
 
-    /// <summary>The attribute that the last removal named: a booking or the termination.</summary>
-    public int? RemovedBooking
+    /// <summary>The attributes that the removals named, in order: a booking, the termination, or the fee paid.</summary>
+    public List<int> RemovedAttributes { get; } = [];
+
+    public (ChargeId Charge, decimal Amount)? Paid
     {
         get; private set;
     }
 
-    public (ChargeId Charge, decimal Amount)? Paid
+    /// <summary>The fee paid that was saved, also when the save failed.</summary>
+    public PaidFee? SavedFee
     {
         get; private set;
     }
@@ -60,8 +63,9 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
         DateOnly expiryDate,
         string categoryCode = "GOLD",
         StoredBooking? booking = null,
-        int? terminationId = null) =>
-        new("Tan", "MAIN", categoryCode, expiryDate, booking, terminationId);
+        int? terminationId = null,
+        StoredPaidFee? paidFee = null) =>
+        new("Tan", "MAIN", categoryCode, expiryDate, booking, terminationId, paidFee);
 
     public Task<StoredMembership?> ReadMembershipAsync(PatronId patronId, CancellationToken cancellationToken)
     {
@@ -107,7 +111,14 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
     public Task RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken)
     {
         Record("remove", patronId);
-        RemovedBooking = attributeId;
+        RemovedAttributes.Add(attributeId);
+        return Task.CompletedTask;
+    }
+
+    public Task AddPaidFeeAsync(PatronId patronId, PaidFee paidFee, CancellationToken cancellationToken)
+    {
+        SavedFee = paidFee;
+        Record("save fee", patronId);
         return Task.CompletedTask;
     }
 

@@ -19,12 +19,13 @@ namespace Minioasis.Application.Memberships.UseCases;
 /// Upgrades a patron's membership (brief 029, rules 1 to 5), and refuses a terminated patron (brief 030, rule 4). Every check is made before the first write, and the guard
 /// of rule 4 compares the amount and the expiration date that the dialog showed with the calculation. The writes are
 /// a charge of the amount, the new category, and a payment for that charge, in this order; after a write fails, no
-/// further write is made (part 5). Only an upgrade that made every write is announced to the patron (brief 038, step
-/// 13).
+/// further write is made (part 5). Only an upgrade that made these writes is announced to the patron (brief 038, step
+/// 13), and only then is the fee paid saved, whose failure changes neither the notice nor the answer (rule 11).
 /// </summary>
 public sealed class UpgradeMembershipUseCase(
     MembershipReader reader,
     IMembershipGateway memberships,
+    PaidFeeSaving paidFees,
     IPatronNoticeGateway notices,
     LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, UpgradeResponse>
 {
@@ -82,7 +83,7 @@ public sealed class UpgradeMembershipUseCase(
             return Failure(MembershipErrorDefinitions.NotAnUpgrade);
         }
 
-        var quote = MembershipRules.Quote(context.CurrentType, newType, membership.ExpiryDate, today);
+        var quote = MembershipRules.Quote(membership, context.CurrentType, newType, today);
         if (quote.Amount < 0m)
         {
             return Failure(MembershipErrorDefinitions.CreditExceedsFee);
@@ -93,7 +94,7 @@ public sealed class UpgradeMembershipUseCase(
             return Failure(MembershipErrorDefinitions.Changed);
         }
 
-        return await WriteAsync(patronId, membership, quote, cancellationToken);
+        return await WriteAsync(patronId, membership, quote, MembershipRules.PaidToday(newType), cancellationToken);
     }
 
     /// <summary>Rule 5 and part 5: an amount of 0 skips the charge and the payment.</summary>
@@ -101,6 +102,7 @@ public sealed class UpgradeMembershipUseCase(
         PatronId patronId,
         StoredMembership membership,
         UpgradeOptionResponse quote,
+        PaidFee paidFee,
         CancellationToken cancellationToken)
     {
         ChargeId? charge = null;
@@ -134,6 +136,7 @@ public sealed class UpgradeMembershipUseCase(
         }
 
         notices.Send([new PatronNotice.MembershipUpgraded(patronId, quote.PatronTypeName, quote.Amount, quote.ExpiryDate)]);
+        await paidFees.SaveAsync(patronId, membership, paidFee, cancellationToken);
         return Answer(quote, charge is null ? MembershipPayment.None : MembershipPayment.Recorded, stoppedAt: null);
     }
 
