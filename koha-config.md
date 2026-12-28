@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-28
 
 # Koha configuration
 
@@ -38,6 +38,8 @@ Search for each name at `/cgi-bin/koha/admin/preferences.pl`.
 - `useDaysMode` → "Use the calendar to push the due date to the next open day". A due date never falls on a closed day, and a loan is not lengthened by the closed days inside it.
 - `finesMode` → Calculate and charge. Otherwise Koha charges no overdue fine.
 - `CalculateFinesOnReturn` → Do (default). Koha adds the fine of the day of the return.
+- `ManualRenewalPeriodBase` → "the current date". A renewal adds the patron type's renewal days to the day of the renewal, not to the old due date (brief 021, decision 7).
+- `NoRenewalBeforePrecision` → "date". "No renewal before" then counts whole days; the default, "exact_time", counts from the time of day of the due date.
 - `finesCalendar` → Ignore the calendar. Closed days cost a fine too (decided on 2026-12-20).
 - `MaxFine` → empty (default). Minioasis caps the fine of each book through its patron type instead.
 - `useDefaultReplacementCost` → Don't use (default). Minioasis knows only each copy's own price.
@@ -68,16 +70,19 @@ Go to `/cgi-bin/koha/admin/smart-rules.pl`. Leave every field blank, apart from 
 - "Default lost item fee refund on return policy", at the bottom of the page → "Refund lost item charge (only if unpaid)". Koha's default turns money already paid into credit, which blocks payments in Minioasis.
 - Every rule for a single library or a single item type → delete it. Such a rule overrides the rules that Minioasis sets for each patron type.
 
-Optional: a fine grace period, a hard due date, and "No renewal before" in the default rule apply to every patron type.
+- "No renewal before" in the default rule (all libraries, all patron categories, all item types) → the number of days before the due date from which a book can be renewed, such as 3. It applies to every patron type (brief 021, decision 7). Keep it no larger than the smallest renewal days of any patron type; otherwise a renewal made on its first day moves the due date earlier.
+
+Optional: a fine grace period and a hard due date in the default rule apply to every patron type.
 
 ## 4. Patrons
 
 - The service account → create one patron that only Minioasis uses. Give it a patron category of the type "Staff", a card number that is not only digits, and the permission "superlibrarian" at `/cgi-bin/koha/members/member-flags.pl?member=<its number>`. Every call from Minioasis runs as this patron.
 - Its API key → create one at `/cgi-bin/koha/members/apikeys.pl?patron_id=<its number>`. Put the client ID and secret in `MINIOASIS_KOHA_CLIENT_ID` and `MINIOASIS_KOHA_CLIENT_SECRET`. They are secrets, so never write them in the repository.
-- Patron attribute types, at `/cgi-bin/koha/admin/patron-attr-types.pl` → create these three codes:
+- Patron attribute types, at `/cgi-bin/koha/admin/patron-attr-types.pl` → create these four codes:
   - `IDNUMBER`: "Unique identifier" ticked, "Repeatable" not ticked. It holds the patron's ID, such as an identity card or passport number. Koha then refuses a second patron with the same ID. Every version of Minioasis before brief 054 keeps the ID in the type `IC` instead, with the same settings, so keep `IC` in a Koha until brief 054 runs against it.
   - `NEXT_TYPE`: not repeatable, not unique, not mandatory. It holds the patron type booked at a renewal.
   - `TERMINATED`: not repeatable, not unique, not mandatory. It marks a terminated patron.
+  - `TERM_FEE`: not repeatable, not unique, not mandatory, no authorised value category. It holds the patron type and the fee that the patron last paid (brief 029, rule 11). Create it before the build of that rule runs: without it, Koha refuses every new patron.
 - Every other patron attribute type → not mandatory. Minioasis sends only the ID when it adds a patron.
 - The present patrons, when you import them → each card number a plain number without leading zeros, and each ID in the attribute `IDNUMBER`, in upper case, without spaces or hyphens. Koha continues card numbers from the highest one, and Minioasis finds a returning patron only by an ID in this form.
 
