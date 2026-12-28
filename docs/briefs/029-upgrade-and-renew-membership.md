@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-28
 
 # 029 — Upgrade and renew a membership
 
 - **Status:** built
 - **Size:** risky. Each action handles money and makes up to three writes to Koha, and it can stop between them.
 - **Changes data in Koha:** yes
+- **Changed on 2026-12-28:** the credit of an upgrade uses the fee that the patron paid, which Minioasis keeps in the patron attribute `TERM_FEE` (part 3, rules 3 and 11; decision 8; part 5). Not built yet.
 - **Related:** brief 028 (membership lengths, `MINIOASIS_TIME_ZONE`, and the edit that keeps patron attributes), brief 022 (the Fines tab, whose Pay and Waive repair a half-finished action), brief 003 (how the enrolment fee is recorded as paid), briefs 017, 020, and 024 (the summary card, which gains two buttons and a row), and brief 030 (the deposit, which this brief does not handle).
 
 ## 1. Goal
@@ -61,7 +62,7 @@ Both POST requests hold `patronTypeId`, `amount`, and `expiryDate`: the amount a
 
 1. **What counts as an upgrade.** The new type has the same length as the current one and a higher enrolment fee, or the current type is 1 month and the new type is 1 year. No other change is possible during a term.
 2. **Days left** are the days from today to the expiration date, both included. Today is the date of brief 028.
-3. **The credit** is the current fee × days left ÷ the current length in days (30 or 365). For the same length, the amount is the new fee × days left ÷ the length, minus the credit, and the expiration date is unchanged. From 1 month to 1 year, the amount is the new fee minus the credit, and the expiration date becomes today plus 364 days. Each line is rounded to two decimal places, half away from zero, and the amount is the difference of the rounded lines.
+3. **The credit** is the fee paid (rule 11) × days left ÷ the current length in days (30 or 365). For the same length, the amount is the new fee × days left ÷ the length, minus the credit, and the expiration date is unchanged. From 1 month to 1 year, the amount is the new fee minus the credit, and the expiration date becomes today plus 364 days. Each line is rounded to two decimal places, half away from zero, and the amount is the difference of the rounded lines.
 4. **The guard.** A POST whose `amount` differs from the calculation in cents, or whose `expiryDate` differs from Koha's, answers `membership.changed` and writes nothing. The date also stops a renewal that is repeated after a lost answer, because the first renewal changed it.
 5. **The upgrade writes in this order:** a debit of the amount with the debit type `UPGRADE`; `PUT /patrons/{id}` with the new `category_id` and, from 1 month to 1 year, the new `expiry_date`; then a `PAYMENT` credit for that debit. An amount of 0 skips the debit and the payment.
 6. **A renewal's term** starts on the day after the expiration date, or today when the membership has expired. It lasts the chosen type's length, with both ends included (brief 028). The fee is the chosen type's whole enrolment fee.
@@ -69,6 +70,7 @@ Both POST requests hold `patronTypeId`, `amount`, and `expiryDate`: the amount a
 8. **Booked types.** A renewal of an unexpired membership with a different type books that type from the start of the new term, and the current type stays until then. Only one booked type can exist. While one is booked, a renewal must use the booked type (`membership.type_booked`), and an upgrade is refused (`membership.type_booked`).
 9. **Switching to a booked type.** `getPatron` checks `NEXT_TYPE`. When its date is today or earlier, it writes the new `category_id` with `PUT /patrons/{id}` and then deletes the attribute. `getPatron` therefore writes to Koha. If either write fails, it still answers with the record as Koha holds it, logs the failure, and tries again on the next read.
 10. A POST for a patron whose record cannot be read answers as `getPatron` does (`patrons.not_found`, or the Koha error of brief 001).
+11. **The fee paid.** The patron attribute `TERM_FEE` holds "{type code} {fee}": the patron type that the patron last paid for, and that type's enrolment fee on the day of the payment, with two decimal places, such as `ADULT 100.00`. `addPatron` (brief 003) sends it in its `POST /patrons`, with the ID. An upgrade and a renewal save it after their last write, by deleting the old entry and adding the new one; a renewal that books a type saves the booked type. The fee paid is the fee in `TERM_FEE` when its type code is the patron's current type. Otherwise, and when the attribute is missing or cannot be read, the fee paid is the current type's enrolment fee today. `currentFee` in the answer of `listUpgradeOptions` holds the fee paid, so the dialog's credit line shows it; the contract's fields do not change. If the save fails, the backend logs the failure and answers as if it had succeeded (part 5). The test Koha check adds a patron, upgrades, and renews, and reads `TERM_FEE` after each.
 
 ## 4. Decisions
 
@@ -80,6 +82,8 @@ Both POST requests hold `patronTypeId`, `amount`, and `expiryDate`: the amount a
 6. **The guard** protects against a calculation that changed between the dialog and the click, for example at midnight, as brief 022's guard does for payments.
 7. **Money is rounded to two decimal places, half away from zero,** for each shown line, so that the lines on screen add up to the amount charged.
 
+8. **The credit uses the fee that the patron paid, not today's fee** (tundx, 2026-12-28, by a decision card). Reason: when tundx changes a type's fee in Koha, today's fee gives a patron who paid the old fee too much or too little credit. Koha links no payment to a membership term (`borrowers` holds only the dates), and Minioasis keeps no records, so the fee is kept in a patron attribute, as `NEXT_TYPE` is. The type code in the value makes an out-of-date value harmless: after a failed save, or while a booked type has not started, the code differs from the current type, and the credit falls back to today's fee, which is the rule before this change. Consequences: tundx creates the attribute type `TERM_FEE` in each Koha (`koha-config.md`); a patron added or migrated before this change is credited with today's fee until the next renewal or upgrade; and when a patron renews early with the same type at a changed fee, an upgrade during the earlier term credits every day left at the later fee.
+
 ## 5. Failure and retry
 
 Each Koha write has the deadline of brief 001. After a write fails or times out, Minioasis makes no further writes. When the first write failed, it answers with the error of brief 001. When a later write failed, it answers 200 with the step at which it stopped. The dialog says:
@@ -90,6 +94,6 @@ Each Koha write has the deadline of brief 001. After a write fails or times out,
 | The type or the expiration date, or `NEXT_TYPE` | "The fee was charged, but the {upgrade or renewal} was not saved. Waive the charge "{kind}" on the Fines tab, then try again." | Waive, then try again. If Koha saved the change despite the failure, the patron's page shows it after a reload, and staff only waive. |
 | The payment | "The {upgrade or renewal} was saved, but the payment could not be recorded. Use Pay on the Fines tab." | Pay on the Fines tab. |
 
-A renewal that stopped after `NEXT_TYPE` was written has booked the type without extending the membership. A repeated renewal with the same type is allowed by rule 8, and it extends the membership. Staff never see the Koha error itself, as brief 001 requires.
+A renewal that stopped after `NEXT_TYPE` was written has booked the type without extending the membership. A repeated renewal with the same type is allowed by rule 8, and it extends the membership. A failed save of `TERM_FEE` (rule 11) is not shown to staff, because the charge, the change, and the payment are complete; the next upgrade then credits today's fee. Staff never see the Koha error itself, as brief 001 requires.
 
 ## Acceptance

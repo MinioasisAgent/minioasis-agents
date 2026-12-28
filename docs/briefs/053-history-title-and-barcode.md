@@ -47,7 +47,7 @@ No route is added. `searchHistory` (`POST /api/v1/history/search`) changes as fo
 3. When no copy matches, the answer is `history.copy_not_found`, and the log is not read.
 4. When more than 50 copies match, the answer is `history.too_many_copies`, and the log is not read.
 5. With matching copies, the log query adds one condition, joined with "and" to the conditions of the events, the dates, and the patron. A row meets it when it is one of these:
-   - module `CIRCULATION`, action `ISSUE` or `RENEWAL`, and `info` ending in `"itemnumber" : {number}` and a closing brace, where `{number}` is the number of a matching copy;
+   - module `CIRCULATION`, action `ISSUE` or `RENEWAL`, and `info` holding `"itemnumber" : {number}` followed by a comma or a closing brace, where `{number}` is the number of a matching copy;
    - module `CIRCULATION`, action `RETURN`, and `info` equal to the number of a matching copy;
    - module `CATALOGUING`, `info` beginning with `item`, and `object` equal to the number of a matching copy.
 
