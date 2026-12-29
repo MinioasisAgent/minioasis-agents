@@ -11681,7 +11681,7 @@
             "minimum": 0,
             "description": "The number of the title's items in Koha."
           },
-            "onShelfCount": {
+          "onShelfCount": {
             "type": "integer",
             "minimum": 0,
             "description": "The number of the title's items that are on the shelf (brief 010, part 3, rule 7): the item can be lent, has no checked_out_date, and no hold names it."
