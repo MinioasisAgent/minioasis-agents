@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { EnlargeablePhoto } from "@/photos/EnlargeablePhoto";
 import { PhotoFileInput } from "@/photos/PhotoFileInput";
 import { coverPhoto } from "@/photos/preparePhoto";
@@ -131,17 +132,19 @@ export function TitleCover({
 /**
  * The 180 × 240 pixel box of the standard image, the size of the portrait on
  * the patron's page (step 1, and brief 039, part 2, step 8). The page "Batch
- * upload covers" uses it too (brief 059, part 2, step 6). The whole cover
- * shows, shrunk to fit and never cropped. A photo is shown from an object URL
+ * upload covers" gives it a larger size with `className` (brief 059, part 2,
+ * step 6). The whole cover shows, fitted to the box and never cropped. A photo is shown from an object URL
  * in memory. The box already holds the standard image, so enlarging it needs
  * no request.
  */
 export function CoverBox({
   image,
   heading,
+  className,
 }: {
   image: StoredPhotoState["image"];
   heading: string;
+  className?: string;
 }) {
   const url = useObjectUrl(image.kind === "photo" ? image.image : undefined);
   const [broken, setBroken] = useState<string | undefined>();
@@ -178,7 +181,10 @@ export function CoverBox({
   return (
     <div
       aria-busy={image.kind === "loading" || undefined}
-      className="flex h-60 w-45 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted"
+      className={cn(
+        "flex h-60 w-45 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted",
+        className,
+      )}
     >
       {content}
     </div>
