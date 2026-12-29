@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-29
 
 # 027 — Copy status, checkout counts, and "Last modified"
 
@@ -31,7 +31,7 @@ Staff see the status of each copy as Koha records it, and how often and how rece
    | `restricted` | Restricted |
 
 2. **The title's details** on the title's page gain three facts: "Last modified", as `YYYY-MM-DD HH:mm` in the library's time; "Checkouts", the title's total; and "Last checkout", a date or "Never".
-3. **The titles list** (brief 010, step 4) replaces the column "Added" with "Last modified", a date, `YYYY-MM-DD`, and gains the columns "Checkouts" and "Last checkout" after "Copies". The list keeps its order: the title that Koha added last comes first.
+3. **The titles list** (brief 010, step 4) shows, for each title, "Last modified", a date, `YYYY-MM-DD`, in place of "Added", and the title's checkouts and last checkout. Brief 010, step 4, says how the card words them. The list keeps its order: the title that Koha added last comes first.
 4. **The borrower of a copy.** The copies table on the title's page gains the column "Borrower" after "Status". For a copy on loan, it shows the patron who has the copy, as "{name} ({card number})", with the card number shown with at least four digits, such as "Ali bin Ahmad (0123)". The text is a link to the patron's page (`/patrons/{id}`), as on "Return books" (brief 049). For a copy that is not on loan, the cell is empty. The menu "Action" of a copy on loan still offers no "Mark lost": staff open the borrower's page and press "Lost" in "Books on loan" (brief 039).
 
 ## 3. The API and the rules
