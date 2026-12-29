@@ -2,12 +2,19 @@ import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import { dash } from "@/patrons/display";
 import type { TitleListEntry } from "./answers";
+import { countToRun } from "./titleCount";
 import {
   emptyListMessage,
+  endLine,
+  moreThanOneScreen,
+  nextTitles,
   noMatchMessage,
   noTitlesMessage,
+  shownTitles,
   titleCard,
+  titlesPlaceMemory,
   titlesView,
+  withNextTitles,
   type TitlesPage,
 } from "./titlesList";
 
@@ -24,7 +31,7 @@ const entry: TitleListEntry = {
   lastCheckout: "2026-12-11",
 };
 
-const search = { text: "", page: 2, pageSize: 20 };
+const search = { text: "", page: 1, pageSize: 50 };
 
 describe("a card (step 4)", () => {
   test("shows every value as staff see it", () => {
@@ -93,7 +100,7 @@ describe("a card (step 4)", () => {
 });
 
 describe("what the list area shows after an answer", () => {
-  test("one page of titles, in the order of the answer, with the search it answers", () => {
+  test("the titles, in the order of the answer, with the search it answers", () => {
     const view = titlesView(search, {
       ok: true,
       data: { hasMore: true, titles: [entry, { ...entry, id: "7" }] },
@@ -131,10 +138,10 @@ describe("what the list area shows after an answer", () => {
 });
 
 describe("an empty list (step 7)", () => {
-  const empty = (text: string, page = 1): TitlesPage => ({
+  const empty = (text: string): TitlesPage => ({
     text,
-    page,
-    pageSize: 20,
+    page: 1,
+    pageSize: 50,
     hasMore: false,
     rows: [],
   });
@@ -158,10 +165,111 @@ describe("an empty list (step 7)", () => {
     expect(noMatchMessage).toBe("No title matches this search.");
   });
 
-  test("a page with rows, and a later page without rows, keep the list", () => {
+  test("a list with cards has no message", () => {
     expect(
       emptyListMessage({ ...empty(""), rows: [titleCard(entry)] }),
     ).toBeUndefined();
-    expect(emptyListMessage(empty("prince", 3))).toBeUndefined();
+  });
+});
+
+describe("loading more titles (step 5)", () => {
+  const entries = (...ids: string[]) => ids.map((id) => ({ ...entry, id }));
+  const ids = (list: TitlesPage | undefined) => list?.rows.map(({ id }) => id);
+  const first: TitlesPage = {
+    text: "prince",
+    form: undefined,
+    page: 1,
+    pageSize: 50,
+    hasMore: true,
+    rows: entries("9", "8", "7").map(titleCard),
+  };
+  const second = withNextTitles(first, {
+    ok: true,
+    data: { hasMore: true, titles: entries("7", "6") },
+  });
+
+  test("asks for the next page of the same text or advanced search", () => {
+    expect(nextTitles(first)).toEqual({
+      text: "prince",
+      form: undefined,
+      page: 2,
+      pageSize: 50,
+    });
+    expect(nextTitles(second).page).toBe(3);
+    const form = { author: "Saint" };
+    expect(nextTitles({ ...first, text: "", form })).toMatchObject({
+      text: "",
+      form,
+    });
+  });
+
+  test("adds the titles below the cards, and skips a title that is already shown", () => {
+    expect(ids(second)).toEqual(["9", "8", "7", "6"]);
+    expect(second).toMatchObject({ page: 2, hasMore: true });
+  });
+
+  test("the last titles end the list", () => {
+    const last = withNextTitles(second, {
+      ok: true,
+      data: { hasMore: false, titles: entries("5") },
+    });
+    expect(ids(last)).toEqual(["9", "8", "7", "6", "5"]);
+    expect(last.hasMore).toBe(false);
+  });
+
+  test("a failure keeps the cards, Try again asks for the same page, and its answer clears the failure", () => {
+    const failed = withNextTitles(second, { ok: false, failure: noAnswer });
+    expect(failed.rows).toEqual(second.rows);
+    expect(failed.nextFailed).toEqual(noAnswer);
+    expect(nextTitles(failed)).toEqual(nextTitles(second));
+
+    const loaded = withNextTitles(failed, {
+      ok: true,
+      data: { hasMore: true, titles: entries("5") },
+    });
+    expect(ids(loaded)).toEqual(["9", "8", "7", "6", "5"]);
+    expect(loaded.nextFailed).toBeUndefined();
+  });
+
+  test("the titles that grew from an older search are never shown with a new one", () => {
+    const grown = { first, list: second };
+    expect(shownTitles(first, undefined)).toBe(first);
+    expect(shownTitles(first, grown)).toBe(second);
+
+    // The same text searched again is a new search too.
+    const newer = { ...first };
+    expect(shownTitles(newer, grown)).toBe(newer);
+    // Before the first titles of a search, and after its failure.
+    expect(shownTitles(undefined, grown)).toBeUndefined();
+  });
+
+  test("more titles of the same search do not count again (step 6)", () => {
+    const run = countToRun(first, undefined);
+    const counted = { search: run?.search ?? "", total: 120 };
+    expect(countToRun(second, counted)).toBeUndefined();
+  });
+
+  test("the line below the cards says that more titles load, or that a list longer than one screen has ended", () => {
+    const ended = { ...first, hasMore: false };
+    expect(endLine(first, true, true)).toBe("Loading more titles…");
+    expect(endLine(first, false, true)).toBeUndefined();
+    expect(endLine(ended, false, true)).toBe("No more titles.");
+    expect(endLine(ended, false, false)).toBeUndefined();
+  });
+
+  test("exactly one screen is not more than one screen", () => {
+    expect(moreThanOneScreen(900, 900)).toBe(false);
+    expect(moreThanOneScreen(901, 900)).toBe(true);
+  });
+
+  test("Back finds the cards and the scroll position of its own history entry only (step 8)", () => {
+    const place = {
+      entry: "entry-1",
+      grown: { first, list: second },
+      scrollY: 2400,
+    };
+    titlesPlaceMemory.remember(place);
+    expect(titlesPlaceMemory.recall("entry-1")).toEqual(place);
+    expect(titlesPlaceMemory.recall("entry-2")).toBeUndefined();
   });
 });

@@ -10,8 +10,8 @@ import {
 import type { TitlesPage } from "./titlesList";
 
 /**
- * The total of the titles list on the history entry `entry`, for the page
- * `list` that it shows (brief 010, part 2, step 6; see `titleCount.ts`). A
+ * The total of the titles list on the history entry `entry`, for `list`, the
+ * first titles of its search (brief 010, part 2, step 6; see `titleCount.ts`). A
  * newer search, and leaving the page, abort the count that runs. `recount`
  * forgets the count, so that the next answer of the list counts again; "Try
  * again" uses it.
@@ -26,7 +26,7 @@ export function useTitleCount(
   const run = countToRun(list, counted);
 
   // The request follows from the search, so the search alone decides when a
-  // count starts: another page of the same search keeps the count that runs.
+  // count starts: the same search again keeps the count that runs.
   const search = run?.search;
   useEffect(
     () =>

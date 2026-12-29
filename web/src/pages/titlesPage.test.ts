@@ -2,11 +2,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test, vi } from "vitest";
-import { emptySearchQuery } from "@/lib/searchQuery";
+import { noAnswer } from "@/api/failure";
+import { typedSearchQuery } from "@/lib/searchQuery";
 import type { TitleListEntry } from "@/titles/answers";
 import { countToRun, titleCountMemory } from "@/titles/titleCount";
 import { useSearchList } from "@/lib/useSearchList";
-import { titlesMemory, titlesView } from "@/titles/titlesList";
+import {
+  titlesMemory,
+  titlesPlaceMemory,
+  titlesView,
+  withNextTitles,
+} from "@/titles/titlesList";
 import { TitlesPage } from "./TitlesPage";
 
 // The real hook, watched, so that a test sees the page size that the list asks for.
@@ -34,34 +40,32 @@ function titlesPage(entry = "default") {
   );
 }
 
-/** The page on the history entry `entry`, with a remembered page of `titles` for `text`. */
+/**
+ * The page on the history entry `entry`, with the remembered first `titles`
+ * for `text`, and `more`, the titles that scrolling added.
+ */
 function rememberedTitlesPage(
   entry: string,
   text: string,
-  page: number,
   hasMore: boolean,
   titles: TitleListEntry[],
+  more: TitleListEntry[] = [],
 ) {
   const view = titlesView(
-    { text, page, pageSize: 20 },
+    { text, page: 1, pageSize: 50 },
     { ok: true, data: { hasMore, titles } },
   );
-  titlesMemory.remember({
-    entry,
-    query: {
-      ...emptySearchQuery,
-      text,
-      applied: { text, form: undefined, page },
-    },
-    list: view.kind === "list" ? view.list : undefined,
-  });
+  const first = view.kind === "list" ? view.list : undefined;
+  titlesMemory.remember({ entry, query: typedSearchQuery(text), list: first });
+  if (first !== undefined && more.length > 0) {
+    const list = withNextTitles(first, {
+      ok: true,
+      data: { hasMore, titles: more },
+    });
+    titlesPlaceMemory.remember({ entry, grown: { first, list }, scrollY: 0 });
+  }
   return titlesPage(entry);
 }
-
-const button = (html: string, text: string) =>
-  new RegExp(`(<button\\b[^>]*>)${text}</button>`).exec(html)?.[1] ?? "";
-
-const disabled = (tag: string) => /\sdisabled[=\s>]/.test(tag);
 
 const prince: TitleListEntry = {
   id: "42",
@@ -76,7 +80,7 @@ const prince: TitleListEntry = {
   lastCheckout: "2026-12-11",
 };
 
-test("a page holds 50 titles, whatever the size of the window (step 5)", () => {
+test("the list first asks for 50 titles, whatever the size of the window (step 5)", () => {
   titlesPage();
 
   expect(useSearchList).toHaveBeenCalledWith(
@@ -86,12 +90,12 @@ test("a page holds 50 titles, whatever the size of the window (step 5)", () => {
 
 test("a title without a copy on the shelf has a grey label, and a title without copies has none (step 4)", () => {
   const lent = { ...prince, onShelfCount: 0 };
-  expect(rememberedTitlesPage("lent", "", 1, false, [lent])).toMatch(
+  expect(rememberedTitlesPage("lent", "", false, [lent])).toMatch(
     /<span[^>]*bg-muted[^>]*>None on the shelf<\/span>/,
   );
 
   const bare = { ...lent, copyCount: 0 };
-  const html = rememberedTitlesPage("bare", "", 1, false, [bare]);
+  const html = rememberedTitlesPage("bare", "", false, [bare]);
   expect(html).toContain(">No copies</span>");
   expect(html).not.toContain("on the shelf");
 });
@@ -114,65 +118,82 @@ test("the titles list draws the field, the order line, and Add title at once, wi
   expect(html).not.toContain("Total:");
 });
 
-test("Back to the titles list shows the same text, page, and cards, with the page number only and Next while more titles follow (steps 4, 5, 6, and 8)", () => {
-  const html = rememberedTitlesPage("back", "prince", 2, true, [prince]);
+test("Back to the titles list shows the same text and every loaded card, without paging (steps 4, 5, 6, and 8)", () => {
+  const html = rememberedTitlesPage(
+    "back",
+    "prince",
+    true,
+    [prince],
+    [{ ...prince, id: "7" }],
+  );
 
   expect(html).toContain('value="prince"');
   expect(html).toContain('href="/titles/42"');
+  expect(html).toContain('href="/titles/7"');
   expect(html).toContain(">The Little Prince</a>");
   expect(html).toContain("Antoine de Saint-Exupéry · 9780156012195");
-  expect(html.match(/<li\b/g)).toHaveLength(1);
+  expect(html.match(/<li\b/g)).toHaveLength(2);
   expect(html).toContain(">Book</div>");
   expect(html).toContain(">2 copies</span>");
   expect(html).toMatch(/<span[^>]*text-success[^>]*>1 on the shelf<\/span>/);
   expect(html).toContain(">7 checkouts, last 2026-12-11</div>");
   expect(html).toContain(">Last modified 2026-12-10</div>");
   // Until the count answers, there is no total (step 6).
-  expect(html).toContain(">Page 2</p>");
-  expect(html).not.toMatch(/Showing|Page 2 of|Total:/);
-  expect(disabled(button(html, "Previous"))).toBe(false);
-  expect(disabled(button(html, "Next"))).toBe(false);
+  expect(html).not.toContain("Total:");
+  expect(html).not.toMatch(/Showing|Page \d|Previous|Next/);
 
   // A new visit to the page starts empty.
   expect(titlesPage("new visit")).not.toContain('value="prince"');
 });
 
-test("a first page with fewer titles than the page size shows its rows as the total, and Next is disabled (steps 2, 5, and 6)", () => {
-  const html = rememberedTitlesPage("last", "", 1, false, [prince]);
+test("first titles that are the whole list show their number as the total (steps 2 and 6)", () => {
+  const html = rememberedTitlesPage("last", "", false, [prince]);
 
   expect(html).toContain(">Total: 1 title</span>");
-  expect(html).toContain(">Showing 1 to 1 of 1. Page 1 of 1.</p>");
-  expect(disabled(button(html, "Previous"))).toBe(true);
-  expect(disabled(button(html, "Next"))).toBe(true);
 });
 
-test("Back to a later page shows the counted total beside the field and below the cards, and Next follows the total (steps 2, 5, and 8)", () => {
-  const search = { text: "prince", page: 2, pageSize: 20 };
+test("Back shows the counted total beside the field (steps 2, 6, and 8)", () => {
+  const search = { text: "prince", page: 1, pageSize: 50 };
   const run = countToRun({ ...search, hasMore: true, rows: [] }, undefined);
   titleCountMemory.remember("counted", {
     search: run?.search ?? "",
-    total: 21,
+    total: 121,
   });
-  const html = rememberedTitlesPage("counted", "prince", 2, true, [prince]);
+  const html = rememberedTitlesPage("counted", "prince", true, [prince]);
 
   expect(html).toMatch(
-    /<span[^>]*>Total: 21 titles<\/span><span[^>]*>Newest first, so a title that was just added is at the top.<\/span>/,
+    /<span[^>]*>Total: 121 titles<\/span><span[^>]*>Newest first, so a title that was just added is at the top.<\/span>/,
   );
-  expect(html).toContain(">Showing 21 to 21 of 21. Page 2 of 2.</p>");
-  expect(disabled(button(html, "Previous"))).toBe(false);
-  expect(disabled(button(html, "Next"))).toBe(true);
 
   // The count of another history entry is not shown.
-  const other = rememberedTitlesPage("other", "prince", 2, true, [prince]);
+  const other = rememberedTitlesPage("other", "prince", true, [prince]);
   expect(other).not.toContain("Total:");
 });
 
+test("a load of more titles that failed shows the failure below the cards with Try again, and keeps the cards (steps 5 and 8)", () => {
+  rememberedTitlesPage("failed", "prince", true, [prince]);
+  const first = titlesMemory.recall("failed")?.list;
+  if (first === undefined) {
+    throw new Error("The page remembers no list.");
+  }
+  const list = withNextTitles(first, { ok: false, failure: noAnswer });
+  titlesPlaceMemory.remember({
+    entry: "failed",
+    grown: { first, list },
+    scrollY: 0,
+  });
+
+  expect(titlesPage("failed")).toMatch(
+    /The Little Prince<\/a>.*role="alert".*<button[^>]*>Try again<\/button>/,
+  );
+});
+
 test("a search that matches no title and a library without titles show different messages in place of the cards (step 7)", () => {
-  const noMatch = rememberedTitlesPage("no match", "zzz", 1, false, []);
+  const noMatch = rememberedTitlesPage("no match", "zzz", false, []);
   expect(noMatch).toContain("No title matches this search.");
   expect(noMatch).not.toContain("<ul");
 
-  const noTitles = rememberedTitlesPage("no titles", "", 1, false, []);
+  const noTitles = rememberedTitlesPage("no titles", "", false, []);
   expect(noTitles).toContain("No titles yet.");
   expect(noTitles).not.toContain("<ul");
 });
@@ -181,10 +202,10 @@ test("the field has Advanced search beside it (brief 025, step 4)", () => {
   expect(titlesPage()).toMatch(/<button[^>]*>Advanced search<\/button>/);
 });
 
-test("Back to the titles list shows the same form, values, and page of an advanced search (brief 025, step 8)", () => {
+test("Back to the titles list shows the same form, values, and cards of an advanced search (brief 025, step 8)", () => {
   const form = { author: "Saint", copyStatus: "lost" };
   const view = titlesView(
-    { text: "", form, page: 2, pageSize: 20 },
+    { text: "", form, page: 1, pageSize: 50 },
     { ok: true, data: { hasMore: false, titles: [prince] } },
   );
   titlesMemory.remember({
@@ -193,7 +214,7 @@ test("Back to the titles list shows the same form, values, and page of an advanc
       text: "",
       advancedOpen: true,
       form: { ...form, title: "little" },
-      applied: { text: "", form, page: 2 },
+      applied: { text: "", form, page: 1 },
     },
     list: view.kind === "list" ? view.list : undefined,
   });
@@ -207,7 +228,6 @@ test("Back to the titles list shows the same form, values, and page of an advanc
   expect(html).toContain('value="Saint"');
   expect(html).toContain('value="little"');
   expect(html).toMatch(/<option[^>]*value="lost" selected=""/);
-  // The page and its rows are those of the last search.
+  // The cards are those of the last search.
   expect(html).toContain(">The Little Prince</a>");
-  expect(html).toContain(">Page 2</p>");
 });
