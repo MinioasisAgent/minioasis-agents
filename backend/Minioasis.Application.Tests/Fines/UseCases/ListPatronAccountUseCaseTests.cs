@@ -101,7 +101,7 @@ public sealed class ListPatronAccountUseCaseTests
         {
             Credits = new ListedPage<AccountCredit>(
                 1,
-                [new AccountCredit(160, DateTimeOffset.Parse("2026-12-11T10:09:30+08:00", CultureInfo.InvariantCulture), creditType, 4.5m)]),
+                [new AccountCredit(160, DateTimeOffset.Parse("2026-12-11T10:09:30+08:00", CultureInfo.InvariantCulture), creditType, 4.5m, Note: null)]),
         };
 
         var result = await new ListPatronCreditsUseCase(Patrons(), account)
@@ -109,6 +109,32 @@ public sealed class ListPatronAccountUseCaseTests
 
         var credit = Assert.Single(result.Value!.Credits);
         Assert.Equal(("160", kind, 4.5m), (credit.Id, credit.Kind, credit.Amount));
+    }
+
+    [Theory]
+    [InlineData("WRITEOFF", " Checked in on time.\n", "Checked in on time.")]
+    [InlineData("FORGIVEN", "Forgiven in Koha", "Forgiven in Koha")]
+    [InlineData("WRITEOFF", "", null)]
+    [InlineData("WRITEOFF", "  ", null)]
+    [InlineData("WRITEOFF", null, null)]
+    [InlineData("PAYMENT", "A note typed in Koha", null)]
+    [InlineData("CREDIT", "A note typed in Koha", null)]
+    public async Task Rule_8_the_reason_is_the_trimmed_note_of_a_waiver_and_null_for_every_other_credit(
+        string creditType,
+        string? note,
+        string? reason)
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Credits = new ListedPage<AccountCredit>(
+                1,
+                [new AccountCredit(160, DateTimeOffset.Parse("2026-12-11T10:09:30+08:00", CultureInfo.InvariantCulture), creditType, 4.5m, note)]),
+        };
+
+        var result = await new ListPatronCreditsUseCase(Patrons(), account)
+            .ExecuteAsync(new ListPatronCreditsRequest("42", "1", "20"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(reason, Assert.Single(result.Value!.Credits).Reason);
     }
 
     [Theory]

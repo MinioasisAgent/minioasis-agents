@@ -175,7 +175,7 @@ internal sealed class KohaPatronAccountAdapter(
                 credit => PositiveNumber(credit, "account_line_id") is { } id
                     && KohaLoanJson.DateTime(credit, "date") is { } date
                     && Amount(credit, "amount") is { } amount
-                        ? new AccountCredit(id, date, Text(credit, "type"), Math.Abs(amount))
+                        ? new AccountCredit(id, date, Text(credit, "type"), Math.Abs(amount), Text(credit, "internal_note"))
                         : null),
             cancellationToken);
     }
@@ -252,6 +252,7 @@ internal sealed class KohaPatronAccountAdapter(
         PatronId patronId,
         ChargeId chargeId,
         decimal amount,
+        string reason,
         CancellationToken cancellationToken)
     {
         return AddCreditAsync(
@@ -263,6 +264,7 @@ internal sealed class KohaPatronAccountAdapter(
                 ["amount"] = amount,
                 ["account_lines_ids"] = new JsonArray(chargeId.Value),
                 ["library_id"] = options.Value.LibraryId,
+                ["note"] = reason,
             },
             cancellationToken);
     }

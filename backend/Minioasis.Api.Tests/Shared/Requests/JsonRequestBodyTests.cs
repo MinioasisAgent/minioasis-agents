@@ -30,6 +30,7 @@ public sealed class JsonRequestBodyTests
         ("POST", "/api/v1/returns", """{"barcode":1234}"""),
         ("POST", "/api/v1/patrons/42/reservations", """{"titleId":7}"""),
         ("POST", "/api/v1/patrons/42/fines/payment", """{"amount":"5.00"}"""),
+        ("POST", "/api/v1/patrons/42/fines/charges/153/waiver", """{"reason":5}"""),
         ("POST", "/api/v1/patrons/42/membership/upgrade", """{"patronTypeId":"GOLD","amount":"30","expiryDate":"2027-01-01"}"""),
         ("POST", "/api/v1/patrons/42/membership/renewal", """{"patronTypeId":5}"""),
         ("POST", "/api/v1/history/search", """{"events":"returned"}"""),

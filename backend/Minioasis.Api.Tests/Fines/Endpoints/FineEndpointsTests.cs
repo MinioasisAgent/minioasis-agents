@@ -160,7 +160,7 @@ public sealed class FineEndpointsTests
         var koha = new FakeFinesGateways { Charge = FakeFinesGateways.ChargeOf(153, 2m, checkoutId: 5232) };
         await using var factory = HostWith(koha);
 
-        using var response = await factory.CreateStaffClient().PostAsync("/api/v1/patrons/42/fines/charges/153/waiver", content: null, Token);
+        using var response = await WaiveAsync(factory, """{"reason":"Checked in on time."}""");
 
         await ProblemAssert.HasShapeAsync(
             response,
@@ -175,25 +175,65 @@ public sealed class FineEndpointsTests
     {
         await using var factory = HostWith(new FakeFinesGateways());
 
-        using var response = await factory.CreateStaffClient().PostAsync("/api/v1/patrons/42/fines/charges/153/waiver", content: null, Token);
+        using var response = await WaiveAsync(factory, """{"reason":"Checked in on time."}""");
 
         await ProblemAssert.HasShapeAsync(
             response, HttpStatusCode.NotFound, "fines.charge_not_found", "Charge not found", "This patron has no such charge.");
     }
 
     [Fact]
-    public async Task Waive_charge_answers_204()
+    public async Task Waive_charge_answers_204_and_the_reason_reaches_koha()
+    {
+        var koha = new FakeFinesGateways { Charge = OwedCharge() };
+        await using var factory = HostWith(koha);
+
+        using var response = await WaiveAsync(factory, """{"reason":"Checked in on time."}""");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("Checked in on time.", koha.WaiverReason);
+    }
+
+    [Theory]
+    [InlineData("""{}""", "application/json")]
+    [InlineData("""{"reason":null}""", "application/json")]
+    [InlineData("""{"reason":"  "}""", "application/json")]
+    [InlineData("""{"reason":"Checked in on time."}""", "text/plain")]
+    public async Task Waive_charge_refuses_a_body_without_a_reason_or_with_another_content_type_without_calling_koha(
+        string body,
+        string contentType)
+    {
+        var koha = new FakeFinesGateways { Charge = OwedCharge() };
+        await using var factory = HostWith(koha);
+
+        using var response = await WaiveAsync(factory, body, contentType);
+
+        await ProblemAssert.IsInvalidRequestAsync(response);
+        Assert.Equal(0, koha.Calls);
+    }
+
+    [Fact]
+    public async Task List_patron_credits_answers_with_the_contracts_shape()
     {
         var koha = new FakeFinesGateways
         {
-            Charge = new AccountCharge(
-                153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, null, 1.5m, 1.5m, null, null),
+            Credits = new ListedPage<AccountCredit>(2, [
+                new AccountCredit(171, At("2026-12-29T10:09:30+08:00"), "WRITEOFF", 1.25m, "Checked in on time."),
+                new AccountCredit(170, At("2026-12-11T10:09:30+08:00"), "PAYMENT", 5m, string.Empty),
+            ]),
         };
         await using var factory = HostWith(koha);
 
-        using var response = await factory.CreateStaffClient().PostAsync("/api/v1/patrons/42/fines/charges/153/waiver", content: null, Token);
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/fines/credits?page=1&pageSize=20", Token);
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token));
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""
+                { "total": 2, "credits": [
+                  { "id": "171", "date": "2026-12-29T10:09:30+08:00", "kind": "waiver", "amount": 1.25, "reason": "Checked in on time." },
+                  { "id": "170", "date": "2026-12-11T10:09:30+08:00", "kind": "payment", "amount": 5, "reason": null }] }
+                """),
+            body), body?.ToJsonString());
     }
 
     [Theory]
@@ -231,9 +271,15 @@ public sealed class FineEndpointsTests
             services.AddSingleton<IPatronMarkGateway>(koha);
         });
 
-    private static Task<HttpResponseMessage> PayAsync(ApiTestHostFactory factory, string body, string contentType = "application/json")
+    private static Task<HttpResponseMessage> PayAsync(ApiTestHostFactory factory, string body, string contentType = "application/json") =>
+        PostAsync(factory, "/api/v1/patrons/42/fines/payment", body, contentType);
+
+    private static Task<HttpResponseMessage> WaiveAsync(ApiTestHostFactory factory, string body, string contentType = "application/json") =>
+        PostAsync(factory, "/api/v1/patrons/42/fines/charges/153/waiver", body, contentType);
+
+    private static Task<HttpResponseMessage> PostAsync(ApiTestHostFactory factory, string path, string body, string contentType)
     {
         var content = new StringContent(body, Encoding.UTF8, contentType);
-        return factory.CreateStaffClient().PostAsync("/api/v1/patrons/42/fines/payment", content, Token);
+        return factory.CreateStaffClient().PostAsync(path, content, Token);
     }
 }

@@ -252,12 +252,12 @@ public sealed class KohaPatronAccountAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => WithTotal(KohaResponses.Json(
             HttpStatusCode.OK,
-            """[{"account_line_id":170,"amount":-1.25,"amount_outstanding":0,"date":"2026-12-11T10:39:56+08:00","type":"WRITEOFF"}]"""), 1)));
+            """[{"account_line_id":170,"amount":-1.25,"amount_outstanding":0,"date":"2026-12-11T10:39:56+08:00","type":"WRITEOFF","internal_note":"Checked in on time."}]"""), 1)));
 
         var result = await Gateway(host).ListCreditsAsync(KohaLoans.Patron(42), Page(1, 20), Token);
 
         var credit = Assert.Single(result.Entries);
-        Assert.Equal((170, "WRITEOFF", 1.25m), (credit.Id, credit.CreditType, credit.Amount));
+        Assert.Equal((170, "WRITEOFF", 1.25m, "Checked in on time."), (credit.Id, credit.CreditType, credit.Amount, credit.Note));
         Assert.Equal(
             "https://koha.test/api/v1/patrons/42/account/credits?_page=1&_per_page=20&_order_by=-date,-account_line_id",
             Assert.Single(host.Api.Requests).Uri.AbsoluteUri);
@@ -329,16 +329,16 @@ public sealed class KohaPatronAccountAdapterTests
     }
 
     [Fact]
-    public async Task Rule_5_sends_one_waiver_with_exactly_four_properties_naming_only_the_charge()
+    public async Task Rule_5_sends_one_waiver_with_exactly_five_properties_naming_only_the_charge_with_the_reason_as_its_note()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
 
-        await Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1.25m, Token);
+        await Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1.25m, "还书 \"准时\"", Token);
 
         var request = Assert.Single(host.Api.Requests);
         Assert.True(
             JsonNode.DeepEquals(
-                JsonNode.Parse("""{"credit_type":"WRITEOFF","amount":1.25,"account_lines_ids":[153],"library_id":"MAIN"}"""),
+                JsonNode.Parse("""{"credit_type":"WRITEOFF","amount":1.25,"account_lines_ids":[153],"library_id":"MAIN","note":"还书 \"准时\""}"""),
                 JsonNode.Parse(request.Body!)),
             request.Body);
     }
@@ -357,11 +357,25 @@ public sealed class KohaPatronAccountAdapterTests
     }
 
     [Fact]
+    public async Task Part_3_the_reason_of_a_waiver_that_koha_refuses_is_not_logged_or_put_in_the_failure()
+    {
+        const string reason = "Mei Ling was in hospital";
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.BadRequest, $$"""{"error":"{{reason}}"}""")));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1m, reason, Token));
+
+        Assert.DoesNotContain(reason, failure.ToString(), StringComparison.Ordinal);
+        Assert.NotEmpty(host.Logs.Entries);
+        Assert.All(host.Logs.Entries, entry => Assert.DoesNotContain(reason, entry.AllText, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Koha_that_cannot_be_reached_is_unavailable_and_the_write_is_not_sent_again()
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1m, Token));
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1m, "Checked in on time.", Token));
 
         Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);

@@ -14,7 +14,7 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
-/// Waives one whole charge (brief 022, rules 2, 3, and 5). The charge is read through the patron, so that a charge of
+/// Waives one whole charge for the reason that staff typed (brief 022, rules 2, 3, and 5). The charge is read through the patron, so that a charge of
 /// another patron is not found; then the account is read immediately before the write, and the waiver is sent only
 /// when there is no unapplied credit, the charge still owes something, and it is not the fine of a book still on loan
 /// (brief 037, rule 3), because Koha's nightly job would raise a waived growing fine again (brief 037, decision 3). So
@@ -26,6 +26,9 @@ public sealed class WaiveChargeUseCase(
     IPatronAccountGateway accounts,
     IPatronNoticeGateway notices) : IUseCase<WaiveChargeRequest, FinesRecordedResponse>
 {
+    /// <summary>The most characters of a reason after trimming (brief 022, decision 13).</summary>
+    private const int MaxReasonLength = 200;
+
     public async Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(
         WaiveChargeRequest request,
         CancellationToken cancellationToken)
@@ -38,6 +41,11 @@ public sealed class WaiveChargeUseCase(
         if (!ChargeId.TryCreate(request.ChargeId, out var chargeId))
         {
             return Failure(FineErrorDefinitions.InvalidIdentifier);
+        }
+
+        if (request.Reason?.Trim() is not { Length: >= 1 and <= MaxReasonLength } reason)
+        {
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
@@ -70,7 +78,7 @@ public sealed class WaiveChargeUseCase(
             return Failure(FineErrorDefinitions.BookNotReturned);
         }
 
-        await accounts.WaiveAsync(patronId, chargeId, charge.Owed, cancellationToken);
+        await accounts.WaiveAsync(patronId, chargeId, charge.Owed, reason, cancellationToken);
         notices.Send([new PatronNotice.ChargeWaived(
             patronId,
             patron!.CardNumber,

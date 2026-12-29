@@ -12,6 +12,8 @@ internal static class FinesRules
     /// <summary>Koha's status of an overdue fine whose book has not been returned (brief 037, decision 1).</summary>
     private const string UnreturnedStatus = "UNRETURNED";
 
+    private const string WaiverKind = "waiver";
+
     /// <summary>An amount rounded to two decimal places, halves away from zero (rule 2).</summary>
     public static decimal Round(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 
@@ -35,9 +37,16 @@ internal static class FinesRules
     public static string CreditKind(string? creditType) => creditType switch
     {
         "PAYMENT" => "payment",
-        "WRITEOFF" or "FORGIVEN" => "waiver",
+        "WRITEOFF" or "FORGIVEN" => WaiverKind,
         _ => "other",
     };
+
+    /// <summary>
+    /// The reason of a waiver, which is Koha's note of the credit, trimmed; <c>null</c> when that is empty, and for every
+    /// credit that is not a waiver (rule 8).
+    /// </summary>
+    public static string? WaiverReason(AccountCredit credit) =>
+        CreditKind(credit.CreditType) == WaiverKind && credit.Note?.Trim() is { Length: > 0 } reason ? reason : null;
 
     /// <summary>
     /// Brief 037, rule 2: a charge is still on loan, the fine of a book not yet returned that Koha's nightly job raises,

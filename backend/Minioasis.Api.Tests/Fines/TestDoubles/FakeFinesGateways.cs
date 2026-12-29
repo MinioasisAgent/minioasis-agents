@@ -65,6 +65,8 @@ internal sealed class FakeFinesGateways :
 
     public ListedPage<AccountCharge> Charges { get; set; } = new(0, []);
 
+    public ListedPage<AccountCredit> Credits { get; set; } = new(0, []);
+
     /// <summary>The charge that the read returns; <c>null</c> is a charge that Koha does not have.</summary>
     public AccountCharge? Charge
     {
@@ -90,6 +92,12 @@ internal sealed class FakeFinesGateways :
 
     /// <summary>The charges that the last payment of <c>payFines</c> named (brief 037, rule 5).</summary>
     public IReadOnlyList<int>? PaidChargeIds
+    {
+        get; private set;
+    }
+
+    /// <summary>The reason that the last waiver carried (brief 022, rule 5).</summary>
+    public string? WaiverReason
     {
         get; private set;
     }
@@ -137,7 +145,7 @@ internal sealed class FakeFinesGateways :
     }
 
     public Task<ListedPage<AccountCredit>> ListCreditsAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken) =>
-        Record(patronId, new ListedPage<AccountCredit>(0, []));
+        Record(patronId, Credits);
 
     public Task<AccountCharge?> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
         Record(patronId, Charge);
@@ -165,8 +173,11 @@ internal sealed class FakeFinesGateways :
         return Write(patronId, PayFailure);
     }
 
-    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken) =>
-        Write(patronId, failure: null);
+    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, string reason, CancellationToken cancellationToken)
+    {
+        WaiverReason = reason;
+        return Write(patronId, failure: null);
+    }
 
     public Task<IReadOnlyList<CurrentLoan>?> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record<IReadOnlyList<CurrentLoan>?>(patronId, Loans);

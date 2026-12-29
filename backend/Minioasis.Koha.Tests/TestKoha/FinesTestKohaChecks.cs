@@ -69,7 +69,9 @@ public sealed class FinesTestKohaChecks
         Assert.Equal(titleId, book.TitleId);
         Assert.Equal(new string?[] { null, null }, charges.Value.Charges.Take(2).Select(charge => charge.TitleId));
 
-        var waived = await WaiveAsync(host, patron, overdue);
+        // Rules 5 and 8: Koha keeps the note of the waiver and returns it unchanged as internal_note.
+        const string reason = "还书 on time, \"desk\" <error>";
+        var waived = await WaiveAsync(host, patron, overdue, $" {reason} ");
         Assert.True(waived.IsSuccess, waived.Error?.Definition.Code);
         var again = await WaiveAsync(host, patron, overdue);
         Assert.Equal("fines.already_settled", again.Error?.Definition.Code);
@@ -87,7 +89,9 @@ public sealed class FinesTestKohaChecks
         var credits = await host.Resolve<ListPatronCreditsUseCase>()
             .ExecuteAsync(new ListPatronCreditsRequest(Id(patron), "1", "20"), Cancellation);
         Assert.Equal(2, credits.Value!.Total);
-        Assert.Equal([("payment", 7m), ("waiver", 1.25m)], credits.Value.Credits.Select(credit => (credit.Kind, credit.Amount)));
+        Assert.Equal(
+            [("payment", 7m, null), ("waiver", 1.25m, reason)],
+            credits.Value.Credits.Select(credit => (credit.Kind, credit.Amount, credit.Reason)));
 
         var writes = host.Api.Exchanges.Where(exchange => exchange.Method == HttpMethod.Post && exchange.Uri.AbsolutePath.EndsWith("/account/credits", StringComparison.Ordinal));
         Assert.Equal(2, writes.Count());
@@ -326,8 +330,12 @@ public sealed class FinesTestKohaChecks
     private static Task<ApplicationResult<Application.Fines.Responses.FinesRecordedResponse>> PayAsync(TestKohaHost host, int patron, decimal amount) =>
         host.Resolve<PayFinesUseCase>().ExecuteAsync(new PayFinesRequest(Id(patron), amount), Cancellation);
 
-    private static Task<ApplicationResult<Application.Fines.Responses.FinesRecordedResponse>> WaiveAsync(TestKohaHost host, int patron, int charge) =>
-        host.Resolve<WaiveChargeUseCase>().ExecuteAsync(new WaiveChargeRequest(Id(patron), Id(charge)), Cancellation);
+    private static Task<ApplicationResult<Application.Fines.Responses.FinesRecordedResponse>> WaiveAsync(
+        TestKohaHost host,
+        int patron,
+        int charge,
+        string reason = "CHECK022") =>
+        host.Resolve<WaiveChargeUseCase>().ExecuteAsync(new WaiveChargeRequest(Id(patron), Id(charge), reason), Cancellation);
 
     private static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons, string category = PatronType)
     {

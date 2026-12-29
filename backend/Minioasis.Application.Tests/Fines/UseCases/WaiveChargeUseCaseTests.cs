@@ -17,6 +17,8 @@ namespace Minioasis.Application.Tests.Fines.UseCases;
 
 public sealed class WaiveChargeUseCaseTests
 {
+    private const string Reason = "The book was checked in on time.";
+
     [Fact]
     public async Task Rule_5_reads_the_charge_then_the_account_and_sends_one_waiver_of_the_amount_owed()
     {
@@ -28,6 +30,41 @@ public sealed class WaiveChargeUseCaseTests
         Assert.Equal(["charge", "account", "waive"], account.Calls);
         Assert.Equal(153, account.LastChargeId!.Value);
         Assert.Equal(1.25m, account.WrittenAmount);
+        Assert.Equal(Reason, account.WaiverReason);
+    }
+
+    public static TheoryData<string, string> AcceptedReasons => new()
+    {
+        { "x", "x" },
+        { "  The book was checked in on time.\n", "The book was checked in on time." },
+        { $" {new string('a', 200)} ", new string('a', 200) },
+    };
+
+    [Theory]
+    [MemberData(nameof(AcceptedReasons))]
+    public async Task Rule_5_the_waiver_carries_the_trimmed_reason_of_1_to_200_characters(string reason, string sent)
+    {
+        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
+
+        var result = await ExecuteAsync(account, "42", "153", reason: reason);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(sent, account.WaiverReason);
+    }
+
+    public static TheoryData<string?> RefusedReasons => [null, "", " \t\n", new string('a', 201)];
+
+    [Theory]
+    [MemberData(nameof(RefusedReasons))]
+    public async Task Rules_2_and_5_a_reason_that_is_missing_empty_or_too_long_is_refused_without_koha(string? reason)
+    {
+        var account = new FakePatronAccountGateway();
+
+        // A staff patron would answer "not found", so this also shows that the reason is checked before the patron.
+        var result = await ExecuteAsync(account, "42", "153", staff: true, reason: reason);
+
+        AssertError(result, RequestErrorDefinitions.InvalidRequest);
+        Assert.Empty(account.Calls);
     }
 
     [Fact]
@@ -230,10 +267,11 @@ public sealed class WaiveChargeUseCaseTests
         string id,
         string? chargeId,
         bool staff = false,
-        RecordingPatronNoticeGateway? notices = null) =>
+        RecordingPatronNoticeGateway? notices = null,
+        string? reason = Reason) =>
         new WaiveChargeUseCase(
             new FinesPatronReader(FinesPatrons.Patron(staff ? "S" : "M3"), FinesPatrons.Categories()),
             account,
             notices ?? new RecordingPatronNoticeGateway())
-            .ExecuteAsync(new WaiveChargeRequest(id, chargeId), TestContext.Current.CancellationToken);
+            .ExecuteAsync(new WaiveChargeRequest(id, chargeId, reason), TestContext.Current.CancellationToken);
 }

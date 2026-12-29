@@ -13,8 +13,8 @@ using System.Globalization;
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
-/// Lists one page of a patron's payments, waivers, and other credits in Koha's order, each with its kind (brief 022,
-/// step 9, and rule 8).
+/// Lists one page of a patron's payments, waivers, and other credits in Koha's order, each with its kind, and each
+/// waiver with its reason (brief 022, step 9, and rule 8).
 /// </summary>
 public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
     : IUseCase<ListPatronCreditsRequest, CreditPageResponse>
@@ -48,7 +48,8 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
                     credit.Id.ToString(CultureInfo.InvariantCulture),
                     credit.Date,
                     FinesRules.CreditKind(credit.CreditType),
-                    FinesRules.Round(credit.Amount))),
+                    FinesRules.Round(credit.Amount),
+                    FinesRules.WaiverReason(credit))),
             ]));
     }
 

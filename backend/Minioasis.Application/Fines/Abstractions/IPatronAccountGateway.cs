@@ -74,10 +74,14 @@ public interface IPatronAccountGateway
         IReadOnlyList<int> chargeIds,
         CancellationToken cancellationToken);
 
-    /// <summary>Records one waiver of <paramref name="amount"/>, set against the one charge <paramref name="chargeId"/> (rule 5).</summary>
+    /// <summary>
+    /// Records one waiver of <paramref name="amount"/>, set against the one charge <paramref name="chargeId"/>, with
+    /// <paramref name="reason"/> as its note (rule 5). The reason may name a person, so it is never logged.
+    /// </summary>
     Task WaiveAsync(
         PatronId patronId,
         ChargeId chargeId,
         decimal amount,
+        string reason,
         CancellationToken cancellationToken);
 }
