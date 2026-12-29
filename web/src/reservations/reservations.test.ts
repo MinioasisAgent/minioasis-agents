@@ -172,6 +172,7 @@ describe("Find a title (step 2)", () => {
         isbn: null,
         materialTypeName: "Book",
         copyCount: 1200,
+        onShelfCount: 1100,
         lastModified: null,
         checkoutCount: 0,
         lastCheckout: null,

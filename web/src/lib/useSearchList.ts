@@ -28,9 +28,10 @@ import { useWindowPageSize } from "./useWindowPageSize";
  * read one page at a time (brief 016, part 2, steps 3, 8, and 9, which brief
  * 010 repeats for titles, and brief 025, part 2, steps 4 to 8):
  *
- * - The page size fits the window, and a changed size starts again at page 1
- *   (FE-008). `listArea` is the element whose top is the list's top, which
- *   moves when the form opens or closes.
+ * - With `rowHeight`, the page size fits the window, and a changed size starts
+ *   again at page 1 (FE-008). `listArea` is the element whose top is the
+ *   list's top, which moves when the form opens or closes. A list of cards
+ *   gives `fixedPageSize` instead, and its page size never changes.
  * - The list follows the typing in the simple field: 300 milliseconds after
  *   the last key, the page asks for page 1 of the new text. It does not
  *   follow the typing in the form, only "Search", Enter, and "Clear". A newer
@@ -50,15 +51,18 @@ export function useSearchList<List extends Search>({
   navigationState,
   memory,
   rowHeight,
+  fixedPageSize,
   load,
 }: {
   entry: string;
   /** The history entry's navigation state, for a list that another page can open with a text. */
   navigationState?: unknown;
   memory: ListMemory<List>;
-  rowHeight: number;
   load: (search: Search, signal: AbortSignal) => Promise<SearchListView<List>>;
-}): {
+} & (
+  | { rowHeight: number; fixedPageSize?: undefined }
+  | { rowHeight?: undefined; fixedPageSize: number }
+)): {
   query: SearchQuery;
   change: ActionDispatch<[event: SearchQueryEvent]>;
   /** The simple field's text, for a list without an advanced search. */
@@ -77,7 +81,9 @@ export function useSearchList<List extends Search>({
         ? emptySearchQuery
         : typedSearchQuery(handedText)),
   );
-  const [pageSize, setPageSize] = useState(initial?.list?.pageSize);
+  const [pageSize, setPageSize] = useState(
+    fixedPageSize ?? initial?.list?.pageSize,
+  );
   // Each "Try again" has its own number, which repeats the last request.
   const [attempt, setAttempt] = useState(0);
   const [state, dispatch] = useReducer(
