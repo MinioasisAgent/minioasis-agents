@@ -1,3 +1,4 @@
+import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { titlePageLink, type LinkCell } from "@/lib/links";
 import { formatCount } from "@/lib/paging";
@@ -33,7 +34,7 @@ export function totalText(total: number): string {
 export const noMatchMessage = "No title matches this search.";
 export const noTitlesMessage = "No titles yet.";
 
-/** The number of titles on a page, whatever the size of the window (step 5, and decision 6). */
+/** The number of titles that one request loads, whatever the size of the window (step 5, and decision 6). */
 export const titlesPageSize = 50;
 
 /** One card of the list, with every value as staff see it (step 4). */
@@ -101,10 +102,16 @@ export function titleCard(entry: TitleListEntry): TitleCard {
   };
 }
 
-/** One page of the list, as the backend answered the search `search`. */
+/**
+ * The loaded titles of one search. `page` is the last page loaded, `rows`
+ * holds the cards of every page up to it, and `hasMore` says whether more
+ * titles follow.
+ */
 export interface TitlesPage extends Search {
   hasMore: boolean;
   rows: TitleCard[];
+  /** The failure of the last load of more titles (step 5). */
+  nextFailed?: Failure | undefined;
 }
 
 /** What the list area shows after the answer `outcome` to the search `search` (steps 4 to 8). */
@@ -119,20 +126,106 @@ export function titlesView(
   }));
 }
 
+/** The request for the titles that follow `list`. After a failed load it is the same request again. */
+export function nextTitles({ text, form, page, pageSize }: Search): Search {
+  return { text, form, page: page + 1, pageSize };
+}
+
 /**
- * The text that replaces the cards when page 1 holds no title (step 7). The
+ * `list` after the answer `outcome` to `nextTitles(list)` (step 5). A title
+ * that is already shown is skipped, because a title that was added in the
+ * meantime moves the others by one place. A failure keeps every card.
+ */
+export function withNextTitles(
+  list: TitlesPage,
+  outcome: Outcome<TitleSearchResult>,
+): TitlesPage {
+  if (!outcome.ok) {
+    return { ...list, nextFailed: outcome.failure };
+  }
+  const { hasMore, titles } = outcome.data;
+  const shownIds = new Set(list.rows.map((row) => row.id));
+  return {
+    ...nextTitles(list),
+    hasMore,
+    rows: [
+      ...list.rows,
+      ...titles.filter(({ id }) => !shownIds.has(id)).map(titleCard),
+    ],
+  };
+}
+
+/** A list that grew as staff scrolled, and the first 50 titles that it grew from. */
+export interface GrownTitles {
+  first: TitlesPage;
+  list: TitlesPage;
+}
+
+/**
+ * The titles to show: the first titles of the search, or the list that grew
+ * from exactly these. A list that grew from an older search is ignored, so a
+ * late answer never adds cards to a newer search (step 5).
+ */
+export function shownTitles(
+  first: TitlesPage | undefined,
+  grown: GrownTitles | undefined,
+): TitlesPage | undefined {
+  return first !== undefined && grown?.first === first ? grown.list : first;
+}
+
+/**
+ * Whether `pixels` is more than one screen, the window's height (step 5): how
+ * far staff have scrolled down, for "Back to top", or the height of the cards,
+ * for "No more titles."
+ */
+export function moreThanOneScreen(
+  pixels: number,
+  windowHeight: number,
+): boolean {
+  return pixels > windowHeight;
+}
+
+/** The line below the cards, or undefined for none (step 5). `longList` says that the cards take more than one screen. */
+export function endLine(
+  { hasMore }: TitlesPage,
+  loadingMore: boolean,
+  longList: boolean,
+): string | undefined {
+  if (loadingMore) {
+    return "Loading more titles…";
+  }
+  return !hasMore && longList ? "No more titles." : undefined;
+}
+
+/**
+ * The text that replaces the cards when no title matches (step 7). The
  * backend matches every title when the text is empty or only white space,
- * and when an advanced search has no filled box (brief 025, step 5). A
- * later page without rows, which staff reach when titles were removed since
- * the last page, keeps the empty list and the paging line, so that "Previous"
- * still works.
+ * and when an advanced search has no filled box (brief 025, step 5).
  */
 export function emptyListMessage(list: TitlesPage): string | undefined {
-  if (list.rows.length > 0 || list.page > 1) {
+  if (list.rows.length > 0) {
     return undefined;
   }
   return searchesForSomething(list) ? noMatchMessage : noTitlesMessage;
 }
 
-/** The last list, so that Back from a title's page shows it again (step 8). */
+/** The last search and its first titles, so that Back from another page shows them again (step 8). */
 export const titlesMemory = listMemory<TitlesPage>();
+
+/** Where staff were in the list on one history entry: the titles loaded by scrolling, and the window's scroll position. */
+interface TitlesPlace {
+  entry: string;
+  grown: GrownTitles | undefined;
+  scrollY: number;
+}
+
+let place: TitlesPlace | undefined;
+
+/** The last place in the list, kept with `titlesMemory`, so that Back shows the same cards at the same place (step 8). */
+export const titlesPlaceMemory = {
+  remember: (last: TitlesPlace) => {
+    place = last;
+  },
+  recall: (entry: string): TitlesPlace | undefined =>
+    place?.entry === entry ? place : undefined,
+};

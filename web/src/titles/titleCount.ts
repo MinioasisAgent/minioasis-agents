@@ -8,7 +8,7 @@ import { titleSearchRequest } from "./titleSearch";
  * decision 1). The rows never wait for it: the page asks `countTitles` only
  * after `searchTitles` has answered, and only when the rows do not already
  * tell the total. It counts once for each text or advanced search, so that
- * going to another page of the same search does not count again. The backend
+ * loading more titles of the same search does not count again. The backend
  * does the counting; the page only decides when to ask.
  */
 
