@@ -5093,6 +5093,128 @@
         }
       }
     },
+    "/api/v1/titles/find-by-barcode": {
+      "post": {
+        "operationId": "findTitleByBarcode",
+        "summary": "Find the title of the copy that has a barcode",
+        "description": "Brief 059. Reads the item whose barcode equals the given barcode from Koha, with GET /items, external_id set to the barcode, _match=exact, and x-koha-embed: biblio, and answers with the number and the name of that item's title. A part of a barcode finds nothing. Koha compares without regard to letter case. Nothing is written to Koha.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BarcodeOfCopy"
+              },
+              "example": {
+                "barcode": "30001"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A copy has the barcode. The answer holds the title of that copy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleOfCopy"
+                },
+                "example": {
+                  "id": "12",
+                  "title": "The Little Prince"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, barcode is missing or not a string, or the body holds another field; title \"Invalid request\", detail \"The request is not in the form that Minioasis expects.\". titles.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": ["invalid_request", "titles.invalid_barcode"]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid barcode",
+                  "detail": "The barcode must have from 1 to 32 characters.",
+                  "code": "titles.invalid_barcode",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "With the code titles.barcode_not_found, Koha has no item with this barcode; the detail holds the barcode, without the white space around it. With the code not_found, the path matches no route.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "enum": ["titles.barcode_not_found", "not_found"]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Copy not found",
+                  "detail": "No copy has the barcode 30001.",
+                  "code": "titles.barcode_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
     "/api/v1/titles/{id}": {
       "get": {
         "operationId": "getTitle",
@@ -11639,6 +11761,33 @@
             "type": "integer",
             "minimum": 0,
             "description": "The number of matching titles over all pages."
+          }
+        }
+      },
+      "BarcodeOfCopy": {
+        "type": "object",
+        "description": "The barcode of the copy whose title is wanted (brief 059).",
+        "additionalProperties": false,
+        "required": ["barcode"],
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "The barcode of a copy. White space around it is removed; the rest must have from 1 to 32 characters."
+          }
+        }
+      },
+      "TitleOfCopy": {
+        "type": "object",
+        "description": "The title of the copy that has a given barcode (brief 059).",
+        "required": ["id", "title"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The title's Koha biblio_id, as a decimal string."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "The title's name, or null when Koha holds none."
           }
         }
       },
