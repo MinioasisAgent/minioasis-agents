@@ -8,7 +8,7 @@
 - **Changes data in Koha:** yes
 - **Changed on 2026-12-27:** staff confirm a waiver by typing "confirm" (brief 014, part 2, step 7) (part 2, step 5).
 - **Changed on 2026-12-28:** "Charges" shows the dates of the loan that a charge comes from (part 2, step 8; part 3, rule 9; decision 12). The change only reads from Koha.
-- **Changed on 2026-12-29:** staff must type a reason to waive a charge, Koha keeps the reason on the waiver, and "Payments and waivers" shows it (part 2, steps 5 and 9; part 3, rules 5, 6, and 8; decision 13). This change is not built yet.
+- **Changed on 2026-12-29:** staff must type a reason to waive a charge, Koha keeps the reason on the waiver, and "Payments and waivers" shows it (part 2, steps 5 and 9; part 3, rules 5, 6, and 8; decision 13). This change is built (2026-12-29) and waits for the transfer from the branch `ready/022-waiver-reason`.
 - **Related briefs:** 003 (the enrolment fee and its payment), 004 (the fine per day of a patron type), 007 (a patron who owes money cannot borrow), 008 (Koha charges the overdue fine at the return), 017 and 020 (the patron's page and its summary card), 021 (the "Renew" tab).
 
 The Koha behavior in this brief comes from Koha's source at `v26.11.00` (`Koha/REST/V1/Patrons/Account.pm`, `Koha/Account.pm`, `Koha/Account/Line.pm`, `C4/Circulation.pm`) and from the test Koha on 2026-12-11; decision 13 names its own evidence.
