@@ -16,7 +16,7 @@ import {
   percentage,
   photoBarcode,
   progressLine,
-  resultLines,
+  waitingPhotos,
   type BatchState,
 } from "./batchCovers";
 import { loadStandardCover, putCover } from "./coverApi";
@@ -145,6 +145,11 @@ function setUp({
         ({ file }) => file.name === name,
       )?.result;
       return result?.kind === "failed" ? result.reason : result?.kind;
+    },
+    /** The name of the photo that the card shows. */
+    inView: () => {
+      const { photos, inView } = state();
+      return photos.find(({ key }) => key === inView)?.file.name;
     },
     keyOf: (name: string) =>
       state().photos.find(({ file }) => file.name === name)?.key ?? -1,
@@ -318,7 +323,7 @@ test.each([
   },
 );
 
-test("the counts always add up to all photos, and the lines follow what staff choose (rule 7, steps 5 and 6)", async () => {
+test("the counts always add up to all photos, and they follow what staff choose (rule 7, steps 5 and 6)", async () => {
   const { batch, states, state, result, keyOf, ended } = setUp({
     files: ["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg"],
     titles: { "1": "11", "3": "13", "4": "14", "5": "15", "6": "16" },
@@ -327,33 +332,40 @@ test("the counts always add up to all photos, and the lines follow what staff ch
 
   batch.upload();
   await ended();
-  expect(resultLines(state())).toEqual([
-    "Photos: 6",
-    "Uploaded: 1 (16.7%)",
-    "Failed: 1 (16.7%)",
-    "Waiting for your choice: 4",
-  ]);
+  const none = {
+    "not-handled": 0,
+    uploaded: 0,
+    failed: 0,
+    waiting: 0,
+    kept: 0,
+  };
+  expect(countResults(state().photos)).toEqual({
+    ...none,
+    uploaded: 1,
+    failed: 1,
+    waiting: 4,
+  });
 
   batch.useNewPhoto(keyOf("3.jpg"));
   await vi.waitFor(() => {
     expect(result("3.jpg")).toBe("uploaded");
   });
   batch.keepCurrentCover(keyOf("4.jpg"));
-  expect(resultLines(state())).toEqual([
-    "Photos: 6",
-    "Uploaded: 2 (33.3%)",
-    "Failed: 1 (16.7%)",
-    "Waiting for your choice: 2",
-    "Current cover kept: 1",
-  ]);
+  expect(countResults(state().photos)).toEqual({
+    ...none,
+    uploaded: 2,
+    failed: 1,
+    waiting: 2,
+    kept: 1,
+  });
 
   batch.keepAllCurrentCovers();
-  expect(resultLines(state())).toEqual([
-    "Photos: 6",
-    "Uploaded: 2 (33.3%)",
-    "Failed: 1 (16.7%)",
-    "Current cover kept: 3",
-  ]);
+  expect(countResults(state().photos)).toEqual({
+    ...none,
+    uploaded: 2,
+    failed: 1,
+    kept: 3,
+  });
 
   for (const { photos } of states) {
     const counts = Object.values(countResults(photos));
@@ -397,17 +409,14 @@ test("Stop ends the run after the photo in hand, and Upload the rest continues w
   });
   expect(progressLine(state())).toBe("Uploading photo 1 of 3…");
   batch.stop();
-  expect(resultLines(state())).not.toContain("Not uploaded: 3");
   held.release();
   await ended();
 
   expect(requests).toEqual(["find 1", "read 11", "store 11"]);
-  expect(resultLines(state())).toEqual([
-    "Photos: 3",
-    "Uploaded: 1 (33.3%)",
-    "Failed: 0 (0.0%)",
-    "Not uploaded: 2",
-  ]);
+  expect(countResults(state().photos)).toMatchObject({
+    uploaded: 1,
+    "not-handled": 2,
+  });
 
   batch.upload();
   expect(progressLine(state())).toBe("Uploading photo 2 of 3…");
@@ -417,11 +426,7 @@ test("Stop ends the run after the photo in hand, and Upload the rest continues w
     "store 12",
     "store 13",
   ]);
-  expect(resultLines(state())).toEqual([
-    "Photos: 3",
-    "Uploaded: 3 (100.0%)",
-    "Failed: 0 (0.0%)",
-  ]);
+  expect(countResults(state().photos).uploaded).toBe(3);
 });
 
 test("Try the failed photos again runs only the photos with the last reason, and the numbers follow (step 7)", async () => {
@@ -432,7 +437,7 @@ test("Try the failed photos again runs only the photos with the last reason, and
   answers.set("find 3", () => problem(503, "internal_error"));
   batch.upload();
   await ended();
-  expect(resultLines(state())).toContain("Failed: 2 (66.7%)");
+  expect(countResults(state().photos).failed).toBe(2);
 
   answers.clear();
   requests.length = 0;
@@ -441,11 +446,10 @@ test("Try the failed photos again runs only the photos with the last reason, and
   await ended();
 
   expect(requests).toEqual(["find 3", "read 13", "store 13"]);
-  expect(resultLines(state())).toEqual([
-    "Photos: 3",
-    "Uploaded: 2 (66.7%)",
-    "Failed: 1 (33.3%)",
-  ]);
+  expect(countResults(state().photos)).toMatchObject({
+    uploaded: 2,
+    failed: 1,
+  });
 });
 
 test("the second photo of a title waits with the first photo as the current cover (step 6)", async () => {
@@ -504,15 +508,87 @@ test("after Use new photo, the other photos of the title show it as the current 
   expect(requests.filter((name) => name === "store 11")).toHaveLength(1);
 });
 
-test("while the new photo is stored, every press is ignored; a failure keeps the row, and staff can press again (step 6)", async () => {
-  const { batch, answers, requests, state, result, keyOf, ended } = setUp({
-    files: ["1.jpg"],
-    titles: { "1": "11" },
-    covers: { "11": "old" },
+/** A batch whose photos 1.jpg, 2.jpg, and so on all wait, because each title already has a cover. */
+async function setUpWaiting(count: number) {
+  const numbers = Array.from({ length: count }, (_, index) => index + 1);
+  const setup = setUp({
+    files: numbers.map((number) => `${String(number)}.jpg`),
+    titles: Object.fromEntries(
+      numbers.map((number) => [number, String(10 + number)]),
+    ),
+    covers: Object.fromEntries(numbers.map((number) => [10 + number, "old"])),
   });
+  setup.batch.upload();
+  await setup.ended();
+  return setup;
+}
+
+test("the arrows show the next and the previous waiting photo in the order of the file names, and wrap around at both ends (step 6)", async () => {
+  const { batch, inView } = await setUpWaiting(3);
+  expect(inView()).toBe("1.jpg");
+
+  const next = [1, 2, 3].map(() => {
+    batch.showNext();
+    return inView();
+  });
+  expect(next).toEqual(["2.jpg", "3.jpg", "1.jpg"]);
+
+  const previous = [1, 2, 3].map(() => {
+    batch.showPrevious();
+    return inView();
+  });
+  expect(previous).toEqual(["3.jpg", "2.jpg", "1.jpg"]);
+});
+
+test("after each answer, the card shows the next waiting photo, the first one after the last, and none when no photo waits (step 6)", async () => {
+  const { batch, result, inView, keyOf } = await setUpWaiting(4);
+  batch.showNext();
+
+  batch.keepCurrentCover(keyOf("2.jpg"));
+  expect(inView()).toBe("3.jpg");
+
+  batch.useNewPhoto(keyOf("3.jpg"));
+  await vi.waitFor(() => {
+    expect(result("3.jpg")).toBe("uploaded");
+  });
+  expect(inView()).toBe("4.jpg");
+
+  batch.keepCurrentCover(keyOf("4.jpg"));
+  expect(inView()).toBe("1.jpg");
+
+  batch.keepCurrentCover(keyOf("1.jpg"));
+  expect(inView()).toBeUndefined();
+});
+
+test("a photo that starts to wait during the run joins the end, and the photo in view stays in view (step 6)", async () => {
+  const { batch, answers, requests, state, inView, ended } = setUp({
+    files: ["1.jpg", "2.jpg", "3.jpg"],
+    titles: { "1": "11", "2": "12", "3": "13" },
+    covers: { "11": "old", "12": "old", "13": "old" },
+  });
+  const held = heldAnswer();
+  answers.set("read 13", held.answer);
   batch.upload();
+  await vi.waitFor(() => {
+    expect(requests).toContain("read 13");
+  });
+  batch.showNext();
+  expect(inView()).toBe("2.jpg");
+
+  held.release();
   await ended();
-  const key = keyOf("1.jpg");
+
+  expect(inView()).toBe("2.jpg");
+  expect(waitingPhotos(state().photos).map(({ file }) => file.name)).toEqual([
+    "1.jpg",
+    "2.jpg",
+    "3.jpg",
+  ]);
+});
+
+test("while the new photo is stored, every press on the card is ignored; a failure keeps the photo in view, and staff can press again (step 6)", async () => {
+  const { batch, answers, requests, state, result, inView, keyOf } =
+    await setUpWaiting(3);
   const save = () => {
     const waiting = state().photos[0]?.result;
     return waiting?.kind === "waiting" ? waiting.save : undefined;
@@ -523,19 +599,25 @@ test("while the new photo is stored, every press is ignored; a failure keeps the
     return problem(503, "internal_error");
   });
 
-  batch.useNewPhoto(key);
-  batch.useNewPhoto(key);
-  batch.keepCurrentCover(key);
+  batch.useNewPhoto(keyOf("1.jpg"));
+  const saving = state();
+  batch.useNewPhoto(keyOf("1.jpg"));
+  batch.keepCurrentCover(keyOf("1.jpg"));
   batch.keepAllCurrentCovers();
+  batch.showNext();
+  batch.showPrevious();
+  // An ignored press leaves the state as it is.
+  expect(state()).toBe(saving);
   expect(save()).toBe("saving");
   held.release();
   await vi.waitFor(() => {
     expect(save()).toBe("failed");
   });
+  expect(inView()).toBe("1.jpg");
   expect(requests.filter((name) => name === "store 11")).toHaveLength(1);
 
   answers.clear();
-  batch.useNewPhoto(key);
+  batch.useNewPhoto(keyOf("1.jpg"));
   await vi.waitFor(() => {
     expect(result("1.jpg")).toBe("uploaded");
   });

@@ -64,6 +64,8 @@ export interface BatchState {
   photos: BatchPhoto[];
   /** `stopping` means that staff pressed "Stop" and the photo in hand still runs. */
   run: "not-started" | "running" | "stopping" | "ended";
+  /** The key of the waiting photo that the card shows, or undefined while no photo waits (step 6). */
+  inView: number | undefined;
 }
 
 /** What the batch needs from the API and the browser, replaced in tests. */
@@ -119,6 +121,7 @@ export function createBatch(
       .toSorted((a, b) => fileNameOrder.compare(a.name, b.name))
       .map((file, key) => ({ key, file, result: { kind: "not-handled" } })),
     run: "not-started",
+    inView: undefined,
   };
   show(state);
 
@@ -135,12 +138,11 @@ export function createBatch(
 
   /** Gives each photo the result that `next` returns; a photo whose result stays the same stays the same object. */
   function changeResults(next: (photo: BatchPhoto) => PhotoResult) {
-    change({
-      photos: state.photos.map((photo) => {
-        const result = next(photo);
-        return result === photo.result ? photo : { ...photo, result };
-      }),
+    const photos = state.photos.map((photo) => {
+      const result = next(photo);
+      return result === photo.result ? photo : { ...photo, result };
     });
+    change({ photos, inView: nextInView(photos, state.inView) });
   }
 
   function setResult(key: number, result: PhotoResult) {
@@ -216,10 +218,28 @@ export function createBatch(
     return result?.kind === "waiting" ? result : undefined;
   }
 
+  /** Whether a new photo is being stored. The card ignores every press meanwhile (step 6). */
+  function isSaving(): boolean {
+    return waitingPhotos(state.photos).some(
+      ({ choice }) => choice.save === "saving",
+    );
+  }
+
+  /** Shows the waiting photo that is `step` places after the one in view, and wraps around at both ends (step 6). */
+  function moveView(step: 1 | -1) {
+    if (isSaving()) {
+      return;
+    }
+    const waiting = waitingPhotos(state.photos);
+    const index = waiting.findIndex(({ key }) => key === state.inView);
+    // `at` reads the place -1 as the last one.
+    change({ inView: waiting.at((index + step) % waiting.length)?.key });
+  }
+
   /** "Use new photo" (step 6). */
   async function saveNewPhoto(key: number) {
     const choice = waitingChoice(key);
-    if (choice === undefined || choice.save === "saving") {
+    if (choice === undefined || isSaving()) {
       return;
     }
     setResult(key, { ...choice, save: "saving" });
@@ -272,15 +292,27 @@ export function createBatch(
         void run(again);
       }
     },
+    /** The arrow "Previous title" (step 6). */
+    showPrevious: () => {
+      moveView(-1);
+    },
+    /** The arrow "Next title" (step 6). */
+    showNext: () => {
+      moveView(1);
+    },
     /** "Keep current cover" (step 6). */
     keepCurrentCover: (key: number) => {
-      changeResults((photo) =>
-        photo.key === key ? keptWhenWaiting(photo.result) : photo.result,
-      );
+      if (!isSaving()) {
+        changeResults((photo) =>
+          photo.key === key ? keptWhenWaiting(photo.result) : photo.result,
+        );
+      }
     },
-    /** "Keep all current covers": answers every row that waits now, except one whose new photo is being stored (step 6). */
+    /** "Keep all current covers": answers every photo that waits now (step 6). */
     keepAllCurrentCovers: () => {
-      changeResults((photo) => keptWhenWaiting(photo.result));
+      if (!isSaving()) {
+        changeResults((photo) => keptWhenWaiting(photo.result));
+      }
     },
     /** "Use new photo" (step 6). */
     useNewPhoto: (key: number) => void saveNewPhoto(key),
@@ -308,9 +340,28 @@ function preparationReason(message: string): FailureReason {
 }
 
 function keptWhenWaiting(result: PhotoResult): PhotoResult {
-  return result.kind === "waiting" && result.save !== "saving"
-    ? { kind: "kept" }
-    : result;
+  return result.kind === "waiting" ? { kind: "kept" } : result;
+}
+
+/** The photos that wait for a choice, in the order of their file names (step 6). */
+export function waitingPhotos(photos: BatchPhoto[]) {
+  return photos.flatMap(({ key, file, result }) =>
+    result.kind === "waiting" ? [{ key, file, choice: result }] : [],
+  );
+}
+
+/**
+ * The key of the photo that the card shows after a change of the results: the
+ * one in view while it still waits, otherwise the next one that waits, and
+ * the first one after the last (step 6).
+ */
+function nextInView(
+  photos: BatchPhoto[],
+  inView: number | undefined,
+): number | undefined {
+  const keys = waitingPhotos(photos).map(({ key }) => key);
+  // The keys follow the order of the file names.
+  return keys.find((key) => key >= (inView ?? 0)) ?? keys[0];
 }
 
 /** Whether "Try the failed photos again" runs the photo again (step 7). */
@@ -354,28 +405,4 @@ export function chosenLine(count: number): string {
 export function progressLine({ photos }: BatchState): string {
   const handled = photos.length - countResults(photos)["not-handled"];
   return `Uploading photo ${formatCount(handled + 1)} of ${formatCount(photos.length)}…`;
-}
-
-/** The lines of the result (step 5). */
-export function resultLines(state: BatchState): string[] {
-  const total = state.photos.length;
-  const counts = countResults(state.photos);
-  const share = (count: number) =>
-    `${formatCount(count)} (${percentage(count, total)})`;
-
-  const lines = [
-    `Photos: ${formatCount(total)}`,
-    `Uploaded: ${share(counts.uploaded)}`,
-    `Failed: ${share(counts.failed)}`,
-  ];
-  if (counts.waiting > 0) {
-    lines.push(`Waiting for your choice: ${formatCount(counts.waiting)}`);
-  }
-  if (counts.kept > 0) {
-    lines.push(`Current cover kept: ${formatCount(counts.kept)}`);
-  }
-  if (state.run === "ended" && counts["not-handled"] > 0) {
-    lines.push(`Not uploaded: ${formatCount(counts["not-handled"])}`);
-  }
-  return lines;
 }
