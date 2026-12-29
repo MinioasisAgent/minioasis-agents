@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
+using Minioasis.Koha.Reservations.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -246,8 +247,9 @@ internal sealed class KohaSearchTitlesAdapter(
         }
 
         // A JSON array of objects, each with a positive biblio_id and an array items of objects. title, author, isbn,
-        // and item_type are each a string, null, or missing; an empty string is read as null. Each item's checkouts are
-        // read as KohaTitleJson.TryReadCheckouts reads them (brief 027, rules 2 and 4). Any other answer is invalid.
+        // and item_type are each a string, null, or missing; an empty string is read as null. Each item is read as
+        // KohaTitleShelfAdapter.ReadCopy reads it (brief 010, part 3, rule 7), and its checkouts as
+        // KohaTitleJson.TryReadCheckouts reads them (brief 027, rules 2 and 4). Any other answer is invalid.
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } biblios)
         {
@@ -263,7 +265,7 @@ internal sealed class KohaSearchTitlesAdapter(
                 || !biblioId.TryGetInt32(out var number)
                 || !TitleId.TryCreate(number, out var titleId)
                 || !biblio.TryGetProperty(Items, out var items)
-                || ReadCheckouts(items) is not { } copies
+                || ReadCopies(items) is not { } copies
                 || !TryOptionalText(biblio, "title", out var title)
                 || !TryOptionalText(biblio, "author", out var author)
                 || !TryOptionalText(biblio, "isbn", out var isbn)
@@ -345,24 +347,24 @@ internal sealed class KohaSearchTitlesAdapter(
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, "An unknown copy status."),
     };
 
-    /// <summary>The checkouts of each embedded item, or <c>null</c> when the items are not an array of valid items.</summary>
-    private static List<CheckoutSummary>? ReadCheckouts(JsonElement items)
+    /// <summary>Each embedded item, or <c>null</c> when the items are not an array of valid items.</summary>
+    private static List<FoundCopy>? ReadCopies(JsonElement items)
     {
         if (items.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
 
-        var copies = new List<CheckoutSummary>();
+        var copies = new List<FoundCopy>();
         foreach (var item in items.EnumerateArray())
         {
-            if (item.ValueKind != JsonValueKind.Object
+            if (KohaTitleShelfAdapter.ReadCopy(item) is not { } copy
                 || !KohaTitleJson.TryReadCheckouts(item, out var checkouts))
             {
                 return null;
             }
 
-            copies.Add(checkouts);
+            copies.Add(new FoundCopy(copy, checkouts));
         }
 
         return copies;

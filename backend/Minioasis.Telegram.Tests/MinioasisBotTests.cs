@@ -78,6 +78,7 @@ public sealed class MinioasisBotTests : IDisposable
         services.AddSingleton<IListMaterialTypesGateway>(koha);
         services.AddSingleton<ISearchCatalogueListGateway>(koha);
         services.AddSingleton<ISearchTitlesGateway>(koha);
+        services.AddSingleton<IListReservationsToFetchGateway>(koha);
         services.Replace(ServiceDescriptor.Singleton<IPatronNoticeGateway>(notices));
         provider = services.BuildServiceProvider();
         bot = NewBot(clock);

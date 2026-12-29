@@ -102,10 +102,10 @@ internal sealed class KohaTitleShelfAdapter(
 
     /// <summary>
     /// An item object with a positive <c>item_id</c>, and <c>lost_status</c>, <c>withdrawn</c>, and
-    /// <c>effective_not_for_loan_status</c> as whole numbers, as <c>GET /biblios/{biblio_id}/items</c> and
-    /// <c>GET /items</c> return it; anything else is <c>null</c>. Koha sets the last field from the copy's own "not for
-    /// loan" status and, when that is 0, from its item type (rule 3). Set aside reads a copy with the same rules (rule
-    /// 11).
+    /// <c>effective_not_for_loan_status</c> as whole numbers, as <c>GET /biblios/{biblio_id}/items</c>,
+    /// <c>GET /items</c>, and <c>GET /biblios</c> with <c>x-koha-embed: items</c> return it; anything else is <c>null</c>.
+    /// Koha sets the last field from the copy's own "not for loan" status and, when that is 0, from its item type (rule
+    /// 3). Set aside reads a copy with the same rules (rule 11).
     /// </summary>
     internal static TitleCopy? ReadCopy(JsonElement item)
     {

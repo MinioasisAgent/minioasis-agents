@@ -8,7 +8,7 @@ namespace Minioasis.Application.Titles.Models;
 /// <param name="Author">The author, or <c>null</c>.</param>
 /// <param name="Isbn">The ISBN, or <c>null</c>.</param>
 /// <param name="MaterialTypeCode">The code of the title's material type, or <c>null</c> when the title has none.</param>
-/// <param name="Copies">The checkouts of each of the title's copies; their number is the number of copies.</param>
+/// <param name="Copies">Every copy of the title.</param>
 /// <param name="LastModified">The library system's time of the title's last change, at its offset from UTC, or <c>null</c>.</param>
 public sealed record FoundTitle(
     TitleId Id,
@@ -16,5 +16,5 @@ public sealed record FoundTitle(
     string? Author,
     string? Isbn,
     string? MaterialTypeCode,
-    IReadOnlyList<CheckoutSummary> Copies,
+    IReadOnlyList<FoundCopy> Copies,
     DateTimeOffset? LastModified);

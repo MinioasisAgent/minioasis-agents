@@ -1,4 +1,8 @@
+using Minioasis.Application.Reservations.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Reservations.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
@@ -34,14 +38,14 @@ public sealed class SearchTitlesUseCaseTests
         Assert.False(result.Value.HasMore);
         Assert.Equal(
             [
-                new("42", "The Little Prince", "Saint-Exupéry", "9780156012195", "Book", 2, Modified, 0, null),
-                new("41", "光之書", "羅智成", null, "NONAME", 0, null, 0, null),
-                new("40", null, null, null, "EMPTY", 1, Modified, 0, null),
-                new("39", "Gone", null, null, "OLD", 0, Modified, 0, null),
-                new TitleListEntryResponse("38", "Plain", null, null, null, 0, null, 0, null),
+                new("42", "The Little Prince", "Saint-Exupéry", "9780156012195", "Book", 2, 2, Modified, 0, null),
+                new("41", "光之書", "羅智成", null, "NONAME", 0, 0, null, 0, null),
+                new("40", null, null, null, "EMPTY", 1, 1, Modified, 0, null),
+                new("39", "Gone", null, null, "OLD", 0, 0, Modified, 0, null),
+                new TitleListEntryResponse("38", "Plain", null, null, null, 0, 0, null, 0, null),
             ],
             result.Value.Titles);
-        Assert.Equal(["listMaterialTypes", "searchTitles"], koha.Calls);
+        Assert.Equal(["listMaterialTypes", "searchTitles", "listReservations"], koha.Calls);
         var (search, page) = Assert.Single(koha.Searches);
         Assert.Equal([new TitleSearch.Word("prince", "prince", "prince")], search.Words);
         Assert.Equal((1, 20), (page.Number, page.Size));
@@ -58,9 +62,9 @@ public sealed class SearchTitlesUseCaseTests
                 null,
                 null,
                 null,
-                [new(3, new DateOnly(2026, 11, 2)), new(0, null), new(4, new DateOnly(2026, 12, 11)), new(1, new DateOnly(2025, 1, 5))],
+                [Copy(1, 3, new DateOnly(2026, 11, 2)), Copy(2), Copy(3, 4, new DateOnly(2026, 12, 11)), Copy(4, 1, new DateOnly(2025, 1, 5))],
                 Modified),
-            new FoundTitle(FakeTitleKoha.Title(41), "U", null, null, null, [new(0, null), new(0, null)], Modified)));
+            new FoundTitle(FakeTitleKoha.Title(41), "U", null, null, null, Copies(2), Modified)));
 
         var result = await ExecuteAsync(koha, "", 1, 20);
 
@@ -84,6 +88,78 @@ public sealed class SearchTitlesUseCaseTests
             [TimeSpan.FromHours(8), TimeSpan.Zero],
             result.Value!.Titles.Select(title => title.LastModified!.Value.Offset));
         Assert.Equal([Modified, utc], result.Value.Titles.Select(title => title.LastModified!.Value));
+    }
+
+    public static TheoryData<string, TitleCopy, bool> CopiesOfRule7 => new()
+    {
+        { "nothing excludes it", ReservationRecords.Copy(1010, checkedOut: false), true },
+        { "lost", ReservationRecords.Copy(1010, lost: 1, checkedOut: false), false },
+        { "withdrawn", ReservationRecords.Copy(1010, withdrawn: 1, checkedOut: false), false },
+        { "not for loan", ReservationRecords.Copy(1010, notForLoan: 1, checkedOut: false), false },
+        { "being ordered, a negative not for loan status", ReservationRecords.Copy(1010, notForLoan: -1, checkedOut: false), false },
+        { "checked out", ReservationRecords.Copy(1010, checkedOut: true), false },
+        { "named by a reservation", ReservationRecords.Copy(1020, checkedOut: false), false },
+    };
+
+    [Theory]
+    [MemberData(nameof(CopiesOfRule7))]
+    public async Task Rule_7_counts_a_copy_only_when_it_can_be_lent_is_not_checked_out_and_no_reservation_names_it(
+        string name, TitleCopy copy, bool counts)
+    {
+        // The first reservation names no copy, so it excludes none. The second names the copy 1020.
+        var koha = new FakeTitleKoha
+        {
+            Reservations =
+            [
+                new(ReservationRecords.Reservation(1, titleId: 42), null),
+                new(ReservationRecords.Reservation(2, titleId: 42, status: "W", priority: 0, itemId: 1020), null),
+            ],
+        };
+        var onShelf = ReservationRecords.Copy(1011, checkedOut: false);
+        koha.SearchResults.Enqueue(Titles(
+            new FoundTitle(FakeTitleKoha.Title(42), "T", null, null, null, [Found(copy), Found(onShelf)], Modified)));
+
+        var result = await ExecuteAsync(koha, "", 1, 20);
+
+        var title = Assert.Single(result.Value!.Titles);
+        Assert.True((2, counts ? 2 : 1) == (title.CopyCount, title.OnShelfCount), $"{name}: {title.OnShelfCount} on the shelf");
+    }
+
+    [Fact]
+    public async Task Rule_7_reads_the_reservations_once_for_a_page_of_several_titles_and_a_title_without_copies_has_0()
+    {
+        var koha = new FakeTitleKoha();
+        koha.SearchResults.Enqueue(Titles(
+            Title(9),
+            new FoundTitle(FakeTitleKoha.Title(8), "No copies", null, null, null, [], Modified)));
+        koha.SearchResults.Enqueue(Titles(Title(7)));
+
+        var result = await ExecuteAsync(koha, "", 1, 2);
+
+        Assert.Equal([1, 0], result.Value!.Titles.Select(title => title.OnShelfCount));
+        Assert.Single(koha.Calls, "listReservations");
+    }
+
+    [Fact]
+    public async Task Rule_7_a_failed_read_of_the_reservations_fails_the_search()
+    {
+        var failure = KohaFailure.Unavailable();
+        var koha = new FakeTitleKoha { ReservationsFailure = failure };
+        koha.SearchResults.Enqueue(Titles(Title(9)));
+
+        Assert.Same(failure, await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, "", 1, 20)));
+    }
+
+    [Fact]
+    public async Task A_search_without_the_shelf_count_reads_no_reservations()
+    {
+        var koha = new FakeTitleKoha();
+        koha.SearchResults.Enqueue(Titles(Title(9)));
+
+        var result = await UseCase(koha).ExecuteAsync(new SearchTitlesRequest("", 1, 20), countOnShelf: false, TestContext.Current.CancellationToken);
+
+        Assert.Null(Assert.Single(result.Value!.Titles).OnShelfCount);
+        Assert.Equal(["listMaterialTypes", "searchTitles"], koha.Calls);
     }
 
     [Fact]
@@ -167,13 +243,13 @@ public sealed class SearchTitlesUseCaseTests
         koha.SearchResults.Enqueue(Titles(Title(9), Title(8)));
         koha.SearchResults.Enqueue(Titles(Title(3)));
 
-        var result = await new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(
+        var result = await UseCase(koha).ExecuteAsync(
             new SearchTitlesRequest("", 3, 2, new TitleAdvancedSearchRequest { CopyBarcode = "000123", CopyStatus = "lost" }),
             TestContext.Current.CancellationToken);
 
         Assert.True(result.Value!.HasMore);
         Assert.Equal(["9", "8"], result.Value.Titles.Select(title => title.Id));
-        Assert.Equal(["listMaterialTypes", "searchTitlesAdvanced", "searchTitlesAdvanced"], koha.Calls);
+        Assert.Equal(["listMaterialTypes", "searchTitlesAdvanced", "searchTitlesAdvanced", "listReservations"], koha.Calls);
         Assert.Empty(koha.Searches);
         Assert.Equal([(3, 2), (7, 1)], koha.AdvancedSearches.Select(call => (call.Page.Number, call.Page.Size)));
         Assert.Same(koha.AdvancedSearches[0].Search, koha.AdvancedSearches[1].Search);
@@ -185,7 +261,7 @@ public sealed class SearchTitlesUseCaseTests
     {
         var koha = new FakeTitleKoha();
 
-        var result = await new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(
+        var result = await UseCase(koha).ExecuteAsync(
             new SearchTitlesRequest(" ", 1, 20, new TitleAdvancedSearchRequest { Title = " ", CopyStatus = null }),
             TestContext.Current.CancellationToken);
 
@@ -224,7 +300,7 @@ public sealed class SearchTitlesUseCaseTests
     {
         var koha = new FakeTitleKoha();
 
-        var result = await new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(
+        var result = await UseCase(koha).ExecuteAsync(
             new SearchTitlesRequest(text, 1, 20, advanced),
             TestContext.Current.CancellationToken);
 
@@ -255,6 +331,7 @@ public sealed class SearchTitlesUseCaseTests
                 "searchList Sources FAIR 1/100",
                 "listMaterialTypes",
                 "searchTitlesAdvanced",
+                "listReservations",
             ],
             koha.Calls);
         var search = Assert.Single(koha.AdvancedSearches).Search;
@@ -283,14 +360,22 @@ public sealed class SearchTitlesUseCaseTests
     }
 
     private static Task<ApplicationResult<TitleSearchResponse>> AdvancedAsync(FakeTitleKoha koha, TitleAdvancedSearchRequest advanced) =>
-        new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(new SearchTitlesRequest("", 1, 20, advanced), TestContext.Current.CancellationToken);
+        UseCase(koha).ExecuteAsync(new SearchTitlesRequest("", 1, 20, advanced), TestContext.Current.CancellationToken);
 
     private static FoundTitle Title(int id) => new(FakeTitleKoha.Title(id), $"T{id}", null, null, "BK", Copies(1), Modified);
 
-    private static CheckoutSummary[] Copies(int count) => [.. Enumerable.Repeat(new CheckoutSummary(0, null), count)];
+    /// <summary>Copies on the shelf that were never checked out.</summary>
+    private static FoundCopy[] Copies(int count) => [.. Enumerable.Range(1, count).Select(itemId => Copy(itemId))];
+
+    private static FoundCopy Copy(int itemId, int checkouts = 0, DateOnly? lastCheckout = null) =>
+        new(ReservationRecords.Copy(itemId, checkedOut: false), new CheckoutSummary(checkouts, lastCheckout));
+
+    private static FoundCopy Found(TitleCopy copy) => new(copy, new CheckoutSummary(0, null));
+
+    private static SearchTitlesUseCase UseCase(FakeTitleKoha koha) => new(koha, koha, koha, koha);
 
     private static IReadOnlyList<FoundTitle> Titles(params FoundTitle[] titles) => titles;
 
     private static Task<ApplicationResult<TitleSearchResponse>> ExecuteAsync(FakeTitleKoha koha, string? text, int page, int pageSize) =>
-        new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(new SearchTitlesRequest(text, page, pageSize), TestContext.Current.CancellationToken);
+        UseCase(koha).ExecuteAsync(new SearchTitlesRequest(text, page, pageSize), TestContext.Current.CancellationToken);
 }

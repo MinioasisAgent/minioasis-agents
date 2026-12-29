@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Minioasis.Application.Items.Models;
+using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Titles.Abstractions;
@@ -17,7 +19,7 @@ public sealed class KohaSearchTitlesAdapterTests
     /// <summary>Two entries shaped as the test Koha (26.11) returned them to <c>listBiblio</c> with <c>x-koha-embed: items</c> on 2026-12-10, shortened.</summary>
     private const string Biblios = """
         [
-          {"abstract":null,"author":"羅智成","biblio_id":352,"copyright_date":null,"creation_date":"2026-12-10","isbn":"9789570812345","item_type":"BK","items":[{"item_id":7,"external_id":"B1","checkouts_count":3,"last_checkout_date":"2026-11-02"},{"item_id":8,"external_id":"B2","checkouts_count":null,"last_checkout_date":null}],"publisher":"聯經","serial":false,"timestamp":"2026-12-10T00:17:21+08:00","title":"光之書"},
+          {"abstract":null,"author":"羅智成","biblio_id":352,"copyright_date":null,"creation_date":"2026-12-10","isbn":"9789570812345","item_type":"BK","items":[{"item_id":7,"external_id":"B1","checked_out_date":null,"lost_status":0,"withdrawn":0,"effective_not_for_loan_status":0,"checkouts_count":3,"last_checkout_date":"2026-11-02"},{"item_id":8,"external_id":"B2","checked_out_date":"2026-12-05","lost_status":1,"withdrawn":2,"effective_not_for_loan_status":-1,"checkouts_count":null,"last_checkout_date":null}],"publisher":"聯經","serial":false,"timestamp":"2026-12-10T00:17:21+08:00","title":"光之書"},
           {"abstract":null,"author":"","biblio_id":90,"creation_date":null,"isbn":null,"item_type":null,"items":[],"serial":false,"title":null}
         ]
         """;
@@ -112,7 +114,7 @@ public sealed class KohaSearchTitlesAdapterTests
     public async Task Brief_041_rule_2_with_text_reads_the_titles_of_the_page_again_by_number_with_every_copy()
     {
         const string Matching = """
-            [ {"biblio_id":352,"items":[{"item_id":8,"external_id":"B2"}]},
+            [ {"biblio_id":352,"items":[{"item_id":8,"external_id":"B2","lost_status":0,"withdrawn":0,"effective_not_for_loan_status":0}]},
               {"biblio_id":90,"items":[]} ]
             """;
         using var host = new KohaTestHost(api: (request, _) => Task.FromResult(
@@ -164,7 +166,7 @@ public sealed class KohaSearchTitlesAdapterTests
     }
 
     [Fact]
-    public async Task Rule_5_and_rules_027_2_and_4_return_each_title_with_its_material_type_code_copies_and_timestamp()
+    public async Task Rules_5_and_7_and_rules_027_2_and_4_return_each_title_with_its_material_type_code_copies_and_timestamp()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)));
 
@@ -173,7 +175,12 @@ public sealed class KohaSearchTitlesAdapterTests
         Assert.Equal(2, result.Count);
         var first = result[0];
         Assert.Equal((Title(352), "光之書", "羅智成", "9789570812345", "BK"), (first.Id, first.Title, first.Author, first.Isbn, first.MaterialTypeCode));
-        Assert.Equal([new CheckoutSummary(3, new DateOnly(2026, 11, 2)), new CheckoutSummary(0, null)], first.Copies);
+        Assert.Equal(
+            [
+                new FoundCopy(new TitleCopy(Item(7), 0, 0, 0, CheckedOut: false, "B1"), new CheckoutSummary(3, new DateOnly(2026, 11, 2))),
+                new FoundCopy(new TitleCopy(Item(8), 1, 2, -1, CheckedOut: true, "B2"), new CheckoutSummary(0, null)),
+            ],
+            first.Copies);
         Assert.Equal(new DateTimeOffset(2026, 12, 10, 0, 17, 21, TimeSpan.FromHours(8)), first.LastModified);
         Assert.Equal(TimeSpan.FromHours(8), first.LastModified!.Value.Offset);
         var second = result[1];
@@ -201,9 +208,10 @@ public sealed class KohaSearchTitlesAdapterTests
         { "timestamp without offset", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"timestamp":"2026-12-10T08:00:00"}]"""), "koha.invalid_response" },
         { "timestamp a number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"timestamp":5}]"""), "koha.invalid_response" },
         { "item not an object", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[7]}]"""), "koha.invalid_response" },
-        { "checkouts_count negative", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"checkouts_count":-1}]}]"""), "koha.invalid_response" },
-        { "checkouts_count text", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"checkouts_count":"2"}]}]"""), "koha.invalid_response" },
-        { "last_checkout_date not a date", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"last_checkout_date":"2026-12-10T08:00:00"}]}]"""), "koha.invalid_response" },
+        { "item without lost_status", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"withdrawn":0,"effective_not_for_loan_status":0}]}]"""), "koha.invalid_response" },
+        { "checkouts_count negative", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"lost_status":0,"withdrawn":0,"effective_not_for_loan_status":0,"checkouts_count":-1}]}]"""), "koha.invalid_response" },
+        { "checkouts_count text", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"lost_status":0,"withdrawn":0,"effective_not_for_loan_status":0,"checkouts_count":"2"}]}]"""), "koha.invalid_response" },
+        { "last_checkout_date not a date", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"lost_status":0,"withdrawn":0,"effective_not_for_loan_status":0,"last_checkout_date":"2026-12-10T08:00:00"}]}]"""), "koha.invalid_response" },
     };
 
     [Theory]
@@ -284,8 +292,8 @@ public sealed class KohaSearchTitlesAdapterTests
     public async Task Rule_025_5_with_a_copy_field_reads_the_titles_of_the_page_again_by_number_with_every_copy()
     {
         const string Matching = """
-            [ {"biblio_id":352,"items":[{"item_id":8,"external_id":"B2"}]},
-              {"biblio_id":90,"items":[{"item_id":3,"external_id":"B21"}]} ]
+            [ {"biblio_id":352,"items":[{"item_id":8,"external_id":"B2","lost_status":0,"withdrawn":0,"effective_not_for_loan_status":0}]},
+              {"biblio_id":90,"items":[{"item_id":3,"external_id":"B21","lost_status":0,"withdrawn":0,"effective_not_for_loan_status":0}]} ]
             """;
         using var host = new KohaTestHost(api: (request, _) => Task.FromResult(
             request.RequestUri!.Query.Contains("-in", StringComparison.Ordinal)
@@ -484,6 +492,9 @@ public sealed class KohaSearchTitlesAdapterTests
 
     private static TitleId Title(int id) =>
         TitleId.TryCreate(id, out var titleId) ? titleId : throw new ArgumentOutOfRangeException(nameof(id));
+
+    private static ItemId Item(int id) =>
+        ItemId.TryCreate(id, out var itemId) ? itemId : throw new ArgumentOutOfRangeException(nameof(id));
 
     private static ListPage Page(int number, int size) =>
         ListPage.TryCreate(number, size, out var page) ? page : throw new ArgumentOutOfRangeException(nameof(number));

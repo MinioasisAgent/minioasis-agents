@@ -6,7 +6,7 @@ import {
   emptyListMessage,
   noMatchMessage,
   noTitlesMessage,
-  titleRow,
+  titleCard,
   titlesView,
   type TitlesPage,
 } from "./titlesList";
@@ -18,6 +18,7 @@ const entry: TitleListEntry = {
   isbn: "9780156012195",
   materialTypeName: "Book",
   copyCount: 2,
+  onShelfCount: 1,
   lastModified: "2026-12-10T23:05:31+08:00",
   checkoutCount: 1234,
   lastCheckout: "2026-12-11",
@@ -25,30 +26,31 @@ const entry: TitleListEntry = {
 
 const search = { text: "", page: 2, pageSize: 20 };
 
-describe("a row of the table (step 4)", () => {
-  test("shows every column as staff see it", () => {
-    expect(titleRow(entry)).toEqual({
+describe("a card (step 4)", () => {
+  test("shows every value as staff see it", () => {
+    expect(titleCard(entry)).toEqual({
       id: "42",
       title: { link: "/titles/42", text: "The Little Prince" },
       authorAndIsbn: "Antoine de Saint-Exupéry · 9780156012195",
       materialType: "Book",
-      copies: "2",
-      checkouts: "1,234",
-      lastCheckout: "2026-12-11",
+      copies: "2 copies",
+      onShelf: { text: "1 on the shelf", some: true },
+      checkouts: "1,234 checkouts, last 2026-12-11",
       // The date as the value writes it, in the library's time (brief 027, rule 4).
-      lastModified: "2026-12-10",
+      lastModified: "Last modified 2026-12-10",
     });
   });
 
-  test("shows a dash for each value that Koha does not hold, and Never for no checkout", () => {
+  test("shows a dash for each value that Koha does not hold, and says so when there is no copy and no checkout", () => {
     expect(
-      titleRow({
+      titleCard({
         ...entry,
         title: null,
         author: "",
         isbn: null,
         materialTypeName: null,
         copyCount: 0,
+        onShelfCount: 0,
         lastModified: null,
         checkoutCount: 0,
         lastCheckout: null,
@@ -59,11 +61,34 @@ describe("a row of the table (step 4)", () => {
       title: { link: undefined, text: dash },
       authorAndIsbn: `${dash} · ${dash}`,
       materialType: dash,
-      copies: "0",
-      checkouts: "0",
-      lastCheckout: "Never",
-      lastModified: dash,
+      copies: "No copies",
+      // A title without copies has no label for the shelf.
+      onShelf: undefined,
+      checkouts: "Never checked out",
+      lastModified: `Last modified ${dash}`,
     });
+  });
+
+  test("words the number of copies", () => {
+    const copies = (copyCount: number) => titleCard({ ...entry, copyCount });
+    expect(copies(1).copies).toBe("1 copy");
+    expect(copies(1200).copies).toBe("1,200 copies");
+  });
+
+  test("words the number of copies on the shelf", () => {
+    const onShelf = (onShelfCount: number) =>
+      titleCard({ ...entry, copyCount: 1200, onShelfCount }).onShelf;
+    expect(onShelf(1100)).toEqual({ text: "1,100 on the shelf", some: true });
+    expect(onShelf(0)).toEqual({ text: "None on the shelf", some: false });
+  });
+
+  test("words one checkout, and a checkout whose date Koha does not hold", () => {
+    expect(titleCard({ ...entry, checkoutCount: 1 }).checkouts).toBe(
+      "1 checkout, last 2026-12-11",
+    );
+    expect(
+      titleCard({ ...entry, checkoutCount: 3, lastCheckout: null }).checkouts,
+    ).toBe(`3 checkouts, last ${dash}`);
   });
 });
 
@@ -80,7 +105,7 @@ describe("what the list area shows after an answer", () => {
     }
   });
 
-  test("shows a 400 answer below the field, without Try again (step 7)", () => {
+  test("shows a 400 answer below the field, without Try again (step 8)", () => {
     const failure: Failure = {
       kind: "problem",
       status: 400,
@@ -97,7 +122,7 @@ describe("what the list area shows after an answer", () => {
   test.each<[string, Failure]>([
     ["a masked server failure", { kind: "internal", status: 503 }],
     ["no answer", noAnswer],
-  ])("shows %s with Try again (step 7)", (_, failure) => {
+  ])("shows %s with Try again (step 8)", (_, failure) => {
     expect(titlesView(search, { ok: false, failure })).toEqual({
       kind: "failed",
       failure,
@@ -105,7 +130,7 @@ describe("what the list area shows after an answer", () => {
   });
 });
 
-describe("an empty list (step 6)", () => {
+describe("an empty list (step 7)", () => {
   const empty = (text: string, page = 1): TitlesPage => ({
     text,
     page,
@@ -133,9 +158,9 @@ describe("an empty list (step 6)", () => {
     expect(noMatchMessage).toBe("No title matches this search.");
   });
 
-  test("a page with rows, and a later page without rows, keep the table", () => {
+  test("a page with rows, and a later page without rows, keep the list", () => {
     expect(
-      emptyListMessage({ ...empty(""), rows: [titleRow(entry)] }),
+      emptyListMessage({ ...empty(""), rows: [titleCard(entry)] }),
     ).toBeUndefined();
     expect(emptyListMessage(empty("prince", 3))).toBeUndefined();
   });

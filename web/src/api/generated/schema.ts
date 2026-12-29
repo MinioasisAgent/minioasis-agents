@@ -1809,6 +1809,8 @@ export interface components {
             materialTypeName: string | null;
             /** @description The number of the title's items in Koha. */
             copyCount: number;
+            /** @description The number of the title's items that are on the shelf (brief 010, part 3, rule 7): the item can be lent, has no checked_out_date, and no hold names it. */
+            onShelfCount: number;
             /**
              * Format: date-time
              * @description Koha's timestamp of the title, with its offset from UTC unchanged, or null when Koha holds none (brief 027, rule 4).

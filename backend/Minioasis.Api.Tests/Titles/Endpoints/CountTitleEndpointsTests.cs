@@ -4,6 +4,7 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
 using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Titles.Abstractions;
 using System.Net;
 using System.Text;
@@ -21,7 +22,7 @@ public sealed class CountTitleEndpointsTests
     private const string CountRoute = "/api/v1/titles/count";
 
     [Fact]
-    public async Task Returns_200_with_the_total_and_the_words_reach_koha()
+    public async Task Returns_200_with_the_total_the_words_reach_koha_and_no_reservation_is_read()
     {
         var koha = new FakeTitleGateways { TitleCount = 1_284 };
         await using var factory = HostWith(koha);
@@ -133,8 +134,10 @@ public sealed class CountTitleEndpointsTests
         {
             services.RemoveAll<ICountTitlesGateway>();
             services.RemoveAll<ISearchCatalogueListGateway>();
+            services.RemoveAll<IListReservationsToFetchGateway>();
             services.AddSingleton<ICountTitlesGateway>(koha);
             services.AddSingleton<ISearchCatalogueListGateway>(koha);
+            services.AddSingleton<IListReservationsToFetchGateway>(koha);
         });
 
     private static Task<HttpResponseMessage> PostAsync(ApiTestHostFactory factory, string body) =>
