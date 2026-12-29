@@ -3,6 +3,8 @@ using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Items.Responses;
+using Minioasis.Application.Reservations.Abstractions;
+using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Titles.Abstractions;
@@ -14,8 +16,8 @@ namespace Minioasis.Application.Tests.Titles.TestDoubles;
 
 /// <summary>
 /// The gateways of the title capability, the item gateway that removing a copy reads, and the catalogue list gateways
-/// that read entries by number and search a list (brief 032), answering with what the test sets and recording each
-/// call.
+/// that read entries by number and search a list (brief 032), and the read of every current reservation (brief 010, rule
+/// 7), answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleKoha :
     IListMaterialTypesGateway,
@@ -29,7 +31,8 @@ internal sealed class FakeTitleKoha :
     IDeleteCopyGateway,
     IGetItemGateway,
     IReadCatalogueEntriesGateway,
-    ISearchCatalogueListGateway
+    ISearchCatalogueListGateway,
+    IListReservationsToFetchGateway
 {
     public IReadOnlyList<CatalogueValue> MaterialTypes { get; set; } = [new("BK", "Book"), new("MAG", "Magazine")];
 
@@ -43,6 +46,15 @@ internal sealed class FakeTitleKoha :
 
     /// <summary>The advanced searches of brief 025, in the order in which they were read.</summary>
     public List<(TitleAdvancedSearch Search, ListPage Page)> AdvancedSearches { get; } = [];
+
+    /// <summary>Every current reservation, of every title.</summary>
+    public IReadOnlyList<ReservationWithPatron> Reservations { get; set; } = [];
+
+    /// <summary>When set, the read of the reservations throws this failure.</summary>
+    public KohaFailedException? ReservationsFailure
+    {
+        get; set;
+    }
 
     /// <summary>The title that the read finds, or <see langword="null"/> when Koha has no such title.</summary>
     public TitleWithCopies? GetTitleResult { get; set; } = new(new StoredTitle(), null, []);
@@ -150,6 +162,14 @@ internal sealed class FakeTitleKoha :
         Calls.Add("searchTitlesAdvanced");
         AdvancedSearches.Add((search, page));
         return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : []);
+    }
+
+    public Task<IReadOnlyList<ReservationWithPatron>> ListReservationsAsync(CancellationToken cancellationToken)
+    {
+        Calls.Add("listReservations");
+        return ReservationsFailure is { } failure
+            ? Task.FromException<IReadOnlyList<ReservationWithPatron>>(failure)
+            : Task.FromResult(Reservations);
     }
 
     public Task<TitleWithCopies?> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)

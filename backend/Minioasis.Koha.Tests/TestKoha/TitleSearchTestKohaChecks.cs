@@ -1,3 +1,5 @@
+using Minioasis.Application.Loans.Requests;
+using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
@@ -9,11 +11,11 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 010, part 3, rules 1, 3, and 4, and of brief 041, rules 1 and 2, against the test Koha (TS-013).
+/// The checks of brief 010, part 3, rules 1, 3, 4, and 7, and of brief 041, rules 1 and 2, against the test Koha (TS-013).
 /// They run the use case of Application with the Koha integration, as Api does. Each check creates three titles whose
 /// titles start with "CHECK010 " and hold a part unique to the run, searches with that part or with part of a copy's
-/// unique barcode, so that titles that other sessions add cannot change the result, and deletes the titles. They need the item type <c>TEST</c> (<c>koha-config.md</c>), and
-/// skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
+/// unique barcode, so that titles that other sessions add cannot change the result, and deletes the titles. They need the item type <c>TEST</c> and the patron type <c>FREE</c>
+/// (<c>koha-config.md</c>), and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
 public sealed class TitleSearchTestKohaChecks
@@ -82,6 +84,44 @@ public sealed class TitleSearchTestKohaChecks
         var newest = await SearchAsync(host, "  ", 1, 1);
         Assert.True(int.Parse(Assert.Single(newest.Titles).Id, CultureInfo.InvariantCulture) >= int.Parse(poems, CultureInfo.InvariantCulture));
         Assert.True(newest.HasMore);
+    }
+
+    /// <summary>
+    /// Brief 010, part 3, rule 7: a title with two copies has both on the shelf, one while the other is lent, and both
+    /// again after the return. A title without copies has none.
+    /// </summary>
+    [Fact]
+    public async Task Rule_010_7_counts_the_copies_on_the_shelf_before_during_and_after_a_loan()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        await using var patrons = new TestKohaPatrons(client);
+        await using var returns = new TestKohaReturns(client);
+        var (unique, prince, kopi, poems) = await CreateTitlesAsync(titles);
+
+        Assert.Equal([(poems, 0, 0), (kopi, 0, 0), (prince, 2, 2)], await CopiesAsync());
+
+        var copy = (await titles.ItemsAsync(prince))[0];
+        var copyId = copy.GetProperty("item_id").GetInt32();
+        var patron = await TitleTestKohaChecks.CreatePatronAsync(client, patrons);
+        returns.CheckedOut(copyId);
+        var loan = await host.Resolve<CheckOutBookUseCase>()
+            .ExecuteAsync(
+                new CheckOutBookRequest(patron.ToString(CultureInfo.InvariantCulture), copy.GetProperty("external_id").GetString()!),
+                Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(loan.IsSuccess, $"Expected a loan, got {loan.Error?.Definition.Code}.");
+
+        Assert.Equal([(poems, 0, 0), (kopi, 0, 0), (prince, 2, 1)], await CopiesAsync());
+
+        await returns.ReturnAsync(copyId);
+
+        Assert.Equal([(poems, 0, 0), (kopi, 0, 0), (prince, 2, 2)], await CopiesAsync());
+
+        async Task<IEnumerable<(string Id, int CopyCount, int? OnShelfCount)>> CopiesAsync() =>
+            (await SearchAsync(host, unique, 1, 20)).Titles.Select(title => (title.Id, title.CopyCount, title.OnShelfCount));
     }
 
     /// <summary>

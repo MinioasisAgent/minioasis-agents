@@ -1,4 +1,7 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.Reservations.Abstractions;
+using Minioasis.Application.Reservations.Models;
+using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
@@ -21,15 +24,27 @@ namespace Minioasis.Application.Titles.UseCases;
 /// <remarks>
 /// The material types are read first, because each title's material type name comes from that list (rule 5). When a
 /// read fails, nothing is returned in part. The library system gives no total for its list of titles, so whether more
-/// titles follow is found by reading the first title of the next page (rule 4; EX-014).
+/// titles follow is found by reading the first title of the next page (rule 4; EX-014). Every current reservation is read
+/// once for each search, because a copy that a reservation names is not on the shelf (rule 7).
 /// </remarks>
 public sealed class SearchTitlesUseCase(
     IListMaterialTypesGateway materialTypesGateway,
     ISearchCatalogueListGateway listGateway,
-    ISearchTitlesGateway searchGateway) : IUseCase<SearchTitlesRequest, TitleSearchResponse>
+    ISearchTitlesGateway searchGateway,
+    IListReservationsToFetchGateway reservationsGateway) : IUseCase<SearchTitlesRequest, TitleSearchResponse>
 {
+    public Task<ApplicationResult<TitleSearchResponse>> ExecuteAsync(
+        SearchTitlesRequest request,
+        CancellationToken cancellationToken) => ExecuteAsync(request, countOnShelf: true, cancellationToken);
+
+    /// <summary>
+    /// The same search. When <paramref name="countOnShelf"/> is <c>false</c>, the reservations are not read, and each
+    /// title's <see cref="TitleListEntryResponse.OnShelfCount"/> is <c>null</c>. The patrons' Telegram bot searches in
+    /// this way, because it does not show the count.
+    /// </summary>
     public async Task<ApplicationResult<TitleSearchResponse>> ExecuteAsync(
         SearchTitlesRequest request,
+        bool countOnShelf,
         CancellationToken cancellationToken)
     {
         if (request.Text is null || request.Page is not { } pageNumber || request.PageSize is not { } pageSize)
@@ -72,6 +87,10 @@ public sealed class SearchTitlesUseCase(
             && ListPage.TryCreate((int)nextNumber, 1, out var next)
             && (await ReadAsync(next)).Count > 0;
 
+        List<StoredReservation>? reservations = countOnShelf
+            ? [.. (await reservationsGateway.ListReservationsAsync(cancellationToken)).Select(entry => entry.Reservation)]
+            : null;
+
         var names = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var materialType in materialTypes)
         {
@@ -79,13 +98,19 @@ public sealed class SearchTitlesUseCase(
         }
 
         return ApplicationResult<TitleSearchResponse>.Success(
-            new TitleSearchResponse(hasMore, [.. found.Select(title => ToResponse(title, names))]));
+            new TitleSearchResponse(hasMore, [.. found.Select(title => ToResponse(title, names, reservations))]));
     }
 
-    /// <summary>One title of the page, with the checkouts of its copies together (brief 027, rule 3).</summary>
-    private static TitleListEntryResponse ToResponse(FoundTitle title, Dictionary<string, string?> names)
+    /// <summary>
+    /// One title of the page, with the checkouts of its copies together (brief 027, rule 3), and with the number of its
+    /// copies on the shelf (rule 7) when <paramref name="reservations"/> is given.
+    /// </summary>
+    private static TitleListEntryResponse ToResponse(
+        FoundTitle title,
+        Dictionary<string, string?> names,
+        List<StoredReservation>? reservations)
     {
-        var checkouts = CheckoutSummary.OfTitle(title.Copies);
+        var checkouts = CheckoutSummary.OfTitle(title.Copies.Select(copy => copy.Checkouts));
         return new(
             title.Id.ToString(),
             title.Title,
@@ -93,6 +118,7 @@ public sealed class SearchTitlesUseCase(
             title.Isbn,
             title.MaterialTypeCode is { } code ? ListRules.NameOrCode(names.GetValueOrDefault(code), code) : null,
             title.Copies.Count,
+            reservations is null ? null : title.Copies.Count(copy => ReservationRules.IsOnShelf(copy.Copy, reservations)),
             title.LastModified,
             checkouts.Count,
             checkouts.LastDate);

@@ -655,7 +655,8 @@ internal sealed class MinioasisBot(
         ApplicationResult<TitleSearchResponse> result;
         try
         {
-            result = await services.GetRequiredService<SearchTitlesUseCase>().ExecuteAsync(request, cancellationToken);
+            result = await services.GetRequiredService<SearchTitlesUseCase>()
+                .ExecuteAsync(request, countOnShelf: false, cancellationToken);
         }
         catch (KohaFailedException)
         {

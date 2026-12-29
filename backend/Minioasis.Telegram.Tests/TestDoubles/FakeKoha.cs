@@ -46,7 +46,8 @@ internal sealed class FakeKoha :
     IPlaceReservationGateway,
     IListMaterialTypesGateway,
     ISearchCatalogueListGateway,
-    ISearchTitlesGateway
+    ISearchTitlesGateway,
+    IListReservationsToFetchGateway
 {
     public List<FoundPatron> Patrons { get; } = [];
 
@@ -272,6 +273,10 @@ internal sealed class FakeKoha :
         ThrowIfUnavailable();
         return Task.FromResult<IReadOnlyList<FoundTitle>>([.. Titles.Skip((page.Number - 1) * page.Size).Take(page.Size)]);
     }
+
+    /// <summary>The bot does not show how many copies are on the shelf, so its search must not read every reservation.</summary>
+    public Task<IReadOnlyList<ReservationWithPatron>> ListReservationsAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 
     // The tests search by title or author only, and renew by item, so no publisher or catalogue list is searched and no
     // barcode is read.

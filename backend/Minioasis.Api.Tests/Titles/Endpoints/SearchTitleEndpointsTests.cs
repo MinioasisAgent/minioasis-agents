@@ -1,10 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Minioasis.Api.Tests.Reservations.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
 using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using System.Net;
@@ -25,7 +27,10 @@ public sealed class SearchTitleEndpointsTests
     [Fact]
     public async Task Returns_200_with_has_more_and_each_title_and_the_words_and_the_page_reach_koha()
     {
-        var koha = new FakeTitleGateways();
+        var koha = new FakeTitleGateways
+        {
+            Reservations = [new(FakeReservationGateways.Reservation(36) with { ItemId = 1011 }, null)],
+        };
         koha.SearchResults.Enqueue(
         [
             new FoundTitle(
@@ -34,7 +39,10 @@ public sealed class SearchTitleEndpointsTests
                 "Saint-Exupéry",
                 "9780156012195",
                 "BK",
-                [new(7, new DateOnly(2026, 12, 11)), new(0, null)],
+                [
+                    new(FakeReservationGateways.Copy(1010, checkedOut: false), new(7, new DateOnly(2026, 12, 11))),
+                    new(FakeReservationGateways.Copy(1011, checkedOut: false), new(0, null)),
+                ],
                 new DateTimeOffset(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8))),
             new FoundTitle(FakeTitleGateways.Title(41), null, null, null, null, [], null),
         ]);
@@ -52,18 +60,29 @@ public sealed class SearchTitleEndpointsTests
                   "hasMore": true,
                   "titles": [
                     { "id": "42", "title": "The Little Prince", "author": "Saint-Exupéry", "isbn": "9780156012195",
-                      "materialTypeName": "Book", "copyCount": 2, "lastModified": "2026-12-10T14:05:31+08:00",
+                      "materialTypeName": "Book", "copyCount": 2, "onShelfCount": 1, "lastModified": "2026-12-10T14:05:31+08:00",
                       "checkoutCount": 7, "lastCheckout": "2026-12-11" },
-                    { "id": "41", "title": null, "author": null, "isbn": null, "materialTypeName": null, "copyCount": 0,
+                    { "id": "41", "title": null, "author": null, "isbn": null, "materialTypeName": null, "copyCount": 0, "onShelfCount": 0,
                       "lastModified": null, "checkoutCount": 0, "lastCheckout": null }
                   ]
                 }
                 """),
             body), body?.ToJsonString());
-        Assert.Equal(["listMaterialTypes", "searchTitles", "searchTitles"], koha.Calls);
+        Assert.Equal(["listMaterialTypes", "searchTitles", "searchTitles", "listReservations"], koha.Calls);
         var searches = koha.Searches.ToArray();
         Assert.Equal([new("little", "little", "little"), new TitleSearch.Word("978-0", "9780", "978-0")], searches[0].Search.Words);
         Assert.Equal([(3, 2), (7, 1)], searches.Select(call => (call.Page.Number, call.Page.Size)));
+    }
+
+    [Fact]
+    public async Task Rule_7_masks_a_failed_read_of_the_reservations()
+    {
+        var koha = new FakeTitleGateways { ReservationsFailure = KohaFailure.Unavailable() };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"text":"prince","page":1,"pageSize":20}""");
+
+        await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.ServiceUnavailable);
     }
 
     public static TheoryData<string, string?, string?> RefusedBodies => new()
@@ -157,7 +176,7 @@ public sealed class SearchTitleEndpointsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty(koha.Searches);
         Assert.Equal(
-            ["searchList Publishers 聯", "searchList Series 詩", "searchList Tags o", "searchList Sources fair", "listMaterialTypes", "searchTitlesAdvanced"],
+            ["searchList Publishers 聯", "searchList Series 詩", "searchList Tags o", "searchList Sources fair", "listMaterialTypes", "searchTitlesAdvanced", "listReservations"],
             koha.Calls);
         var search = Assert.Single(koha.AdvancedSearches).Search;
         Assert.Equal(["prince", "saint", "9780", "0376-4583", "B2", "823"], search.Texts.Select(text => Assert.Single(text.Words)));
@@ -230,9 +249,11 @@ public sealed class SearchTitleEndpointsTests
             services.RemoveAll<IListMaterialTypesGateway>();
             services.RemoveAll<ISearchTitlesGateway>();
             services.RemoveAll<ISearchCatalogueListGateway>();
+            services.RemoveAll<IListReservationsToFetchGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(koha);
             services.AddSingleton<ISearchTitlesGateway>(koha);
             services.AddSingleton<ISearchCatalogueListGateway>(koha);
+            services.AddSingleton<IListReservationsToFetchGateway>(koha);
         });
 
     private static Task<HttpResponseMessage> PostAsync(ApiTestHostFactory factory, string body) =>

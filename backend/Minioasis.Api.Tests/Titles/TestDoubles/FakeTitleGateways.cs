@@ -1,5 +1,7 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
+using Minioasis.Application.Reservations.Abstractions;
+using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
@@ -10,7 +12,8 @@ namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
 /// The six gateways of the title capability that briefs 010 and 013 read or write, and the catalogue list gateways that
-/// read entries by number and search a list (brief 032), answering with what the test sets and recording each call.
+/// read entries by number and search a list (brief 032), and the read of every current reservation (brief 010, rule 7),
+/// answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleGateways :
     IListMaterialTypesGateway,
@@ -20,7 +23,8 @@ internal sealed class FakeTitleGateways :
     IGetTitleGateway,
     IAddCopyGateway,
     IReadCatalogueEntriesGateway,
-    ISearchCatalogueListGateway
+    ISearchCatalogueListGateway,
+    IListReservationsToFetchGateway
 {
     private readonly ConcurrentQueue<string> calls = new();
 
@@ -39,6 +43,15 @@ internal sealed class FakeTitleGateways :
 
     /// <summary>The advanced searches of brief 025.</summary>
     public ConcurrentQueue<(TitleAdvancedSearch Search, ListPage Page)> AdvancedSearches { get; } = new();
+
+    /// <summary>Every current reservation, of every title.</summary>
+    public IReadOnlyList<ReservationWithPatron> Reservations { get; set; } = [];
+
+    /// <summary>The failure that the read of the reservations throws, or <c>null</c>.</summary>
+    public Exception? ReservationsFailure
+    {
+        get; set;
+    }
 
     /// <summary>The title that the read returns; <c>null</c> is a title that Koha does not have.</summary>
     public TitleWithCopies? StoredTitle { get; set; } = new(new StoredTitle(), LastModified: null, []);
@@ -122,6 +135,14 @@ internal sealed class FakeTitleGateways :
         calls.Enqueue("searchTitlesAdvanced");
         AdvancedSearches.Enqueue((search, page));
         return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : []);
+    }
+
+    public Task<IReadOnlyList<ReservationWithPatron>> ListReservationsAsync(CancellationToken cancellationToken)
+    {
+        calls.Enqueue("listReservations");
+        return ReservationsFailure is { } failure
+            ? Task.FromException<IReadOnlyList<ReservationWithPatron>>(failure)
+            : Task.FromResult(Reservations);
     }
 
     public Task<bool> HasTitleAtAsync(TitleSearch search, int position, CancellationToken cancellationToken)
