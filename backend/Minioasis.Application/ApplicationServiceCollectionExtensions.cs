@@ -61,6 +61,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<AddTitleUseCase>();
         services.AddScoped<SearchTitlesUseCase>();
         services.AddScoped<CountTitlesUseCase>();
+        services.AddScoped<FindTitleByBarcodeUseCase>();
         services.AddScoped<GetTitleUseCase>();
         services.AddScoped<AddCopyUseCase>();
         services.AddScoped<UpdateTitleUseCase>();

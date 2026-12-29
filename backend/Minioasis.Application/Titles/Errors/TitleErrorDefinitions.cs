@@ -4,7 +4,7 @@ namespace Minioasis.Application.Titles.Errors;
 
 /// <summary>
 /// The errors of the title capability that a client can act on (brief 010, part 3; brief 013, part 3; brief 014, part 3;
-/// brief 026, part 3; brief 031, part 3; brief 032, part 3; brief 048, part 3; brief 055, part 3).
+/// brief 026, part 3; brief 031, part 3; brief 032, part 3; brief 048, part 3; brief 055, part 3; brief 059, part 3).
 /// </summary>
 public static class TitleErrorDefinitions
 {
@@ -90,6 +90,10 @@ public static class TitleErrorDefinitions
 
     public static readonly ApplicationErrorDefinition CopyNotFound =
         new("titles.copy_not_found", ApplicationErrorCategory.NotFound);
+
+    /// <summary>No copy of any title has the barcode (brief 059, rule 2).</summary>
+    public static readonly ApplicationErrorDefinition BarcodeNotFound =
+        new("titles.barcode_not_found", ApplicationErrorCategory.NotFound);
 
     public static readonly ApplicationErrorDefinition HasCopies =
         new("titles.has_copies", ApplicationErrorCategory.Conflict);

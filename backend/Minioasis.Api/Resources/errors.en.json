@@ -462,6 +462,10 @@
     "title": "Copy not found",
     "detail": "No copy was found with identifier {copyId}."
   },
+  "titles.barcode_not_found": {
+    "title": "Copy not found",
+    "detail": "No copy has the barcode {barcode}."
+  },
   "titles.has_copies": {
     "title": "Title has copies",
     "detail": "Remove its copies first."

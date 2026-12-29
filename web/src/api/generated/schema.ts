@@ -636,6 +636,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/titles/find-by-barcode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the title of the copy that has a barcode
+         * @description Brief 059. Reads the item whose barcode equals the given barcode from Koha, with GET /items, external_id set to the barcode, _match=exact, and x-koha-embed: biblio, and answers with the number and the name of that item's title. A part of a barcode finds nothing. Koha compares without regard to letter case. Nothing is written to Koha.
+         */
+        post: operations["findTitleByBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/titles/{id}": {
         parameters: {
             query?: never;
@@ -1794,6 +1814,18 @@ export interface components {
         TitleCount: {
             /** @description The number of matching titles over all pages. */
             total: number;
+        };
+        /** @description The barcode of the copy whose title is wanted (brief 059). */
+        BarcodeOfCopy: {
+            /** @description The barcode of a copy. White space around it is removed; the rest must have from 1 to 32 characters. */
+            barcode: string;
+        };
+        /** @description The title of the copy that has a given barcode (brief 059). */
+        TitleOfCopy: {
+            /** @description The title's Koha biblio_id, as a decimal string. */
+            id: string;
+            /** @description The title's name, or null when Koha holds none. */
+            title: string | null;
         };
         /** @description One title in the titles list (brief 010). */
         TitleListEntry: {
@@ -6022,6 +6054,95 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    findTitleByBarcode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "30001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BarcodeOfCopy"];
+            };
+        };
+        responses: {
+            /** @description A copy has the barcode. The answer holds the title of that copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "12",
+                     *       "title": "The Little Prince"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TitleOfCopy"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, barcode is missing or not a string, or the body holds another field; title "Invalid request", detail "The request is not in the form that Minioasis expects.". titles.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "The barcode must have from 1 to 32 characters.",
+                     *       "code": "titles.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "invalid_request" | "titles.invalid_barcode";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description With the code titles.barcode_not_found, Koha has no item with this barcode; the detail holds the barcode, without the white space around it. With the code not_found, the path matches no route. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Copy not found",
+                     *       "detail": "No copy has the barcode 30001.",
+                     *       "code": "titles.barcode_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "titles.barcode_not_found" | "not_found";
+                    };
+                };
+            };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

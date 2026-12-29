@@ -7,6 +7,7 @@ import {
 import { AppShell } from "@/app/AppShell";
 import { AddPatronPage } from "@/pages/AddPatronPage";
 import { AddTitlePage } from "@/pages/AddTitlePage";
+import { BatchCoversPage } from "@/pages/BatchCoversPage";
 import { CatalogueListsPage } from "@/pages/CatalogueListsPage";
 import { EditTitlePage } from "@/pages/EditTitlePage";
 import { HistoryPage } from "@/pages/HistoryPage";
@@ -38,6 +39,7 @@ export const pageRoutes = (
     <Route path="titles/new" element={<AddTitlePage />} />
     <Route path="titles/:id" element={<TitlePage />} />
     <Route path="titles/:id/edit" element={<EditTitlePage />} />
+    <Route path="batch-covers" element={<BatchCoversPage />} />
     <Route path="patron-types" element={<PatronTypesPage />} />
     <Route path="catalogue-lists" element={<CatalogueListsPage />} />
     <Route path="*" element={<NotFoundPage />} />

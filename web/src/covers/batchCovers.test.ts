@@ -1,0 +1,563 @@
+import { expect, test, vi } from "vitest";
+import { createApiClient } from "@/api/client";
+import { createSignInRecovery } from "@/api/signInRecovery";
+import {
+  noWebpMessage,
+  tooDetailedMessage,
+  unreadablePhotoMessage,
+  type Preparation,
+} from "@/photos/preparePhoto";
+import { fakeStorage } from "@/test/fakeStorage";
+import { findTitleByBarcode } from "@/titles/titleApi";
+import {
+  countResults,
+  createBatch,
+  isRunning,
+  percentage,
+  photoBarcode,
+  progressLine,
+  resultLines,
+  type BatchState,
+} from "./batchCovers";
+import { loadStandardCover, putCover } from "./coverApi";
+
+/** Brief 059, part 2, and rules 4 to 8. */
+
+const origin = "http://minioasis.test";
+class PageRequest extends Request {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(typeof input === "string" ? new URL(input, origin) : input, init);
+  }
+}
+
+const problem = (status: number, code: string) =>
+  new Response(JSON.stringify({ status, title: "Title", code }), {
+    status,
+    headers: { "Content-Type": "application/problem+json" },
+  });
+
+const tryAgainReason = "Minioasis could not handle this photo. Try again.";
+
+/**
+ * A batch over the real API calls and a stand-in for the backend. `titles`
+ * maps each barcode to its title's number, and `covers` maps a title's number
+ * to its stored standard image. `answers` replaces the answer of one request,
+ * named as in `requests`, such as "find 30001", "read 12", or "store 12"; it
+ * may return undefined to leave the answer as it is. The browser's
+ * preparation makes a standard image whose text is the file's own text, or
+ * fails with the message in `unprepared`.
+ */
+function setUp({
+  files,
+  titles = {},
+  covers = {},
+  unprepared = {},
+}: {
+  files: string[];
+  titles?: Record<string, string>;
+  covers?: Record<string, string>;
+  unprepared?: Record<string, string>;
+}) {
+  const requests: string[] = [];
+  const stored = new Map(Object.entries(covers));
+  const answers = new Map<
+    string,
+    () => Response | undefined | Promise<Response | undefined>
+  >();
+  const reload = vi.fn();
+  const storage = fakeStorage();
+
+  async function backend(request: Request): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    const titleId = /^\/api\/v1\/titles\/(\d+)\/cover/.exec(path)?.[1] ?? "";
+    let name: string;
+    let answer: () => Response | Promise<Response>;
+    if (path === "/api/v1/titles/find-by-barcode") {
+      const { barcode } = (await request.json()) as { barcode: string };
+      name = `find ${barcode}`;
+      const id = titles[barcode];
+      answer = () =>
+        id === undefined
+          ? problem(404, "titles.barcode_not_found")
+          : Response.json({ id, title: `Name ${id}` });
+    } else if (request.method === "GET") {
+      name = `read ${titleId}`;
+      const cover = stored.get(titleId);
+      answer = () =>
+        cover === undefined
+          ? problem(404, "covers.not_found")
+          : new Response(cover, { headers: { "Content-Type": "image/webp" } });
+    } else {
+      name = `store ${titleId}`;
+      const form = await request.formData();
+      answer = async () => {
+        stored.set(titleId, await (form.get("standard") as Blob).text());
+        return new Response(null, { status: 204 });
+      };
+    }
+    requests.push(name);
+    return (await answers.get(name)?.()) ?? (await answer());
+  }
+
+  const client = createApiClient({
+    recovery: createSignInRecovery({ storage: () => storage, reload }),
+    Request: PageRequest,
+    fetch: backend,
+  });
+  const states: BatchState[] = [];
+  const batch = createBatch(
+    files.map((name) => new File([`photo ${name}`], name)),
+    {
+      findTitle: (barcode, signal) =>
+        findTitleByBarcode(barcode, signal, client),
+      loadCover: (id, signal) => loadStandardCover(id, signal, client),
+      putCover: (id, photo) => putCover(id, photo, client),
+      prepare: (file): Promise<Preparation> => {
+        const message = unprepared[file.name];
+        return Promise.resolve(
+          message === undefined
+            ? { ok: true, photo: { standard: file, thumbnail: file } }
+            : { ok: false, message },
+        );
+      },
+    },
+    (state) => states.push(state),
+  );
+
+  const state = () => {
+    const last = states.at(-1);
+    if (last === undefined) {
+      throw new Error("The batch has shown no state.");
+    }
+    return last;
+  };
+  return {
+    batch,
+    requests,
+    stored,
+    answers,
+    reload,
+    states,
+    state,
+    /** The result of the photo `name`: its kind, or its reason when it failed. */
+    result: (name: string) => {
+      const result = state().photos.find(
+        ({ file }) => file.name === name,
+      )?.result;
+      return result?.kind === "failed" ? result.reason : result?.kind;
+    },
+    keyOf: (name: string) =>
+      state().photos.find(({ file }) => file.name === name)?.key ?? -1,
+    ended: () =>
+      vi.waitFor(() => {
+        expect(state().run).toBe("ended");
+      }),
+  };
+}
+
+/** An answer that waits until the test calls `release`. */
+function heldAnswer() {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return {
+    answer: () => released.then(() => undefined),
+    release: () => {
+      release();
+    },
+  };
+}
+
+test.each([
+  ["30001.jpg", "30001"],
+  ["MO.30001.jpg", "MO.30001"],
+  ["30001", "30001"],
+  [" 30001 .jpg", "30001"],
+  [".jpg", ""],
+])("the barcode of the file %j is %j (rule 4)", (fileName, barcode) => {
+  expect(photoBarcode(fileName)).toBe(barcode);
+});
+
+test("a barcode that is empty or longer than 32 characters fails without a request, and one of 32 characters is sent (rule 4)", async () => {
+  const longest = "1".repeat(32);
+  const { batch, requests, result, ended } = setUp({
+    files: [" .jpg", `${longest}.jpg`, `${longest}1.jpg`],
+    titles: { [longest]: "12" },
+  });
+
+  batch.upload();
+  await ended();
+
+  expect(result(" .jpg")).toBe("The file name is not a barcode.");
+  expect(result(`${longest}1.jpg`)).toBe("The file name is not a barcode.");
+  expect(result(`${longest}.jpg`)).toBe("uploaded");
+  expect(requests).toEqual([`find ${longest}`, "read 12", "store 12"]);
+});
+
+test("nothing is sent before Upload (step 2)", async () => {
+  const { requests, state } = setUp({
+    files: ["1.jpg"],
+    titles: { "1": "12" },
+  });
+
+  await new Promise((resolve) => setTimeout(resolve));
+
+  expect(requests).toEqual([]);
+  expect(state().run).toBe("not-started");
+});
+
+test("the photos are handled one at a time, in the order of their file names, and a failed photo does not stop the run (rule 5)", async () => {
+  const { batch, requests, result, ended } = setUp({
+    files: ["10.jpg", "9.jpg", "8.jpg"],
+    titles: { "8": "108", "10": "110" },
+  });
+
+  batch.upload();
+  await ended();
+
+  // Each photo has all its answers before the next photo starts.
+  expect(requests).toEqual([
+    "find 8",
+    "read 108",
+    "store 108",
+    "find 9",
+    "find 10",
+    "read 110",
+    "store 110",
+  ]);
+  expect(result("9.jpg")).toBe("No copy has this barcode.");
+  expect(result("10.jpg")).toBe("uploaded");
+});
+
+test("a photo is stored by itself only when its title has no cover; otherwise it waits with both photos, and only Use new photo stores it (rule 6)", async () => {
+  const { batch, requests, stored, state, result, keyOf, ended } = setUp({
+    files: ["1.jpg", "2.jpg"],
+    titles: { "1": "11", "2": "12" },
+    covers: { "12": "the old cover" },
+  });
+
+  batch.upload();
+  await ended();
+
+  expect(result("1.jpg")).toBe("uploaded");
+  expect(requests).not.toContain("store 12");
+  const waiting = state().photos[1]?.result;
+  if (waiting?.kind !== "waiting") {
+    throw new Error("The photo does not wait.");
+  }
+  expect(waiting.title).toEqual({ id: "12", title: "Name 12" });
+  expect(await waiting.current.text()).toBe("the old cover");
+  expect(await waiting.prepared.standard.text()).toBe("photo 2.jpg");
+
+  batch.useNewPhoto(keyOf("2.jpg"));
+  await vi.waitFor(() => {
+    expect(result("2.jpg")).toBe("uploaded");
+  });
+  expect(stored.get("12")).toBe("photo 2.jpg");
+});
+
+test.each([
+  ["find 1", 400, "invalid_request"],
+  ["find 1", 404, "not_found"],
+  ["find 1", 503, "internal_error"],
+  ["read 11", 404, "not_found"],
+  ["read 11", 500, "internal_error"],
+  ["store 11", 404, "titles.not_found"],
+  ["store 11", 503, "internal_error"],
+])(
+  "the answer of %s with %i %s fails the photo with the last reason, and stores nothing (rule 6)",
+  async (request, status, code) => {
+    const { batch, answers, stored, result, ended } = setUp({
+      files: ["1.jpg"],
+      titles: { "1": "11" },
+    });
+    answers.set(request, () => problem(status, code));
+
+    batch.upload();
+    await ended();
+
+    expect(result("1.jpg")).toBe(tryAgainReason);
+    expect(stored.size).toBe(0);
+  },
+);
+
+test("no answer fails the photo with the last reason (step 7)", async () => {
+  const { batch, answers, result, ended } = setUp({ files: ["1.jpg"] });
+  answers.set("find 1", () => {
+    throw new TypeError("Failed to fetch");
+  });
+
+  batch.upload();
+  await ended();
+
+  expect(result("1.jpg")).toBe(tryAgainReason);
+});
+
+test.each([
+  [unreadablePhotoMessage, "This file is not a photo that Minioasis can read."],
+  [tooDetailedMessage, "This photo is too detailed to store."],
+  [
+    noWebpMessage,
+    "This browser cannot prepare photos. Use Chrome, Edge, or Firefox.",
+  ],
+])(
+  "a photo that the browser cannot prepare is not stored: %s (step 7)",
+  async (message, reason) => {
+    const { batch, stored, result, ended } = setUp({
+      files: ["1.jpg"],
+      titles: { "1": "11" },
+      unprepared: { "1.jpg": message },
+    });
+
+    batch.upload();
+    await ended();
+
+    expect(result("1.jpg")).toBe(reason);
+    expect(stored.size).toBe(0);
+  },
+);
+
+test("the counts always add up to all photos, and the lines follow what staff choose (rule 7, steps 5 and 6)", async () => {
+  const { batch, states, state, result, keyOf, ended } = setUp({
+    files: ["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg"],
+    titles: { "1": "11", "3": "13", "4": "14", "5": "15", "6": "16" },
+    covers: { "13": "old", "14": "old", "15": "old", "16": "old" },
+  });
+
+  batch.upload();
+  await ended();
+  expect(resultLines(state())).toEqual([
+    "Photos: 6",
+    "Uploaded: 1 (16.7%)",
+    "Failed: 1 (16.7%)",
+    "Waiting for your choice: 4",
+  ]);
+
+  batch.useNewPhoto(keyOf("3.jpg"));
+  await vi.waitFor(() => {
+    expect(result("3.jpg")).toBe("uploaded");
+  });
+  batch.keepCurrentCover(keyOf("4.jpg"));
+  expect(resultLines(state())).toEqual([
+    "Photos: 6",
+    "Uploaded: 2 (33.3%)",
+    "Failed: 1 (16.7%)",
+    "Waiting for your choice: 2",
+    "Current cover kept: 1",
+  ]);
+
+  batch.keepAllCurrentCovers();
+  expect(resultLines(state())).toEqual([
+    "Photos: 6",
+    "Uploaded: 2 (33.3%)",
+    "Failed: 1 (16.7%)",
+    "Current cover kept: 3",
+  ]);
+
+  for (const { photos } of states) {
+    const counts = Object.values(countResults(photos));
+    expect(counts.reduce((sum, count) => sum + count, 0)).toBe(6);
+  }
+});
+
+test.each([
+  [318, 340, "93.5%"],
+  [10, 340, "2.9%"],
+  [0, 340, "0.0%"],
+  [340, 340, "100.0%"],
+  // Exactly 28.75 and 0.15, which toFixed would round down.
+  [23, 80, "28.8%"],
+  [3, 2000, "0.2%"],
+])("%i of %i photos is %s (rule 7)", (count, total, text) => {
+  expect(percentage(count, total)).toBe(text);
+});
+
+test("a 401 answer reloads the page (rule 8)", async () => {
+  const { batch, answers, reload, ended } = setUp({ files: ["1.jpg"] });
+  answers.set("find 1", () => new Response(null, { status: 401 }));
+
+  batch.upload();
+  await ended();
+
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test("Stop ends the run after the photo in hand, and Upload the rest continues with the photos that were not reached (step 4)", async () => {
+  const { batch, answers, requests, state, ended } = setUp({
+    files: ["1.jpg", "2.jpg", "3.jpg"],
+    titles: { "1": "11", "2": "12", "3": "13" },
+  });
+  const held = heldAnswer();
+  answers.set("read 11", held.answer);
+
+  batch.upload();
+  await vi.waitFor(() => {
+    expect(requests).toContain("read 11");
+  });
+  expect(progressLine(state())).toBe("Uploading photo 1 of 3…");
+  batch.stop();
+  expect(resultLines(state())).not.toContain("Not uploaded: 3");
+  held.release();
+  await ended();
+
+  expect(requests).toEqual(["find 1", "read 11", "store 11"]);
+  expect(resultLines(state())).toEqual([
+    "Photos: 3",
+    "Uploaded: 1 (33.3%)",
+    "Failed: 0 (0.0%)",
+    "Not uploaded: 2",
+  ]);
+
+  batch.upload();
+  expect(progressLine(state())).toBe("Uploading photo 2 of 3…");
+  await ended();
+  expect(requests.filter((name) => name.startsWith("store"))).toEqual([
+    "store 11",
+    "store 12",
+    "store 13",
+  ]);
+  expect(resultLines(state())).toEqual([
+    "Photos: 3",
+    "Uploaded: 3 (100.0%)",
+    "Failed: 0 (0.0%)",
+  ]);
+});
+
+test("Try the failed photos again runs only the photos with the last reason, and the numbers follow (step 7)", async () => {
+  const { batch, answers, requests, state, ended } = setUp({
+    files: ["1.jpg", "2.jpg", "3.jpg"],
+    titles: { "1": "11", "3": "13" },
+  });
+  answers.set("find 3", () => problem(503, "internal_error"));
+  batch.upload();
+  await ended();
+  expect(resultLines(state())).toContain("Failed: 2 (66.7%)");
+
+  answers.clear();
+  requests.length = 0;
+  batch.tryFailedAgain();
+  expect(progressLine(state())).toBe("Uploading photo 3 of 3…");
+  await ended();
+
+  expect(requests).toEqual(["find 3", "read 13", "store 13"]);
+  expect(resultLines(state())).toEqual([
+    "Photos: 3",
+    "Uploaded: 2 (66.7%)",
+    "Failed: 1 (33.3%)",
+  ]);
+});
+
+test("the second photo of a title waits with the first photo as the current cover (step 6)", async () => {
+  const { batch, state, result, ended } = setUp({
+    files: ["1.jpg", "2.jpg"],
+    titles: { "1": "11", "2": "11" },
+  });
+
+  batch.upload();
+  await ended();
+
+  expect(result("1.jpg")).toBe("uploaded");
+  const waiting = state().photos[1]?.result;
+  expect(waiting?.kind === "waiting" && (await waiting.current.text())).toBe(
+    "photo 1.jpg",
+  );
+});
+
+test("after Use new photo, the other photos of the title show it as the current cover, also the photo in hand (step 6)", async () => {
+  const { batch, answers, requests, state, result, keyOf, ended } = setUp({
+    files: ["1.jpg", "2.jpg", "3.jpg"],
+    titles: { "1": "11", "2": "11", "3": "11" },
+    covers: { "11": "old" },
+  });
+  // The third photo reads the old cover, and its answer arrives only after
+  // the first photo has replaced that cover.
+  const held = heldAnswer();
+  let reads = 0;
+  answers.set("read 11", async () => {
+    reads += 1;
+    if (reads < 3) {
+      return undefined;
+    }
+    await held.answer();
+    return new Response("old", { headers: { "Content-Type": "image/webp" } });
+  });
+
+  batch.upload();
+  await vi.waitFor(() => {
+    expect(reads).toBe(3);
+  });
+  expect(isRunning(state())).toBe(true);
+  batch.useNewPhoto(keyOf("1.jpg"));
+  await vi.waitFor(() => {
+    expect(result("1.jpg")).toBe("uploaded");
+  });
+  held.release();
+  await ended();
+
+  for (const index of [1, 2]) {
+    const waiting = state().photos[index]?.result;
+    expect(waiting?.kind === "waiting" && (await waiting.current.text())).toBe(
+      "photo 1.jpg",
+    );
+  }
+  expect(requests.filter((name) => name === "store 11")).toHaveLength(1);
+});
+
+test("while the new photo is stored, every press is ignored; a failure keeps the row, and staff can press again (step 6)", async () => {
+  const { batch, answers, requests, state, result, keyOf, ended } = setUp({
+    files: ["1.jpg"],
+    titles: { "1": "11" },
+    covers: { "11": "old" },
+  });
+  batch.upload();
+  await ended();
+  const key = keyOf("1.jpg");
+  const save = () => {
+    const waiting = state().photos[0]?.result;
+    return waiting?.kind === "waiting" ? waiting.save : undefined;
+  };
+  const held = heldAnswer();
+  answers.set("store 11", async () => {
+    await held.answer();
+    return problem(503, "internal_error");
+  });
+
+  batch.useNewPhoto(key);
+  batch.useNewPhoto(key);
+  batch.keepCurrentCover(key);
+  batch.keepAllCurrentCovers();
+  expect(save()).toBe("saving");
+  held.release();
+  await vi.waitFor(() => {
+    expect(save()).toBe("failed");
+  });
+  expect(requests.filter((name) => name === "store 11")).toHaveLength(1);
+
+  answers.clear();
+  batch.useNewPhoto(key);
+  await vi.waitFor(() => {
+    expect(result("1.jpg")).toBe("uploaded");
+  });
+});
+
+test("closing the batch ends the run, stores nothing more, and shows nothing more (steps 2 and 9)", async () => {
+  const { batch, answers, requests, states } = setUp({
+    files: ["1.jpg", "2.jpg"],
+    titles: { "1": "11", "2": "12" },
+  });
+  const held = heldAnswer();
+  answers.set("read 11", held.answer);
+  batch.upload();
+  await vi.waitFor(() => {
+    expect(requests).toContain("read 11");
+  });
+
+  const shown = states.length;
+  batch.close();
+  held.release();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(requests).toEqual(["find 1", "read 11"]);
+  expect(states).toHaveLength(shown);
+});
