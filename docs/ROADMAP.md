@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-28
+- **Last Updated:** 2026-12-29
 
 # Roadmap
 
@@ -68,6 +68,7 @@ The order below is a proposal. The maintainer decides it.
 
 ## Ideas not yet scheduled
 
+- **A faster title search.** Since 2026-12-29 every title search reads the reservations after the titles, to count the copies on the shelf (brief 010, rule 7), which adds about 1 second on the test Koha. Reading the reservations at the same time as the titles, or without each reservation's title and patron, would remove most of that.
 The maintainer orders these. None is approved.
 
 - **Renew a late book from a past date** (deferred by the maintainer on 2026-12-24). Staff would renew a late book as if the patron had renewed it on an earlier day, no earlier than the due date, and Minioasis would cancel the fine for the days after that day. The draft brief 057 is in pull request 172, which stays open as a draft. It keeps the test Koha's results. One question is open: whether the patron still owes the fine for the late days before the chosen day. Until this is built, a late book is checked in first (brief 021), and staff can waive its fine on the Fines tab.
