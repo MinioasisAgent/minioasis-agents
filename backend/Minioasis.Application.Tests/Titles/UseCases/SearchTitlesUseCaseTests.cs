@@ -16,6 +16,9 @@ namespace Minioasis.Application.Tests.Titles.UseCases;
 /// <summary><c>searchTitles</c>, briefs 010 and 027, part 3.</summary>
 public sealed class SearchTitlesUseCaseTests
 {
+    /// <summary>The longest that a test waits for a search (TS-007).</summary>
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
+
     private static readonly DateTimeOffset Modified = new(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8));
 
     [Fact]
@@ -45,7 +48,7 @@ public sealed class SearchTitlesUseCaseTests
                 new TitleListEntryResponse("38", "Plain", null, null, null, 0, 0, null, 0, null),
             ],
             result.Value.Titles);
-        Assert.Equal(["listMaterialTypes", "searchTitles", "listReservations"], koha.Calls);
+        Assert.Equal(["listReservedCopies", "listMaterialTypes", "searchTitles"], koha.Calls);
         var (search, page) = Assert.Single(koha.Searches);
         Assert.Equal([new TitleSearch.Word("prince", "prince", "prince")], search.Words);
         Assert.Equal((1, 20), (page.Number, page.Size));
@@ -106,15 +109,7 @@ public sealed class SearchTitlesUseCaseTests
     public async Task Rule_7_counts_a_copy_only_when_it_can_be_lent_is_not_checked_out_and_no_reservation_names_it(
         string name, TitleCopy copy, bool counts)
     {
-        // The first reservation names no copy, so it excludes none. The second names the copy 1020.
-        var koha = new FakeTitleKoha
-        {
-            Reservations =
-            [
-                new(ReservationRecords.Reservation(1, titleId: 42), null),
-                new(ReservationRecords.Reservation(2, titleId: 42, status: "W", priority: 0, itemId: 1020), null),
-            ],
-        };
+        var koha = new FakeTitleKoha { ReservedCopies = new HashSet<int> { 1020 } };
         var onShelf = ReservationRecords.Copy(1011, checkedOut: false);
         koha.SearchResults.Enqueue(Titles(
             new FoundTitle(FakeTitleKoha.Title(42), "T", null, null, null, [Found(copy), Found(onShelf)], Modified)));
@@ -126,7 +121,7 @@ public sealed class SearchTitlesUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_7_reads_the_reservations_once_for_a_page_of_several_titles_and_a_title_without_copies_has_0()
+    public async Task Rule_7_reads_the_reserved_copies_once_for_a_page_of_several_titles_and_a_title_without_copies_has_0()
     {
         var koha = new FakeTitleKoha();
         koha.SearchResults.Enqueue(Titles(
@@ -137,17 +132,114 @@ public sealed class SearchTitlesUseCaseTests
         var result = await ExecuteAsync(koha, "", 1, 2);
 
         Assert.Equal([1, 0], result.Value!.Titles.Select(title => title.OnShelfCount));
-        Assert.Single(koha.Calls, "listReservations");
+        Assert.Single(koha.Calls, "listReservedCopies");
     }
 
     [Fact]
-    public async Task Rule_7_a_failed_read_of_the_reservations_fails_the_search()
+    public async Task Rule_7_reads_the_reserved_copies_without_waiting_for_the_titles()
+    {
+        // The read of the titles ends only after the read of the reserved copies was requested.
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var koha = new FakeTitleKoha
+        {
+            BeforeSearchAnswer = _ => requested.Task,
+            BeforeReservedCopiesAnswer = _ =>
+            {
+                requested.SetResult();
+                return Task.CompletedTask;
+            },
+        };
+        koha.SearchResults.Enqueue(Titles(Title(9)));
+
+        var result = await ExecuteAsync(koha, "", 1, 20).WaitAsync(Limit, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, Assert.Single(result.Value!.Titles).OnShelfCount);
+    }
+
+    [Fact]
+    public async Task Rule_7_reads_the_titles_without_waiting_for_the_reserved_copies()
+    {
+        // The read of the reserved copies ends only after the read of the titles was requested.
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var koha = new FakeTitleKoha
+        {
+            BeforeReservedCopiesAnswer = _ => requested.Task,
+            BeforeSearchAnswer = _ =>
+            {
+                requested.SetResult();
+                return Task.CompletedTask;
+            },
+        };
+        koha.SearchResults.Enqueue(Titles(Title(9)));
+
+        var result = await ExecuteAsync(koha, "", 1, 20).WaitAsync(Limit, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, Assert.Single(result.Value!.Titles).OnShelfCount);
+    }
+
+    [Fact]
+    public async Task Rule_7_a_failed_read_of_the_reserved_copies_fails_the_search()
     {
         var failure = KohaFailure.Unavailable();
-        var koha = new FakeTitleKoha { ReservationsFailure = failure };
+        var koha = new FakeTitleKoha { Failures = { ["listReservedCopies"] = failure } };
         koha.SearchResults.Enqueue(Titles(Title(9)));
 
         Assert.Same(failure, await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, "", 1, 20)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failed_read_of_the_page_or_of_the_first_title_after_it_fails_the_search(bool pageIsRead)
+    {
+        var failure = KohaFailure.Unavailable();
+        var koha = new FakeTitleKoha { Failures = { ["searchTitles"] = failure } };
+        if (pageIsRead)
+        {
+            koha.SearchResults.Enqueue(Titles(Title(9)));
+        }
+
+        Assert.Same(failure, await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, "", 1, 1)));
+        Assert.Equal(pageIsRead ? 2 : 1, koha.Searches.Count);
+    }
+
+    [Fact]
+    public async Task When_the_titles_fail_the_search_waits_for_the_reserved_copies_so_that_their_failure_is_observed()
+    {
+        var titlesFailure = KohaFailure.Unavailable();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var koha = new FakeTitleKoha
+        {
+            BeforeReservedCopiesAnswer = _ => release.Task,
+            Failures = { ["searchTitles"] = titlesFailure, ["listReservedCopies"] = KohaFailure.Unavailable() },
+        };
+
+        var search = ExecuteAsync(koha, "", 1, 20);
+
+        // The fake fails the titles at once, so a search that did not wait would have ended here.
+        Assert.False(search.IsCompleted);
+        release.SetResult();
+        Assert.Same(
+            titlesFailure,
+            await Assert.ThrowsAsync<KohaFailedException>(() => search.WaitAsync(Limit, TestContext.Current.CancellationToken)));
+    }
+
+    [Fact]
+    public async Task Cancellation_by_the_caller_stops_both_reads_and_leaves_the_search_as_cancellation()
+    {
+        using var caller = new CancellationTokenSource();
+        var koha = new FakeTitleKoha
+        {
+            BeforeSearchAnswer = token => Task.Delay(Timeout.Infinite, token),
+            BeforeReservedCopiesAnswer = token => Task.Delay(Timeout.Infinite, token),
+        };
+
+        var search = UseCase(koha).ExecuteAsync(new SearchTitlesRequest("", 1, 20), caller.Token);
+        Assert.False(search.IsCompleted);
+        await caller.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => search.WaitAsync(Limit, TestContext.Current.CancellationToken));
+        Assert.True(search.IsCanceled);
     }
 
     [Fact]
@@ -249,7 +341,7 @@ public sealed class SearchTitlesUseCaseTests
 
         Assert.True(result.Value!.HasMore);
         Assert.Equal(["9", "8"], result.Value.Titles.Select(title => title.Id));
-        Assert.Equal(["listMaterialTypes", "searchTitlesAdvanced", "searchTitlesAdvanced", "listReservations"], koha.Calls);
+        Assert.Equal(["listReservedCopies", "listMaterialTypes", "searchTitlesAdvanced", "searchTitlesAdvanced"], koha.Calls);
         Assert.Empty(koha.Searches);
         Assert.Equal([(3, 2), (7, 1)], koha.AdvancedSearches.Select(call => (call.Page.Number, call.Page.Size)));
         Assert.Same(koha.AdvancedSearches[0].Search, koha.AdvancedSearches[1].Search);
@@ -329,9 +421,9 @@ public sealed class SearchTitlesUseCaseTests
                 "searchList Series poets little 1/100",
                 "searchList Tags o 1/100",
                 "searchList Sources FAIR 1/100",
+                "listReservedCopies",
                 "listMaterialTypes",
                 "searchTitlesAdvanced",
-                "listReservations",
             ],
             koha.Calls);
         var search = Assert.Single(koha.AdvancedSearches).Search;

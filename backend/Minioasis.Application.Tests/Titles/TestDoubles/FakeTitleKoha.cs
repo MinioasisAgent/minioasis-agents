@@ -3,8 +3,6 @@ using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Items.Responses;
-using Minioasis.Application.Reservations.Abstractions;
-using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Titles.Abstractions;
@@ -16,8 +14,8 @@ namespace Minioasis.Application.Tests.Titles.TestDoubles;
 
 /// <summary>
 /// The gateways of the title capability, the item gateway that removing a copy reads, and the catalogue list gateways
-/// that read entries by number and search a list (brief 032), and the read of every current reservation (brief 010, rule
-/// 7), answering with what the test sets and recording each call.
+/// that read entries by number and search a list (brief 032), and the read of the copies that reservations name (brief
+/// 010, rule 7), answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleKoha :
     IListMaterialTypesGateway,
@@ -32,13 +30,16 @@ internal sealed class FakeTitleKoha :
     IGetItemGateway,
     IReadCatalogueEntriesGateway,
     ISearchCatalogueListGateway,
-    IListReservationsToFetchGateway
+    IListReservedCopiesGateway
 {
     public IReadOnlyList<CatalogueValue> MaterialTypes { get; set; } = [new("BK", "Book"), new("MAG", "Magazine")];
 
     public TitleId AddedTitleId { get; set; } = Title(42);
 
-    /// <summary>The answers to the searches, in order. A search after the last one is answered with no titles.</summary>
+    /// <summary>
+    /// The answers to the searches, in order. A search after the last one is answered with no titles, or with the failure
+    /// that <see cref="Failures"/> gives.
+    /// </summary>
     public Queue<IReadOnlyList<FoundTitle>> SearchResults { get; } = new();
 
     /// <summary>The search and the page of every search, in order.</summary>
@@ -47,11 +48,17 @@ internal sealed class FakeTitleKoha :
     /// <summary>The advanced searches of brief 025, in the order in which they were read.</summary>
     public List<(TitleAdvancedSearch Search, ListPage Page)> AdvancedSearches { get; } = [];
 
-    /// <summary>Every current reservation, of every title.</summary>
-    public IReadOnlyList<ReservationWithPatron> Reservations { get; set; } = [];
+    /// <summary>The item numbers of the copies that current reservations name.</summary>
+    public IReadOnlySet<int> ReservedCopies { get; set; } = new HashSet<int>();
 
-    /// <summary>When set, the read of the reservations throws this failure.</summary>
-    public KohaFailedException? ReservationsFailure
+    /// <summary>When set, a text search is recorded, then waits for this task before it answers or fails.</summary>
+    public Func<CancellationToken, Task>? BeforeSearchAnswer
+    {
+        get; set;
+    }
+
+    /// <summary>When set, the read of the reserved copies is recorded, then waits for this task before it answers or fails.</summary>
+    public Func<CancellationToken, Task>? BeforeReservedCopiesAnswer
     {
         get; set;
     }
@@ -106,7 +113,10 @@ internal sealed class FakeTitleKoha :
     /// <summary>Every call, by name; a call that sets a copy's material type also names the copy and the type.</summary>
     public List<string> Calls { get; } = [];
 
-    /// <summary>The writes of a title or of a copy's material type, by their names in <see cref="Calls"/>, that throw the failure given.</summary>
+    /// <summary>
+    /// The writes of a title or of a copy's material type, the text searches, and the read of the reserved copies, by
+    /// their names in <see cref="Calls"/>, that throw the failure given.
+    /// </summary>
     public Dictionary<string, KohaFailedException> Failures { get; } = [];
 
     public TitleRecord? UpdatedRecord
@@ -150,11 +160,18 @@ internal sealed class FakeTitleKoha :
         return Task.FromResult(AddedTitleId);
     }
 
-    public Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken)
     {
         Calls.Add("searchTitles");
         Searches.Add((search, page));
-        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : []);
+        await (BeforeSearchAnswer?.Invoke(cancellationToken) ?? Task.CompletedTask);
+        if (SearchResults.TryDequeue(out var result))
+        {
+            return result;
+        }
+
+        await Answer("searchTitles");
+        return [];
     }
 
     public Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken)
@@ -164,12 +181,12 @@ internal sealed class FakeTitleKoha :
         return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : []);
     }
 
-    public Task<IReadOnlyList<ReservationWithPatron>> ListReservationsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<int>> ListReservedCopiesAsync(CancellationToken cancellationToken)
     {
-        Calls.Add("listReservations");
-        return ReservationsFailure is { } failure
-            ? Task.FromException<IReadOnlyList<ReservationWithPatron>>(failure)
-            : Task.FromResult(Reservations);
+        Calls.Add("listReservedCopies");
+        await (BeforeReservedCopiesAnswer?.Invoke(cancellationToken) ?? Task.CompletedTask);
+        await Answer("listReservedCopies");
+        return ReservedCopies;
     }
 
     public Task<TitleWithCopies?> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)

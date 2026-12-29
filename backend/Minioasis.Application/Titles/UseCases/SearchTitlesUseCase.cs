@@ -1,6 +1,4 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
-using Minioasis.Application.Reservations.Abstractions;
-using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
@@ -22,16 +20,18 @@ namespace Minioasis.Application.Titles.UseCases;
 /// matches no entry gives no titles, without the title search (brief 032, part 3, and decision 7).
 /// </summary>
 /// <remarks>
-/// The material types are read first, because each title's material type name comes from that list (rule 5). When a
-/// read fails, nothing is returned in part. The library system gives no total for its list of titles, so whether more
-/// titles follow is found by reading the first title of the next page (rule 4; EX-014). Every current reservation is read
-/// once for each search, because a copy that a reservation names is not on the shelf (rule 7).
+/// The material types are read before the titles, because each title's material type name comes from that list (rule 5).
+/// When a read fails, nothing is returned in part. The library system gives no total for its list of titles, so whether
+/// more titles follow is found by reading the first title of the next page (rule 4; EX-014). The copies that current
+/// reservations name are read once for each search, because such a copy is not on the shelf (rule 7). That read runs at the
+/// same time as the others, which follow each other, so that a search sends at most 2 requests at once. The test Koha
+/// answers only 2 at once (brief 010, rule 6).
 /// </remarks>
 public sealed class SearchTitlesUseCase(
     IListMaterialTypesGateway materialTypesGateway,
     ISearchCatalogueListGateway listGateway,
     ISearchTitlesGateway searchGateway,
-    IListReservationsToFetchGateway reservationsGateway) : IUseCase<SearchTitlesRequest, TitleSearchResponse>
+    IListReservedCopiesGateway reservedCopiesGateway) : IUseCase<SearchTitlesRequest, TitleSearchResponse>
 {
     public Task<ApplicationResult<TitleSearchResponse>> ExecuteAsync(
         SearchTitlesRequest request,
@@ -71,25 +71,18 @@ public sealed class SearchTitlesUseCase(
             }
         }
 
-        var materialTypes = await materialTypesGateway.ListMaterialTypesAsync(cancellationToken);
         Task<IReadOnlyList<FoundTitle>> ReadAsync(ListPage pageToRead) =>
             advanced is { IsEmpty: false }
                 ? searchGateway.SearchTitlesAsync(advanced, pageToRead, cancellationToken)
                 : searchGateway.SearchTitlesAsync(search!, pageToRead, cancellationToken);
 
-        // Rule 4: the first title after the page is page number page × pageSize + 1 with page size 1. When that number
-        // does not fit in a 32-bit signed integer, no title can follow, because the library system numbers its titles
-        // with such an integer.
-        var found = await ReadAsync(page);
-        var nextNumber = ((long)page.Number * page.Size) + 1;
-        var hasMore = found.Count >= page.Size
-            && nextNumber <= int.MaxValue
-            && ListPage.TryCreate((int)nextNumber, 1, out var next)
-            && (await ReadAsync(next)).Count > 0;
+        var reservedCopiesRead = countOnShelf ? reservedCopiesGateway.ListReservedCopiesAsync(cancellationToken) : null;
+        var titlesRead = ReadTitlesAsync(ReadAsync, page, cancellationToken);
 
-        List<StoredReservation>? reservations = countOnShelf
-            ? [.. (await reservationsGateway.ListReservationsAsync(cancellationToken)).Select(entry => entry.Reservation)]
-            : null;
+        // This waits for both reads, also when one of them fails, so that no failure stays unobserved.
+        await Task.WhenAll(titlesRead, reservedCopiesRead ?? Task.CompletedTask);
+        var (materialTypes, found, hasMore) = await titlesRead;
+        var reservedCopies = reservedCopiesRead is null ? null : await reservedCopiesRead;
 
         var names = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var materialType in materialTypes)
@@ -98,17 +91,39 @@ public sealed class SearchTitlesUseCase(
         }
 
         return ApplicationResult<TitleSearchResponse>.Success(
-            new TitleSearchResponse(hasMore, [.. found.Select(title => ToResponse(title, names, reservations))]));
+            new TitleSearchResponse(hasMore, [.. found.Select(title => ToResponse(title, names, reservedCopies))]));
+    }
+
+    /// <summary>
+    /// Reads the material types, then the titles of <paramref name="page"/>, then whether more titles follow (rule 4).
+    /// </summary>
+    private async Task<(IReadOnlyList<CatalogueValue> MaterialTypes, IReadOnlyList<FoundTitle> Found, bool HasMore)> ReadTitlesAsync(
+        Func<ListPage, Task<IReadOnlyList<FoundTitle>>> readAsync,
+        ListPage page,
+        CancellationToken cancellationToken)
+    {
+        var materialTypes = await materialTypesGateway.ListMaterialTypesAsync(cancellationToken);
+        var found = await readAsync(page);
+
+        // Rule 4: the first title after the page is page number page × pageSize + 1 with page size 1. When that number
+        // does not fit in a 32-bit signed integer, no title can follow, because the library system numbers its titles
+        // with such an integer.
+        var nextNumber = ((long)page.Number * page.Size) + 1;
+        var hasMore = found.Count >= page.Size
+            && nextNumber <= int.MaxValue
+            && ListPage.TryCreate((int)nextNumber, 1, out var next)
+            && (await readAsync(next)).Count > 0;
+        return (materialTypes, found, hasMore);
     }
 
     /// <summary>
     /// One title of the page, with the checkouts of its copies together (brief 027, rule 3), and with the number of its
-    /// copies on the shelf (rule 7) when <paramref name="reservations"/> is given.
+    /// copies on the shelf (rule 7) when <paramref name="reservedCopies"/> is given.
     /// </summary>
     private static TitleListEntryResponse ToResponse(
         FoundTitle title,
         Dictionary<string, string?> names,
-        List<StoredReservation>? reservations)
+        IReadOnlySet<int>? reservedCopies)
     {
         var checkouts = CheckoutSummary.OfTitle(title.Copies.Select(copy => copy.Checkouts));
         return new(
@@ -118,7 +133,9 @@ public sealed class SearchTitlesUseCase(
             title.Isbn,
             title.MaterialTypeCode is { } code ? ListRules.NameOrCode(names.GetValueOrDefault(code), code) : null,
             title.Copies.Count,
-            reservations is null ? null : title.Copies.Count(copy => ReservationRules.IsOnShelf(copy.Copy, reservations)),
+            reservedCopies is null
+                ? null
+                : title.Copies.Count(copy => ReservationRules.IsOnShelf(copy.Copy, reservedCopies.Contains(copy.Copy.ItemId.Value))),
             title.LastModified,
             checkouts.Count,
             checkouts.LastDate);
