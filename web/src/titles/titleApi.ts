@@ -1,4 +1,5 @@
 import { api } from "@/api/api";
+import type { ApiClient } from "@/api/client";
 import { settle, type Outcome } from "@/api/settle";
 import {
   type AddedCopy,
@@ -9,6 +10,7 @@ import {
   type TitleCount,
   type TitleCountRequest,
   type TitleCreated,
+  type TitleOfCopy,
   type TitleRecord,
   type TitleSearch,
   type TitleSearchResult,
@@ -72,6 +74,20 @@ export function countTitles(
 ): Promise<Outcome<TitleCount>> {
   return settle(() =>
     api.POST("/api/v1/titles/count", { body: search, signal }),
+  );
+}
+
+/** Finds the title of the copy that has the whole barcode `barcode` (brief 059, part 3). */
+export function findTitleByBarcode(
+  barcode: string,
+  signal: AbortSignal,
+  client: ApiClient = api,
+): Promise<Outcome<TitleOfCopy>> {
+  return settle(() =>
+    client.POST("/api/v1/titles/find-by-barcode", {
+      body: { barcode },
+      signal,
+    }),
   );
 }
 

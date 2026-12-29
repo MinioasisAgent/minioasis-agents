@@ -130,12 +130,13 @@ export function TitleCover({
 
 /**
  * The 180 × 240 pixel box of the standard image, the size of the portrait on
- * the patron's page (step 1, and brief 039, part 2, step 8). The whole cover
+ * the patron's page (step 1, and brief 039, part 2, step 8). The page "Batch
+ * upload covers" uses it too (brief 059, part 2, step 6). The whole cover
  * shows, shrunk to fit and never cropped. A photo is shown from an object URL
  * in memory. The box already holds the standard image, so enlarging it needs
  * no request.
  */
-function CoverBox({
+export function CoverBox({
   image,
   heading,
 }: {
