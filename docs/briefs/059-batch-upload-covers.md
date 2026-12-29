@@ -3,7 +3,7 @@
 
 # 059 — Batch upload of cover photos
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** normal. The feature writes nothing to Koha, so it is not risky. It is not small, because it adds a route, and one run stores many cover photos.
 - **Changes data in Koha:** no
 - **Related briefs:** 012 (cover photo: how the browser prepares a photo, and the routes that store and read a cover), 007 (how the backend finds a copy by its barcode), 052 (links to a title).
