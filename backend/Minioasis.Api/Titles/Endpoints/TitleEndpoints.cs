@@ -7,8 +7,8 @@ namespace Minioasis.Api.Titles.Endpoints;
 
 /// <summary>
 /// The two routes of brief 010, part 3, the five routes that remain of brief 013, part 3, the four of brief 014, part 3, and the
-/// two of brief 031, part 3, the one of brief 044, part 3, and the two of brief 055, part 3. The use cases' responses have
-/// the shapes of the contract's schemas.
+/// two of brief 031, part 3, the one of brief 044, part 3, the two of brief 055, part 3, and the one of brief 059, part 3.
+/// The use cases' responses have the shapes of the contract's schemas.
 /// </summary>
 internal static class TitleEndpoints
 {
@@ -19,6 +19,7 @@ internal static class TitleEndpoints
         endpoints.MapPost("/api/v1/titles", AddTitleAsync);
         endpoints.MapPost("/api/v1/titles/search", SearchTitlesAsync);
         endpoints.MapPost("/api/v1/titles/count", CountTitlesAsync);
+        endpoints.MapPost("/api/v1/titles/find-by-barcode", FindTitleByBarcodeAsync);
         endpoints.MapGet("/api/v1/titles/{id}", GetTitleAsync);
         endpoints.MapPost("/api/v1/titles/{id}/copies", AddCopyAsync);
         endpoints.MapPut("/api/v1/titles/{id}", UpdateTitleAsync);
@@ -70,6 +71,14 @@ internal static class TitleEndpoints
     private static async Task<IResult> CountTitlesAsync(
         CountTitlesRequest request,
         CountTitlesUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
+
+    private static async Task<IResult> FindTitleByBarcodeAsync(
+        FindTitleByBarcodeRequest request,
+        FindTitleByBarcodeUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>

@@ -10,7 +10,8 @@ namespace Minioasis.Koha.Loans.Adapters;
 
 /// <summary>
 /// Finds an item by its exact barcode with <c>listItems</c> in <c>contracts/items.openapi.json</c>, as checking out a
-/// book (brief 007, rule 3) and renewing a loan by barcode (brief 021, rule 3) do (EX-001).
+/// book (brief 007, rule 3), renewing a loan by barcode (brief 021, rule 3), and finding a title by barcode (brief 059,
+/// rule 2) do (EX-001).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, which cannot send <c>x-koha-embed</c>
