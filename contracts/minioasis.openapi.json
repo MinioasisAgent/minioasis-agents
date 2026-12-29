@@ -11638,6 +11638,7 @@
           "isbn",
           "materialTypeName",
           "copyCount",
+          "onShelfCount",
           "lastModified",
           "checkoutCount",
           "lastCheckout"
@@ -11679,6 +11680,11 @@
             "type": "integer",
             "minimum": 0,
             "description": "The number of the title's items in Koha."
+          },
+            "onShelfCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The number of the title's items that are on the shelf (brief 010, part 3, rule 7): the item can be lent, has no checked_out_date, and no hold names it."
           },
           "lastModified": {
             "type": [
