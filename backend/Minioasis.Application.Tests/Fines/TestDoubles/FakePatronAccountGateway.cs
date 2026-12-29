@@ -72,6 +72,12 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
         get; private set;
     }
 
+    /// <summary>The reason that the last waiver carried (brief 022, rule 5).</summary>
+    public string? WaiverReason
+    {
+        get; private set;
+    }
+
     /// <summary>An account whose balance is what is owed minus the credit, unless the test names it.</summary>
     public static PatronAccount AccountOf(decimal owed, decimal credit, decimal? balance = null, IReadOnlyList<OwedCharge>? owedCharges = null) =>
         new(owed, credit, balance ?? owed - credit, owedCharges ?? []);
@@ -138,10 +144,11 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
         return Record("pay charges", patronId, true);
     }
 
-    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken)
+    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, string reason, CancellationToken cancellationToken)
     {
         LastChargeId = chargeId;
         WrittenAmount = amount;
+        WaiverReason = reason;
         return Record("waive", patronId, true);
     }
 

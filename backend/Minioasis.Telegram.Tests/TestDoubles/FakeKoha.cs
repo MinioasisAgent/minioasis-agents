@@ -326,7 +326,7 @@ internal sealed class FakeKoha :
         CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken) =>
+    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, string reason, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     public Task<StoredMembership?> ReadMembershipAsync(PatronId patronId, CancellationToken cancellationToken) =>

@@ -29,13 +29,19 @@ test("a payment sends the amount on the button, and a 204 is a success (rule 4)"
   );
 });
 
-test("a waiver names the charge and sends no body (rule 5)", async () => {
+test("a waiver names the charge and sends the reason (rule 5)", async () => {
   client.POST.mockResolvedValue(noContent());
 
-  expect(await waiveCharge("42", "71")).toEqual({ ok: true, data: undefined });
+  expect(await waiveCharge("42", "71", "Checked in on time.")).toEqual({
+    ok: true,
+    data: undefined,
+  });
   expect(client.POST).toHaveBeenCalledWith(
     "/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver",
-    { params: { path: { id: "42", chargeId: "71" } } },
+    {
+      params: { path: { id: "42", chargeId: "71" } },
+      body: { reason: "Checked in on time." },
+    },
   );
 });
 

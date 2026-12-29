@@ -11,6 +11,7 @@ import { PatronReservations } from "@/reservations/PatronReservations";
 import { TitleCopies } from "@/titles/TitleCopies";
 import { Dialog } from "@/components/ui/dialog";
 import {
+  canCarryOut,
   ConfirmByTyping,
   confirmWordLine,
   isConfirmWord,
@@ -86,6 +87,12 @@ test.each([
   ["yes", false],
 ])("the text %j is the word confirm: %s", (text, expected) => {
   expect(isConfirmWord(text)).toBe(expected);
+});
+
+test("the action needs the word, and no other field that still blocks it (brief 022, part 2, step 5)", () => {
+  expect(canCarryOut("confirm", undefined)).toBe(true);
+  expect(canCarryOut("confirm", "reason-line")).toBe(false);
+  expect(canCarryOut("", undefined)).toBe(false);
 });
 
 test("the dialog opens with an empty field below the line, and the action button disabled", () => {
@@ -213,8 +220,18 @@ test("waiving a charge asks staff to type confirm, and taking a payment does not
       }),
     );
 
-  expect(typedActions(dialog("waiver"))).toEqual(["Waive"]);
+  const waiver = dialog("waiver");
+  expect(typedActions(waiver)).toEqual(["Waive"]);
+  // The empty field "Reason" comes first, with its line, which also says why
+  // the button is disabled.
+  const line = /<p\b[^>]*id="([^"]+)"[^>]*>Type the reason\.<\/p>/.exec(waiver);
+  expect(line).not.toBeNull();
+  expect(line?.index).toBeLessThan(waiver.indexOf(confirmWordLine));
+  const waive = buttonTag(waiver, "Waive") ?? "";
+  expect(waive).toMatch(/\sdisabled[=\s>]/);
+  expect(waive).toContain(line?.[1] ?? "-");
   const payment = dialog("payment");
   expect(payment).not.toContain(confirmWordLine);
+  expect(payment).not.toContain("Type the reason.");
   expect(buttonTag(payment, "Record payment")).not.toMatch(/\sdisabled[=\s>]/);
 });

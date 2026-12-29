@@ -56,7 +56,7 @@ internal sealed class FakeStandingGateways : IPatronAccountGateway, IListPatronC
         CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken) =>
+    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, string reason, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 }
 

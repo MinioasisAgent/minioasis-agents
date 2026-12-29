@@ -7,4 +7,5 @@ namespace Minioasis.Application.Fines.Models;
 /// <param name="Date">When the library system recorded the credit, at its own offset from UTC.</param>
 /// <param name="CreditType">Koha's credit type, such as <c>PAYMENT</c>, or <c>null</c> when Koha sends none.</param>
 /// <param name="Amount">The amount of the credit as a positive number, not rounded.</param>
-public sealed record AccountCredit(int Id, DateTimeOffset Date, string? CreditType, decimal Amount);
+/// <param name="Note">Koha's internal note of the credit as Koha holds it, or <c>null</c> when Koha sends none.</param>
+public sealed record AccountCredit(int Id, DateTimeOffset Date, string? CreditType, decimal Amount, string? Note);

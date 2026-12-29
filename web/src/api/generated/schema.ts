@@ -975,7 +975,7 @@ export interface paths {
         put?: never;
         /**
          * Waive one whole charge
-         * @description Brief 022, rules 3, 5, and 6, and brief 037, rule 3. Reads the account and the charge, refuses the charge when it is still on loan (brief 037, rule 2), then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.
+         * @description Brief 022, rules 3, 5, and 6, and brief 037, rule 3. Reads the account and the charge, refuses the charge when it is still on loan (brief 037, rule 2), then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only, with the reason as Koha's note of the credit. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.
          */
         post: operations["waiveCharge"];
         delete?: never;
@@ -2112,12 +2112,19 @@ export interface components {
             kind: "payment" | "waiver" | "other";
             /** @description The amount of the credit, as a positive number. Rounded to two decimal places. */
             amount: number;
+            /** @description The reason of a waiver: Koha's note of the credit, trimmed, or null when it is empty. Always null for a credit that is not a waiver (brief 022, rule 8). */
+            reason: string | null;
         };
         /** @description One page of a patron's payments, waivers, and other credits (brief 022, step 9). */
         CreditPage: {
             /** @description The number of all credits of the patron, from Koha's X-Total-Count header. */
             total: number;
             credits: components["schemas"]["Credit"][];
+        };
+        /** @description The reason that staff typed for a waiver (brief 022, rule 5). */
+        ChargeWaiver: {
+            /** @description Why the charge is waived. After trimming, it has 1 to 200 characters. Koha keeps it as the note of the credit. */
+            reason: string;
         };
         /** @description The amount that staff saw on the Pay button (brief 022, rule 4). */
         FinesPayment: {
@@ -8239,7 +8246,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "The book was checked in on time."
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChargeWaiver"];
+            };
+        };
         responses: {
             /** @description Koha recorded the waiver, and the charge owes nothing. */
             204: {
@@ -8248,7 +8264,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number. */
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number. invalid_request: the content type is not application/json, the body is not a JSON object, or reason is missing, not a string, or, after trimming, empty or longer than 200 characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8267,7 +8283,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "fines.invalid_identifier";
+                        code: "patrons.invalid_identifier" | "fines.invalid_identifier" | "invalid_request";
                     };
                 };
             };

@@ -5,6 +5,7 @@ import { dash } from "@/patrons/display";
 import type { Charge, PatronFines } from "./answers";
 import {
   chargeRows,
+  checkWaiverReason,
   creditRows,
   finesAnswerView,
   finesSummary,
@@ -184,6 +185,32 @@ describe("the dialogs (steps 3 and 5)", () => {
     expect(row && waiverQuestion(row)).toBe(
       "Waive 2.50 for Enrolment fee? The patron will not have to pay it.",
     );
+  });
+
+  test.each(["", "   "])("the reason %j is still to be typed", (text) => {
+    expect(checkWaiverReason(text)).toEqual({
+      reason: undefined,
+      line: "Type the reason.",
+      tooLong: false,
+    });
+  });
+
+  test("a reason of 1 to 200 characters is sent without the spaces around it", () => {
+    const longest = "a".repeat(200);
+
+    expect(checkWaiverReason(" x ")).toEqual({ reason: "x", tooLong: false });
+    expect(checkWaiverReason(` ${longest} `)).toEqual({
+      reason: longest,
+      tooLong: false,
+    });
+  });
+
+  test("a reason above 200 characters is too long", () => {
+    expect(checkWaiverReason("a".repeat(201))).toEqual({
+      reason: undefined,
+      line: "Type at most 200 characters.",
+      tooLong: true,
+    });
   });
 });
 
@@ -366,7 +393,7 @@ describe("the tables (steps 8 and 9)", () => {
     expect(chargeRows([{ ...charge, kind }])[0]?.charge).toBe(label);
   });
 
-  test("credits show their date and time, kind, and amount (brief 034, step 6)", () => {
+  test("credits show their date and time, kind, amount, and reason, or a dash without one (brief 034, step 6)", () => {
     expect(
       creditRows([
         {
@@ -374,28 +401,58 @@ describe("the tables (steps 8 and 9)", () => {
           date: "2026-12-11T10:20:00+08:00",
           kind: "payment",
           amount: 5,
+          reason: null,
         },
         {
           id: "81",
           date: "2026-12-10T09:00:00+08:00",
           kind: "waiver",
           amount: 1,
+          reason: "Checked in on time.",
+        },
+        {
+          id: "83",
+          date: "2026-12-10T08:00:00+08:00",
+          kind: "waiver",
+          amount: 3,
+          reason: null,
         },
         {
           id: "82",
           date: "2026-12-09T09:00:00+08:00",
           kind: "other",
           amount: 2,
+          reason: null,
         },
       ]),
     ).toEqual([
-      { id: "80", date: "2026-12-11 10:20", kind: "Payment", amount: "5.00" },
-      { id: "81", date: "2026-12-10 09:00", kind: "Waiver", amount: "1.00" },
+      {
+        id: "80",
+        date: "2026-12-11 10:20",
+        kind: "Payment",
+        amount: "5.00",
+        reason: dash,
+      },
+      {
+        id: "81",
+        date: "2026-12-10 09:00",
+        kind: "Waiver",
+        amount: "1.00",
+        reason: "Checked in on time.",
+      },
+      {
+        id: "83",
+        date: "2026-12-10 08:00",
+        kind: "Waiver",
+        amount: "3.00",
+        reason: dash,
+      },
       {
         id: "82",
         date: "2026-12-09 09:00",
         kind: "Other credit",
         amount: "2.00",
+        reason: dash,
       },
     ]);
   });

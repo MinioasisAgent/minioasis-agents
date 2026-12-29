@@ -9,6 +9,7 @@ import {
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
+import { RequiredMark } from "@/components/FormParts";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
@@ -23,6 +24,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { shownData } from "@/lib/load";
 import { useHolds } from "@/lib/holds";
@@ -38,6 +41,7 @@ import {
 import {
   chargeRows,
   chargesTotalLine,
+  checkWaiverReason,
   creditRows,
   creditsTotalLine,
   finesAnswerView,
@@ -171,7 +175,8 @@ export function FinesTab({
   const summary = finesSummary(fines);
   const afterReturn = paidAfterReturnLine(fines);
 
-  async function confirm() {
+  /** `reason` is the trimmed reason of a waiver; a payment has none. */
+  async function confirm(reason: string) {
     if (runningNow.current || confirming === undefined) {
       return;
     }
@@ -181,7 +186,7 @@ export function FinesTab({
     const outcome =
       action.kind === "payment"
         ? await payFines(patronId, action.amount)
-        : await waiveCharge(patronId, action.chargeId);
+        : await waiveCharge(patronId, action.chargeId, reason);
     runningNow.current = false;
     setRunning(false);
     setConfirming(undefined);
@@ -263,7 +268,7 @@ export function FinesTab({
           question={confirming.question}
           kind={confirming.action.kind}
           running={running}
-          onConfirm={() => void confirm()}
+          onConfirm={(reason) => void confirm(reason)}
           onCancel={() => {
             if (!runningNow.current) {
               setConfirming(undefined);
@@ -305,9 +310,10 @@ function AnswerPanel({ answer }: { answer: FinesAnswerView }) {
 }
 
 /**
- * The dialogs "Take payment" and "Waive charge" (steps 3 and 5). Staff
- * confirm a waiver by typing "confirm" (brief 014, part 2, step 7); a payment
- * keeps the plain question. While the request runs, the dialog says what is
+ * The dialogs "Take payment" and "Waive charge" (steps 3 and 5). Staff give
+ * the reason of a waiver and confirm it by typing "confirm" (brief 014, part
+ * 2, step 7); a payment keeps the plain question. `onConfirm` gets the
+ * trimmed reason, which is empty for a payment. While the request runs, the dialog says what is
  * happening, cannot be closed, and ignores a further press (FE-007).
  */
 export function ConfirmDialog({
@@ -322,7 +328,7 @@ export function ConfirmDialog({
   question: string;
   kind: FinesAction["kind"];
   running: boolean;
-  onConfirm: () => void;
+  onConfirm: (reason: string) => void;
   onCancel: () => void;
 }) {
   const status = (
@@ -346,23 +352,89 @@ export function ConfirmDialog({
           <DialogDescription>{question}</DialogDescription>
         </DialogHeader>
         {kind === "waiver" ? (
-          <ConfirmByTyping
-            actionLabel="Waive"
-            cancelDisabled={running}
-            status={status}
-            onConfirm={onConfirm}
-          />
+          <WaiverForm running={running} status={status} onWaive={onConfirm} />
         ) : (
           <DialogFooter className="items-center">
             {status}
             <Button variant="outline" disabled={running} onClick={onCancel}>
               Cancel
             </Button>
-            <Button onClick={onConfirm}>Record payment</Button>
+            <Button
+              onClick={() => {
+                onConfirm("");
+              }}
+            >
+              Record payment
+            </Button>
           </DialogFooter>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The fields and the buttons of the dialog "Waive charge" (step 5). The
+ * dialog draws them anew each time it opens, so "Reason" starts empty.
+ */
+function WaiverForm({
+  running,
+  status,
+  onWaive,
+}: {
+  running: boolean;
+  status: ReactNode;
+  onWaive: (reason: string) => void;
+}) {
+  const fieldId = useId();
+  const lineId = `${fieldId}-line`;
+  const [text, setText] = useState("");
+  const { reason, line, tooLong } = checkWaiverReason(text);
+
+  return (
+    <ConfirmByTyping
+      actionLabel="Waive"
+      cancelDisabled={running}
+      status={status}
+      blockedBy={line === undefined ? undefined : lineId}
+      onConfirm={() => {
+        if (reason !== undefined) {
+          onWaive(reason);
+        }
+      }}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={fieldId}>
+          Reason
+          <RequiredMark />
+        </Label>
+        <Input
+          id={fieldId}
+          type="text"
+          autoComplete="off"
+          aria-required
+          aria-invalid={tooLong}
+          aria-describedby={line === undefined ? undefined : lineId}
+          readOnly={running}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+        />
+        {line !== undefined && (
+          <p
+            id={lineId}
+            className={
+              tooLong
+                ? "text-small text-destructive"
+                : "text-small text-muted-foreground"
+            }
+          >
+            {line}
+          </p>
+        )}
+      </div>
+    </ConfirmByTyping>
   );
 }
 
@@ -530,6 +602,7 @@ const creditColumns: TableColumn[] = [
   { key: "date", header: "Date" },
   { key: "kind", header: "Kind" },
   { key: "amount", header: "Amount", className: "text-right" },
+  { key: "reason", header: "Reason" },
 ];
 
 /** "Payments and waivers" (step 9). */
@@ -577,6 +650,7 @@ function CreditsSection({
                 <TableCell className="text-right tabular-nums">
                   {row.amount}
                 </TableCell>
+                <TableCell>{row.reason}</TableCell>
               </TableRow>
             ))}
           </TableBody>

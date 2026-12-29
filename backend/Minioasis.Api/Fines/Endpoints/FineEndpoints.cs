@@ -63,9 +63,10 @@ internal static class FineEndpoints
     private static async Task<IResult> WaiveChargeAsync(
         string id,
         string chargeId,
+        WaiveChargeRequestBody body,
         WaiveChargeUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        mapper.MapNoContent(await useCase.ExecuteAsync(new WaiveChargeRequest(id, chargeId), cancellationToken), context);
+        mapper.MapNoContent(await useCase.ExecuteAsync(new WaiveChargeRequest(id, chargeId, body.Reason), cancellationToken), context);
 }
