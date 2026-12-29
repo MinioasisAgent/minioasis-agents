@@ -6,6 +6,7 @@
 - **Status:** built
 - **Size:** normal. The feature writes nothing to Koha, so it is not risky. It is not small, because it adds a route, and one run stores many cover photos.
 - **Changes data in Koha:** no
+- **Changed on 2026-12-29:** the page uses the whole width, the result is shown as four number tiles, and one card shows one title that already has a cover at a time, with both photos side by side (part 2, steps 5 and 6; decision 11). The API and the rules do not change.
 - **Related briefs:** 012 (cover photo: how the browser prepares a photo, and the routes that store and read a cover), 007 (how the backend finds a copy by its barcode), 052 (links to a title).
 
 ## 1. Goal
@@ -17,30 +18,32 @@ Staff can upload the cover photos of many titles in one go, so that they do not 
 A **photo** here is one file that staff chose. A photo's **barcode** is its file name without the extension: the photo `30001.jpg` has the barcode `30001`.
 
 1. **A new sidebar entry,** "Batch upload covers", is the last entry of the group "Catalogue", below "Add title". The page, at `/batch-covers`, has the heading "Batch upload covers", the line "Name each photo after the barcode of a copy, for example 30001.jpg.", and the button "Choose photos".
-2. **"Choose photos"** opens the browser's file dialog for JPEG, PNG, and WebP files, and staff can choose many files at once. The page then shows "{N} photos chosen" and the button "Upload". For one photo the text is "1 photo chosen". Choosing again replaces the earlier choice. Choosing photos after a run starts a new batch: the result, the table "Failed photos", and the rows that still wait are removed. Nothing is sent until staff press "Upload".
+2. **"Choose photos"** opens the browser's file dialog for JPEG, PNG, and WebP files, and staff can choose many files at once. The page then shows "{N} photos chosen" and the button "Upload". For one photo the text is "1 photo chosen". Choosing again replaces the earlier choice. Choosing photos after a run starts a new batch: the result, the table "Failed photos", and the photos that still wait are removed. Nothing is sent until staff press "Upload".
 3. **"Upload"** starts the run. The page handles one photo at a time, in the order of the file names. For each photo it:
    1. finds the title of the copy that has the photo's barcode;
    2. reads the title's current cover;
    3. prepares the photo as brief 012, part 2, step 3, describes;
-   4. stores the photo as the title's cover, if the title has no cover. If the title already has a cover, the page stores nothing and puts the photo in the list of step 6.
+   4. stores the photo as the title's cover, if the title has no cover. If the title already has a cover, the page stores nothing and lets the photo wait for the choice of step 6.
 4. **While the run goes on,** the page shows "Uploading photo {n} of {N}…" and the numbers of step 5, which grow with each photo. "Choose photos" and "Upload" are disabled. The button "Stop" ends the run after the photo in hand. The photos that were not reached are then counted in the line "Not uploaded: {R}", and the page shows the button "Upload the rest", which continues with them.
-5. **The result** stays on the page after the run, in these lines. A percentage is a share of all {N} photos, with one decimal place.
-   - "Photos: {N}"
-   - "Uploaded: {U} ({U%})"
-   - "Failed: {F} ({F%})"
-   - "Waiting for your choice: {W}". This line shows only while {W} is not 0.
-   - "Current cover kept: {K}". This line shows only when {K} is not 0. It counts the photos for which staff kept the current cover (step 6).
-   - "Not uploaded: {R}". This line shows only after "Stop", while {R} is not 0 (step 4).
+5. **The result** stays on the page after the run, in four tiles beside each other, as wide as the page together. Each tile has a label and a large number. A percentage is a share of all {N} photos, with one decimal place.
+   - "Photos": {N}.
+   - "Uploaded": {U}, in green, followed by "({U%})".
+   - "Failed": {F}, in red, followed by "({F%})".
+   - "Waiting for your choice": {W}, in amber. Below the number, the small line "Current cover kept: {K}" counts the photos for which staff kept the current cover (step 6).
 
-   For example: "Photos: 340", "Uploaded: 318 (93.5%)", "Failed: 10 (2.9%)", "Waiting for your choice: 12".
-6. **A title that already has a cover: staff choose.** Under the result, the list "These titles already have a cover" has one row for each such photo. A row shows the file name, the title's name as a link to its page (brief 052), and the two photos side by side: "Current cover", the title's stored standard image, and "New photo", the standard image that the browser prepared. Both can be enlarged as brief 012, part 2, step 8, describes. Each row has two buttons:
-   - **"Keep current cover"** stores nothing. The row goes, and the photo counts as "Current cover kept".
-   - **"Use new photo"** stores the new photo in place of the current cover. While it is stored, the button shows "Saving photo…" and both buttons ignore presses. On success the row goes, and the photo counts as "Uploaded". On failure the row stays, with the last reason of step 7 in red under the photos, and staff can press either button again.
+   Below the tiles, the line "Not uploaded: {R}" shows only after "Stop", while {R} is not 0 (step 4).
 
-   Above the list, the button **"Keep all current covers"** answers every row that waits at that moment with "Keep current cover". A row whose title has no name in Koha shows "Title {number}" as the link. The list and the table of step 7 are shown whole, without paging.
+   For example: "Photos" 340, "Uploaded" 318 (93.5%), "Failed" 10 (2.9%), "Waiting for your choice" 12.
+6. **A title that already has a cover: staff choose, one title at a time.** Under the result, one card with the heading "This title already has a cover" shows one waiting photo. The card is as wide as the page, and it shows only while {W} is not 0.
+   - At the top right, the card shows "{i} of {W}" between the buttons "Previous title" and "Next title", which are arrows. They show the waiting photo before or after the one in view, in the order of the file names. After the last photo, "Next title" shows the first one, and before the first, "Previous title" shows the last one.
+   - The card shows the title's name as a link to its page (brief 052), and the file name below it. A title that has no name in Koha shows "Title {number}" as the link.
+   - The two photos are side by side in the card: "Current cover" on the left, the title's stored standard image, and "New photo" on the right, the standard image that the browser prepared. Each is shown up to 360 pixels wide, and each can be enlarged as brief 012, part 2, step 8, describes.
+   - **"Keep current cover"**, below the current cover, stores nothing. The photo counts as "Current cover kept", and the card shows the next waiting photo.
+   - **"Use new photo"**, below the new photo, stores the new photo in place of the current cover. While it is stored, the button shows "Saving photo…", and the two buttons, the arrows, and "Keep all current covers" ignore presses. On success the photo counts as "Uploaded", and the card shows the next waiting photo. On failure the card keeps the photo in view, with the last reason of step 7 in red under the photos, and staff can press either button again.
+   - **"Keep all current covers"**, at the bottom right of the card, answers every photo that waits at that moment with "Keep current cover".
 
-   Staff may answer the rows in any order, also while the run goes on. Two photos of one batch can belong to the same title, for example the barcodes of two copies of it. The first is stored, and the second then appears in this list.
-7. **Failed photos.** Under that list, the table "Failed photos" has the columns "File" and "Reason", one row for each failed photo. A failed photo never stops the run. The reasons are:
+   Staff may answer while the run goes on. A photo that starts to wait during the run joins the end of the waiting photos, and the photo in view stays in view. Two photos of one batch can belong to the same title, for example the barcodes of two copies of it. The first is stored, and the second then waits, with the first as its "Current cover". The table of step 7 is shown whole, without paging.
+7. **Failed photos.** Under that card, the table "Failed photos" has the columns "File" and "Reason", one row for each failed photo. A failed photo never stops the run. The reasons are:
 
    | Situation | Reason |
    | --- | --- |
@@ -53,7 +56,7 @@ A **photo** here is one file that staff chose. A photo's **barcode** is its file
 
    When no run goes on and the table holds a photo with the last reason, the button "Try the failed photos again" shows above the table. It runs those photos again, as step 3 describes, and the numbers follow.
 8. **When the staff sign-in ends** during the run, the page reloads, as every page does (`FE-004`). The result and the waiting choices are lost. After signing in again, staff choose the photos again.
-9. **Leaving the page** ends the run and forgets the result and the waiting choices. Covers already stored stay. Running the same photos again is safe: a photo whose title now has a cover appears in the list of step 6, where "Keep all current covers" answers all of them at once.
+9. **Leaving the page** ends the run and forgets the result and the waiting choices. Covers already stored stay. Running the same photos again is safe: a photo whose title now has a cover waits in the card of step 6, where "Keep all current covers" answers all of them at once.
 
 ## 3. The API and the rules
 
@@ -86,7 +89,7 @@ The page also uses two existing routes of brief 012, unchanged: `getTitleCoverSt
 
 4. A photo's barcode is its file name up to, and without, the last full stop, with the white space around it removed. A file name without a full stop is the barcode as it is. A barcode that is empty or longer than 32 characters fails without a request.
 5. The page handles one photo at a time, in the order of the file names, and a failed photo does not stop the run.
-6. The page stores a photo by itself only after `getTitleCoverStandard` answered 404 `covers.not_found` for its title. After a 200 answer, the photo waits in the list of step 6, and only "Use new photo" stores it. Any other answer, and any answer of `findTitleByBarcode` or `putTitleCover` that this brief does not name, fails the photo with the last reason of step 7.
+6. The page stores a photo by itself only after `getTitleCoverStandard` answered 404 `covers.not_found` for its title. After a 200 answer, the photo waits in the card of step 6, and only "Use new photo" stores it. Any other answer, and any answer of `findTitleByBarcode` or `putTitleCover` that this brief does not name, fails the photo with the last reason of step 7.
 7. {U}, {F}, {W}, {K}, and the photos not yet handled always add up to {N}. A percentage is the count divided by {N}, times 100, rounded to one decimal place.
 8. A 401 answer is handled as `FE-004` says (step 8).
 
@@ -104,8 +107,9 @@ tundx asked on 2026-12-29 for a batch upload of book covers in a new entry under
 6. **One photo at a time.** Reason: the order of the results is predictable, and Koha and the storage get one request at a time. Several at a time would be faster, and can be added if staff find a run too slow.
 7. **A barcode with a character that a file name cannot hold cannot be uploaded here.** Windows refuses `\ / : * ? " < > |` in a file name. Staff add the cover of such a copy's title on the title's page.
 8. **The table "Failed photos" shows the short reasons of step 7, not the backend's text and trace identifier.** This departs from `FE-002` for this table only. Reason: a table of many rows needs one short line for each, and "Try the failed photos again" is what staff do about a server failure.
-9. **"Keep all current covers" answers every waiting row at once.** Reason: when staff run the same photos a second time, every photo stored the first time waits with two identical photos, and one press clears them. No button stores every new photo at once, because replacing a cover is the choice that tundx wants staff to make with both photos in view.
+9. **"Keep all current covers" answers every waiting photo at once.** Reason: when staff run the same photos a second time, every photo stored the first time waits with two identical photos, and one press clears them. No button stores every new photo at once, because replacing a cover is the choice that tundx wants staff to make with both photos in view.
 10. **The result is not stored.** It lives on the page until staff leave it. Minioasis has no database (tundx, 2026-12-12), and the run can be repeated safely.
+11. **One card shows one waiting title at a time, with both standard photos side by side, and the result is four tiles** (tundx, 2026-12-29, after seeing the first build: "standard photo should be displayed in one card", "staff should be able to see one conflict at one time", and "widen the width of all cards"). The first build listed every waiting title in a row of its own, which made a long page of small photos. Consequence: staff answer the titles one after another, and the arrows let them skip a title and come back to it. The API and the rules do not change.
 
 **Out of scope:** choosing a folder or dragging files onto the page; a file named after an ISBN or a title's number; a button that replaces every current cover at once; a downloadable report; batch upload of patron portraits; removing covers in a batch.
 
