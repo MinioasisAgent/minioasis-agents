@@ -36,7 +36,7 @@ export function sameSearch(a: Search, b: Search): boolean {
 
 /**
  * What the list area shows:
- * - `waiting`: the table's headings and no row, before an answer arrives.
+ * - `waiting`: no row or card, before an answer arrives.
  * - `list`: one page of the list.
  * - `invalid`: a 400 answer, shown below the field.
  * - `failed`: any other failure, shown with "Try again".
@@ -62,7 +62,7 @@ export function searchListView<Result, List>(
 }
 
 /**
- * The state of the list area. While a load runs, the table keeps the rows of
+ * The state of the list area. While a load runs, the list keeps the rows of
  * the last page, so that it does not flicker while staff type.
  */
 export interface SearchListState<List> {

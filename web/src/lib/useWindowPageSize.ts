@@ -7,11 +7,12 @@ import { windowPageSize } from "./paging";
  * measures when the list opens, before the browser paints, again each time
  * the window's height changes, and again when `layout` changes, such as when
  * an advanced search's form takes the place of the simple field and moves
- * the list down. The page then decides whether the size changed.
+ * the list down. The page then decides whether the size changed. Without a
+ * `rowHeight`, it measures nothing.
  */
 export function useWindowPageSize(
   list: RefObject<HTMLElement | null>,
-  rowHeight: number,
+  rowHeight: number | undefined,
   onPageSize: (pageSize: number) => void,
   layout?: unknown,
 ): void {
@@ -22,7 +23,11 @@ export function useWindowPageSize(
 
     function measure() {
       const element = list.current;
-      if (element === null || window.innerHeight === height) {
+      if (
+        rowHeight === undefined ||
+        element === null ||
+        window.innerHeight === height
+      ) {
         return;
       }
       height = window.innerHeight;
