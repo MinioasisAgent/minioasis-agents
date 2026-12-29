@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-29
 
 # 010 — Titles list
 
 - **Status:** built
 - **Size:** small. The feature only reads from Koha, and a mistake shows a wrong list, which staff can load again.
 - **Changes data in Koha:** no
+- **Changed on 2026-12-29:** the list shows one card for each title in place of a table row, each card says how many copies are on the shelf, and a page holds 50 titles (part 2, steps 4 and 5; part 3, rule 7; decisions 5 to 7). The change only reads from Koha.
 - **Related:** Built last, after brief 019. It is the "Find a book" that briefs 012 and 013 wait for. It removes "Recently added titles" of brief 013, part 2, step 3. It follows `FE-008` and `EX-014`.
 
 ## 1. Goal
@@ -17,20 +18,22 @@ Staff see every title in one paged list, newest first, and find a title by typin
 1. The sidebar group "Catalogue" gets the entry "Titles", above "Add title". It opens `/titles`, titled "Titles", with an "Add title" button at the top right.
 2. A text field, labelled "Title, author or ISBN", has the keyboard focus. Beside it, "Total: N titles" shows the number of titles that match, as on the patrons list (brief 016, step 2), and the line "Newest first, so a title that was just added is at the top." follows. When the field is empty, the list holds every title.
 3. The list follows the typing, as brief 016, step 3, says.
-4. The table has these columns:
+4. **The list shows one card for each title.** The cards stand side by side, as many in a row as fit the window, and each card is at least 320 pixels wide. A card holds:
 
-   | Column | Content |
+   | Part | Content |
    | --- | --- |
-   | # | The row's position in the whole list, from 1 |
-   | Cover | The cover's thumbnail, as brief 012, part 2, step 7, says |
-   | Title, author and ISBN | First line: the title, as a link to the title's page `/titles/{id}`. Second line: the author, a middle dot, and the ISBN |
+   | Cover | The cover's thumbnail, at the left, as brief 012, part 2, step 7, says |
+   | Title | The title, as a link to the title's page `/titles/{id}` |
+   | Author and ISBN | The author, a middle dot, and the ISBN, on one line |
    | Material type | The material type's name |
-   | Copies | The number of copies |
-   | Added | The date on which Koha created the title, as `YYYY-MM-DD` |
+   | Copies | "{n} copies", or "1 copy", or "No copies" |
+   | On the shelf | "{m} on the shelf" on a green label, or "None on the shelf" on a grey label. A title without copies shows no such label. Rule 7 says which copies count. |
+   | Checkouts | "{n} checkouts, last {date}", or "1 checkout, last {date}", or "Never checked out" (brief 027, part 2, step 3) |
+   | Last modified | "Last modified {date}" (brief 027, part 2, step 3) |
 
-   A value that Koha does not hold is shown as a dash.
-5. Below the table, the page shows "Showing {from} to {to} of {total}. Page {p} of {pages}." with "Previous" and "Next", as on the patrons list (brief 016, step 5). "Next" is enabled while more titles follow. The page size fits the window (`FE-008`).
-6. **The total arrives after the rows** (decision 1). The page shows the rows as soon as `searchTitles` answers. Until `countTitles` answers, the total beside the field is not shown, and the line below the table says only "Page {p}". When the first page holds fewer titles than the page size, the page knows the total from the rows and does not call `countTitles`. The page counts once for each text or advanced search, and not again when staff go to another page of the same search. When `countTitles` fails, the page shows no total and no message, because the list still works.
+   Dates are shown as `YYYY-MM-DD`. A value that Koha does not hold is shown as a dash. A text that does not fit on its line is cut with "…", and pointing at it shows it whole. The list has no "#" column and no column widths to drag, because it is no longer a table. Each copy's barcode and status stay on the title's page.
+5. Below the cards, the page shows "Showing {from} to {to} of {total}. Page {p} of {pages}." with "Previous" and "Next", as on the patrons list (brief 016, step 5). "Next" is enabled while more titles follow. A page holds 50 titles, whatever the size of the window, and the page scrolls (decision 6). After "Previous" or "Next", the page shows the top of the list.
+6. **The total arrives after the rows** (decision 1). The page shows the rows as soon as `searchTitles` answers. Until `countTitles` answers, the total beside the field is not shown, and the line below the cards says only "Page {p}". When the first page holds fewer titles than the page size, the page knows the total from the rows and does not call `countTitles`. The page counts once for each text or advanced search, and not again when staff go to another page of the same search. When `countTitles` fails, the page shows no total and no message, because the list still works.
 7. When no title matches the text, the page shows "No title matches this search." When Koha holds no title, it shows "No titles yet."
 8. When the text is not valid, the title and detail of the answer appear below the field. A failure is shown as brief 003, part 2, step 9, describes, with "Try again". Back from a title's page shows the same text and page again.
 9. **The add title page loses "Recently added titles".** After a server failure or no usable response to the title, brief 013, step 9, now says: "The title may have been added. Look for it at the top of Titles. If it is not there, choose Add title again."
@@ -43,7 +46,7 @@ Staff see every title in one paged list, newest first, and find a title by typin
 | GET | `/api/v1/titles/recent` | removed | `listRecentTitles` (removed) |
 | POST | `/api/v1/titles/count` | 200 | `countTitles` (new, 2026-12-27) |
 
-`searchTitles` receives `text`, `page`, and `pageSize`. The request schema is `TitleSearch` (`text`, `page`, and `pageSize`, all required). The answer, `TitleSearchResult`, holds `hasMore`, which is true when at least one more title follows this page, and `titles`, one page of `TitleListEntry`. Each entry holds `id` (the Koha number, a string as in `TitleSummary`), `title`, `author`, and `isbn` (each a string or `null`), `materialTypeName` (a string or `null`), `copyCount` (a whole number), and `dateAdded` (a date, `YYYY-MM-DD`, or `null`). The build pull request writes these shapes into `contracts/minioasis.openapi.json` (brief 015, decision 6).
+`searchTitles` receives `text`, `page`, and `pageSize`. The request schema is `TitleSearch` (`text`, `page`, and `pageSize`, all required). The answer, `TitleSearchResult`, holds `hasMore`, which is true when at least one more title follows this page, and `titles`, one page of `TitleListEntry`. Each entry holds `id` (the Koha number, a string as in `TitleSummary`), `title`, `author`, and `isbn` (each a string or `null`), `materialTypeName` (a string or `null`), `copyCount` (a whole number), and `dateAdded` (a date, `YYYY-MM-DD`, or `null`). Since 2026-12-29 each entry also holds `onShelfCount` (a whole number, required): the number of the title's copies that are on the shelf (rule 7). The build pull request writes these shapes into `contracts/minioasis.openapi.json` (brief 015, decision 6).
 
 `countTitles` receives the same `text` and `advanced` as `searchTitles`, without `page` and `pageSize`, and returns `total`: the number of titles that match. It gives the same 400 answers as `searchTitles`, except `titles.invalid_page`. Its shapes are in the contract of this pull request.
 
@@ -54,7 +57,7 @@ Staff see every title in one paged list, newest first, and find a title by typin
 | `page` or `pageSize` is not a whole number, `page` is less than 1, or `pageSize` is outside 1 to 100 | 400 | `titles.invalid_page` | "Invalid page" / "The page must be at least 1, and the page size from 1 to 100." |
 | Koha fails, times out, or cannot be reached | as brief 001 | as brief 001 | masked, with the trace identifier |
 
-**Koha operations, both reads:** `GET /item_types` for the material type names, as `listMaterialTypes` reads them, and `GET /biblios` with `Accept: application/json`, `x-koha-embed: items`, `q`, `_page`, `_per_page`, and `_order_by=-biblio_id`. The test Koha (2026-12-10) returned `title`, `author`, `isbn`, `item_type`, `creation_date`, and the embedded `items` in this form, filtered with `q` and `-like`, and sent no `X-Total-Count`; the test Koha sent none again on 2026-12-27, while `GET /patrons` and `GET /items` did. `countTitles` uses only `GET /biblios` with `q`, `_page`, `_per_page=1`, and `_order_by=-biblio_id`, and, for a list field of the advanced search, the same list reads as `searchTitles`. It does not read the item types. It sends `x-koha-embed: items` only when `q` holds a condition on a copy, which is every text that is not empty (the barcode, brief 041) and an advanced search with a copy field, because the test Koha answers 500 for such a condition without the embed (2026-12-27). With the embed, Koha still counts one position for each title, not for each copy (test Koha, 2026-12-27).
+**Koha operations, both reads:** `GET /item_types` for the material type names, as `listMaterialTypes` reads them, and `GET /biblios` with `Accept: application/json`, `x-koha-embed: items`, `q`, `_page`, `_per_page`, and `_order_by=-biblio_id`. The test Koha (2026-12-10) returned `title`, `author`, `isbn`, `item_type`, `creation_date`, and the embedded `items` in this form, filtered with `q` and `-like`, and sent no `X-Total-Count`; the test Koha sent none again on 2026-12-27, while `GET /patrons` and `GET /items` did. `countTitles` uses only `GET /biblios` with `q`, `_page`, `_per_page=1`, and `_order_by=-biblio_id`, and, for a list field of the advanced search, the same list reads as `searchTitles`. It does not read the item types. It sends `x-koha-embed: items` only when `q` holds a condition on a copy, which is every text that is not empty (the barcode, brief 041) and an advanced search with a copy field, because the test Koha answers 500 for such a condition without the embed (2026-12-27). With the embed, Koha still counts one position for each title, not for each copy (test Koha, 2026-12-27). For `onShelfCount`, `searchTitles` also reads `GET /holds?_per_page=-1` once for each search, as brief 023, part 3, rule 10, reads it; `countTitles` does not.
 
 **Rules the backend enforces:**
 
@@ -70,8 +73,9 @@ Staff see every title in one paged list, newest first, and find a title by typin
    4. When a read fails, the backend returns the failure, not a partial count.
 
    For 30 titles this takes 6 rounds and 11 reads; for 10,000 titles, about 14 rounds and 28 reads. On the test Koha one round takes about 0.35 seconds. A title added or removed while the backend counts may make the total differ by that title.
+7. `onShelfCount` is the number of the title's embedded items that are on the shelf, by the definition of brief 023, part 3, rule 10: the copy can be lent (`lost_status` 0, `withdrawn` 0, and `effective_not_for_loan_status` 0), it has no `checked_out_date`, and no hold names it. A hold names a copy when its `item_id` is the copy's. When the read of the holds fails, `searchTitles` returns the failure, not a list with a wrong count.
 
-The test Koha check (`TS-013`) shows rules 1, 3, 4, and 6, including a search of two words that match different fields, and a total that equals the number of titles that `searchTitles` returns over all pages for the same text.
+The test Koha check (`TS-013`) shows rules 1, 3, 4, 6, and 7, including a search of two words that match different fields, and a total that equals the number of titles that `searchTitles` returns over all pages for the same text. For rule 7, a title with two copies has `onShelfCount` 2, then 1 while the check lends one copy, and 2 again after the return.
 
 ## 4. Decisions
 
@@ -79,6 +83,9 @@ The test Koha check (`TS-013`) shows rules 1, 3, 4, and 6, including a search of
 2. **One page for finding and listing,** as brief 016, decision 1, says for patrons. It replaces "Recently added titles".
 3. **Newest first, also with a text,** because a stable order makes "Next" predictable.
 4. **The class mark is not a column.** Koha's list returns the title as JSON, which does not hold the class mark (brief 013), and reading MARC for every row would be slower. The class mark stays on the title's page.
+5. **One card for each title, not a table row** (tundx, 2026-12-29). A row with a cover is 133 pixels high and as wide as the window, so a 16-inch screen showed about 5 titles. Cards beside each other show three to four times as many in the same space. Consequence: this list loses the "#" column and the column widths that staff could drag (`FE-009`); every value of the old row is still on the card.
+6. **50 titles on a page, and the page scrolls** (tundx, 2026-12-29: "show more titles per page, like 50 cards per page"). This departs from `FE-008`, which sizes a page to the window; `FE-008` now says so for a list of cards. The test Koha answered a page of 50 with the embedded copies in about 1 second (2026-12-29).
+7. **Minioasis counts the copies on the shelf from the copies' fields, with brief 023's definition.** Instead of: Koha's computed status of each copy (brief 027, decision 1). The test Koha refuses every embed below `items` on `GET /biblios` ("Not in enum list", 2026-12-29), so the computed status would need one read of `GET /biblios/{id}/items` for each title, 50 for a page. The embedded copies already hold `lost_status`, `withdrawn`, `effective_not_for_loan_status`, and `checked_out_date` (test Koha, 2026-12-29), and one read of the holds tells which copies are set aside. Consequence: the count follows the same rule as the list "To fetch from the shelf", and a damaged copy that can still be lent counts as on the shelf, as it does there.
 
 Out of scope: searching by subject, publisher, or class mark; filters by material type.
 
