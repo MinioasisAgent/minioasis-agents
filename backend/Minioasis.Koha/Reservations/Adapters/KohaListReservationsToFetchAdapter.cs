@@ -14,8 +14,7 @@ namespace Minioasis.Koha.Reservations.Adapters;
 
 /// <summary>
 /// Reads every current hold of Koha with one <c>listHolds</c> request, with its title and its patron, for the list "To
-/// fetch from the shelf" (brief 023, part 3, rule 10) and for the titles list (brief 010, part 3, rule 7), and
-/// translates Koha's answer (ER-010).
+/// fetch from the shelf" (brief 023, part 3, rule 10), and translates Koha's answer (ER-010).
 /// </summary>
 /// <remarks>
 /// Koha's paging is turned off, unlike <c>EX-014</c>, because Koha cannot say in one request whether a title has a copy

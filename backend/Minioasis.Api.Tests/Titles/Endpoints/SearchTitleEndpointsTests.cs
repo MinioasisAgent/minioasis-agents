@@ -6,7 +6,6 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
 using Minioasis.Application.CatalogueLists.Abstractions;
-using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using System.Net;
@@ -29,7 +28,7 @@ public sealed class SearchTitleEndpointsTests
     {
         var koha = new FakeTitleGateways
         {
-            Reservations = [new(FakeReservationGateways.Reservation(36) with { ItemId = 1011 }, null)],
+            ReservedCopies = new HashSet<int> { 1011 },
         };
         koha.SearchResults.Enqueue(
         [
@@ -68,16 +67,16 @@ public sealed class SearchTitleEndpointsTests
                 }
                 """),
             body), body?.ToJsonString());
-        Assert.Equal(["listMaterialTypes", "searchTitles", "searchTitles", "listReservations"], koha.Calls);
+        Assert.Equal(["listReservedCopies", "listMaterialTypes", "searchTitles", "searchTitles"], koha.Calls);
         var searches = koha.Searches.ToArray();
         Assert.Equal([new("little", "little", "little"), new TitleSearch.Word("978-0", "9780", "978-0")], searches[0].Search.Words);
         Assert.Equal([(3, 2), (7, 1)], searches.Select(call => (call.Page.Number, call.Page.Size)));
     }
 
     [Fact]
-    public async Task Rule_7_masks_a_failed_read_of_the_reservations()
+    public async Task Rule_7_masks_a_failed_read_of_the_reserved_copies()
     {
-        var koha = new FakeTitleGateways { ReservationsFailure = KohaFailure.Unavailable() };
+        var koha = new FakeTitleGateways { ReservedCopiesFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, """{"text":"prince","page":1,"pageSize":20}""");
@@ -176,7 +175,7 @@ public sealed class SearchTitleEndpointsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty(koha.Searches);
         Assert.Equal(
-            ["searchList Publishers 聯", "searchList Series 詩", "searchList Tags o", "searchList Sources fair", "listMaterialTypes", "searchTitlesAdvanced", "listReservations"],
+            ["searchList Publishers 聯", "searchList Series 詩", "searchList Tags o", "searchList Sources fair", "listReservedCopies", "listMaterialTypes", "searchTitlesAdvanced"],
             koha.Calls);
         var search = Assert.Single(koha.AdvancedSearches).Search;
         Assert.Equal(["prince", "saint", "9780", "0376-4583", "B2", "823"], search.Texts.Select(text => Assert.Single(text.Words)));
@@ -249,11 +248,11 @@ public sealed class SearchTitleEndpointsTests
             services.RemoveAll<IListMaterialTypesGateway>();
             services.RemoveAll<ISearchTitlesGateway>();
             services.RemoveAll<ISearchCatalogueListGateway>();
-            services.RemoveAll<IListReservationsToFetchGateway>();
+            services.RemoveAll<IListReservedCopiesGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(koha);
             services.AddSingleton<ISearchTitlesGateway>(koha);
             services.AddSingleton<ISearchCatalogueListGateway>(koha);
-            services.AddSingleton<IListReservationsToFetchGateway>(koha);
+            services.AddSingleton<IListReservedCopiesGateway>(koha);
         });
 
     private static Task<HttpResponseMessage> PostAsync(ApiTestHostFactory factory, string body) =>
