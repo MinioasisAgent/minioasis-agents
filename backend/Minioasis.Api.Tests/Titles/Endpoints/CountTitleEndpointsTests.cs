@@ -4,7 +4,6 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
 using Minioasis.Application.CatalogueLists.Abstractions;
-using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Titles.Abstractions;
 using System.Net;
 using System.Text;
@@ -134,10 +133,10 @@ public sealed class CountTitleEndpointsTests
         {
             services.RemoveAll<ICountTitlesGateway>();
             services.RemoveAll<ISearchCatalogueListGateway>();
-            services.RemoveAll<IListReservationsToFetchGateway>();
+            services.RemoveAll<IListReservedCopiesGateway>();
             services.AddSingleton<ICountTitlesGateway>(koha);
             services.AddSingleton<ISearchCatalogueListGateway>(koha);
-            services.AddSingleton<IListReservationsToFetchGateway>(koha);
+            services.AddSingleton<IListReservedCopiesGateway>(koha);
         });
 
     private static Task<HttpResponseMessage> PostAsync(ApiTestHostFactory factory, string body) =>

@@ -50,9 +50,13 @@ internal static class ReservationRules
     /// it (rule 10). <paramref name="reservations"/> must hold every current reservation of the copy's title.
     /// </summary>
     public static bool IsOnShelf(TitleCopy copy, IEnumerable<StoredReservation> reservations) =>
-        CanBeLent(copy)
-        && !copy.CheckedOut
-        && !reservations.Any(reservation => reservation.ItemId == copy.ItemId.Value);
+        IsOnShelf(copy, reservations.Any(reservation => reservation.ItemId == copy.ItemId.Value));
+
+    /// <summary>
+    /// The same rule, for a caller that already knows whether a current reservation names the copy, which
+    /// <paramref name="named"/> says.
+    /// </summary>
+    public static bool IsOnShelf(TitleCopy copy, bool named) => CanBeLent(copy) && !copy.CheckedOut && !named;
 
     /// <summary>A reservation waits in the queue when it has no status and is not suspended (rules 10 and 11).</summary>
     public static bool IsQueued(StoredReservation reservation) => reservation.Status is null && !reservation.Suspended;
