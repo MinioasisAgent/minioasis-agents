@@ -62,14 +62,19 @@ export function payFines(
   );
 }
 
-/** Waives one whole charge (brief 022, rule 5). It takes no abort signal, as `payFines`. */
+/**
+ * Waives one whole charge for the trimmed reason that staff typed (brief 022,
+ * rule 5). It takes no abort signal, as `payFines`.
+ */
 export function waiveCharge(
   id: string,
   chargeId: string,
+  reason: string,
 ): Promise<Outcome<undefined>> {
   return settle(() =>
     api.POST("/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver", {
       params: { path: { id, chargeId } },
+      body: { reason },
     }),
   );
 }

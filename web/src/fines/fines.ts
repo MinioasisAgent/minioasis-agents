@@ -151,6 +151,34 @@ export function waiverQuestion(row: ChargeRow): string {
   return `Waive ${formatAmount(row.owedAmount)} for ${row.charge}${book}? The patron will not have to pay it.`;
 }
 
+/** The longest reason of a waiver, in characters after trimming (rule 5). */
+const waiverReasonMaxLength = 200;
+
+/**
+ * The check of the field "Reason" of the dialog "Waive charge" (step 5,
+ * FE-007). `reason` is the trimmed text to send, or undefined while the field
+ * is not valid; `line` then says below the field what to type. The backend
+ * repeats the check (rule 5).
+ */
+export function checkWaiverReason(text: string): {
+  reason: string | undefined;
+  line: string | undefined;
+  tooLong: boolean;
+} {
+  const reason = text.trim();
+  if (reason === "") {
+    return { reason: undefined, line: "Type the reason.", tooLong: false };
+  }
+  if (reason.length > waiverReasonMaxLength) {
+    return {
+      reason: undefined,
+      line: `Type at most ${String(waiverReasonMaxLength)} characters.`,
+      tooLong: true,
+    };
+  }
+  return { reason, line: undefined, tooLong: false };
+}
+
 /** What staff asked for: a payment of every charge that can be paid now, or a waiver of one charge. */
 export type FinesAction =
   | { kind: "payment"; amount: number }
@@ -293,6 +321,8 @@ export interface CreditRow {
   date: string;
   kind: string;
   amount: string;
+  /** The reason that staff typed for a waiver, or "—" when the credit has none. */
+  reason: string;
 }
 
 export function creditRows(credits: readonly Credit[]): CreditRow[] {
@@ -301,6 +331,7 @@ export function creditRows(credits: readonly Credit[]): CreditRow[] {
     date: dateTimeText(credit.date),
     kind: creditKindLabels[credit.kind],
     amount: formatAmount(credit.amount),
+    reason: shown(credit.reason),
   }));
 }
 

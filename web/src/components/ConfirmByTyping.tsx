@@ -16,12 +16,28 @@ export function isConfirmWord(text: string): boolean {
 }
 
 /**
+ * Whether the action button is enabled: staff typed the word, and no other
+ * field of the dialog blocks the action (`blockedBy`).
+ */
+export function canCarryOut(
+  text: string,
+  blockedBy: string | undefined,
+): boolean {
+  return isConfirmWord(text) && blockedBy === undefined;
+}
+
+/**
  * The field and the two buttons of a question that staff confirm by typing
  * (brief 014, part 2, step 7). It goes inside a dialog's `DialogContent`,
  * after the question. The dialog draws it anew each time it opens, so the
  * field starts empty. The action button stays disabled until the field holds
  * the word, and Enter in the field presses it then. The cancel button closes
  * the dialog, as Escape does.
+ *
+ * A dialog that needs another field, such as the reason of a waiver (brief
+ * 022, part 2, step 5), gives it as `children`, which are drawn above the
+ * confirmation field. While that field is not valid, `blockedBy` is the id of
+ * the line that says why, and the action button stays disabled.
  */
 export function ConfirmByTyping({
   actionLabel,
@@ -29,6 +45,8 @@ export function ConfirmByTyping({
   cancelLabel = "Cancel",
   cancelDisabled = false,
   status,
+  children,
+  blockedBy,
   onConfirm,
 }: {
   /** The text of the button that carries out the action. */
@@ -38,12 +56,14 @@ export function ConfirmByTyping({
   cancelDisabled?: boolean;
   /** A line before the buttons, such as what is happening while a request runs. */
   status?: ReactNode;
+  children?: ReactNode;
+  blockedBy?: string;
   onConfirm: () => void;
 }) {
   const fieldId = useId();
   const lineId = `${fieldId}-line`;
   const [text, setText] = useState("");
-  const confirmed = isConfirmWord(text);
+  const enabled = canCarryOut(text, blockedBy);
 
   return (
     <form
@@ -53,11 +73,12 @@ export function ConfirmByTyping({
         // submit must not reach a form around the dialog's owner.
         event.preventDefault();
         event.stopPropagation();
-        if (confirmed) {
+        if (enabled) {
           onConfirm();
         }
       }}
     >
+      {children}
       <div className="flex flex-col gap-2">
         <Label id={lineId} htmlFor={fieldId}>
           {confirmWordLine}
@@ -84,8 +105,8 @@ export function ConfirmByTyping({
         <Button
           type="submit"
           variant={destructive ? "destructive" : "default"}
-          disabled={!confirmed}
-          aria-describedby={confirmed ? undefined : lineId}
+          disabled={!enabled}
+          aria-describedby={enabled ? undefined : (blockedBy ?? lineId)}
         >
           {actionLabel}
         </Button>
