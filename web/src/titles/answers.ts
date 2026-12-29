@@ -11,6 +11,7 @@ export type TitleAdvancedSearch = components["schemas"]["TitleAdvancedSearch"];
 export type TitleSearchResult = components["schemas"]["TitleSearchResult"];
 export type TitleCountRequest = components["schemas"]["TitleCountRequest"];
 export type TitleCount = components["schemas"]["TitleCount"];
+export type TitleOfCopy = components["schemas"]["TitleOfCopy"];
 export type TitleListEntry = components["schemas"]["TitleListEntry"];
 export type NewCopy = components["schemas"]["NewCopy"];
 export type Copy = components["schemas"]["Copy"];

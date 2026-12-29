@@ -2,6 +2,7 @@ import {
   BookmarkCheckIcon,
   BookPlusIcon,
   HistoryIcon,
+  ImageUpIcon,
   LibraryIcon,
   ListIcon,
   LayoutDashboardIcon,
@@ -101,6 +102,12 @@ export function Sidebar() {
             <NavLink to="/titles/new" className={entryClassName}>
               <BookPlusIcon aria-hidden="true" className="size-4" />
               Add title
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/batch-covers" className={entryClassName}>
+              <ImageUpIcon aria-hidden="true" className="size-4" />
+              Batch upload covers
             </NavLink>
           </li>
         </ul>

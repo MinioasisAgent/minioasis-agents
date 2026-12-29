@@ -22,6 +22,7 @@ test.each([
   ["/patron-types", ">Patron types</h1>"],
   ["/catalogue-lists", ">Catalogue lists</h1>"],
   ["/titles", ">Titles</h1>"],
+  ["/batch-covers", ">Batch upload covers</h1>"],
   ["/ready-for-pickup", ">Ready for pickup</h1>"],
   ["/history", ">History</h1>"],
 ])("%s shows its page (brief 015, part 2, step 5)", (path, heading) => {
