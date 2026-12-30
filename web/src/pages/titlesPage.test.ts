@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test, vi } from "vitest";
 import { noAnswer } from "@/api/failure";
+import { AvailableIcon, CopiesIcon } from "@/components/ColourIcons";
+import { iconHtml } from "@/test/iconHtml";
 import { typedSearchQuery } from "@/lib/searchQuery";
 import type { TitleListEntry } from "@/titles/answers";
 import { countToRun, titleCountMemory } from "@/titles/titleCount";
@@ -96,7 +98,7 @@ test("a title without a copy on the shelf has a grey label, and a title without 
 
   const bare = { ...lent, copyCount: 0 };
   const html = rememberedTitlesPage("bare", "", false, [bare]);
-  expect(html).toContain(">No copies</span>");
+  expect(html).toMatch(/<span[^>]*>No copies<\/span>/);
   expect(html).not.toContain("on the shelf");
 });
 
@@ -134,8 +136,14 @@ test("Back to the titles list shows the same text and every loaded card, without
   expect(html).toContain("Antoine de Saint-Exupéry · 9780156012195");
   expect(html.match(/<li\b/g)).toHaveLength(2);
   expect(html).toContain(">Book</div>");
-  expect(html).toContain(">2 copies</span>");
-  expect(html).toMatch(/<span[^>]*text-success[^>]*>1 on the shelf<\/span>/);
+  // Both labels have an icon (brief 015, part 2, step 8).
+  expect(html).toContain(`${iconHtml(CopiesIcon, "size-4")}2 copies</span>`);
+  expect(html).toMatch(
+    /<span[^>]*text-success[^>]*><svg.*?<\/svg>1 on the shelf<\/span>/,
+  );
+  expect(html).toContain(
+    `${iconHtml(AvailableIcon, "size-4")}1 on the shelf</span>`,
+  );
   expect(html).toContain(">7 checkouts, last 2026-12-11</div>");
   expect(html).toContain(">Last modified 2026-12-10</div>");
   // Until the count answers, there is no total (step 6).

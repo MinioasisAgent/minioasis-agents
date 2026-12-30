@@ -1,3 +1,14 @@
+import {
+  EditIcon,
+  FoundIcon,
+  LostIcon,
+  PutBackIcon,
+  RemoveIcon,
+  RepairedIcon,
+  WithdrawnIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
+
 /**
  * The menu "Action" of a copy's row (brief 055, part 2, step 1). The backend
  * decides whether a copy may change; this module only chooses which actions
@@ -20,6 +31,16 @@ export const copyActionLabels: Readonly<Record<CopyAction, string>> = {
   withdraw: "Withdraw",
   "put-back": "Put back",
   remove: "Remove",
+};
+
+export const copyActionIcons: Readonly<Record<CopyAction, ColourIcon>> = {
+  edit: EditIcon,
+  "mark-lost": LostIcon,
+  found: FoundIcon,
+  repaired: RepairedIcon,
+  withdraw: WithdrawnIcon,
+  "put-back": PutBackIcon,
+  remove: RemoveIcon,
 };
 
 /**

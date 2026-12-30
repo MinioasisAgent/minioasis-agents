@@ -1,5 +1,14 @@
 import { useId, useRef, useState, type SyntheticEvent } from "react";
 import { CircleCheckIcon } from "lucide-react";
+import {
+  CopiesIcon,
+  LostIcon,
+  PutBackIcon,
+  RemoveIcon,
+  WithdrawnIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
+import { SectionHeading } from "@/components/IconHeading";
 import type { Failure } from "@/api/failure";
 import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
@@ -265,9 +274,9 @@ export function TitleCopies({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-section-title">
+      <SectionHeading id={headingId} icon={CopiesIcon}>
         Copies
-      </h2>
+      </SectionHeading>
       {/* Above the list, so that its result never moves down as the list
           grows (brief 019, part 2, step 11). */}
       <AddCopyForm titleId={titleId} onCopiesChanged={onCopiesChanged} />
@@ -287,6 +296,7 @@ export function TitleCopies({
       <LostChangePanel view={lostChange} />
       <CopyQuestion
         copy={toRemove}
+        icon={RemoveIcon}
         question={removeCopyQuestion}
         confirm="Remove"
         destructive
@@ -298,6 +308,7 @@ export function TitleCopies({
       />
       <CopyQuestion
         copy={toMarkLost}
+        icon={LostIcon}
         question={markLostQuestion}
         confirm="Mark lost"
         onClose={() => {
@@ -316,6 +327,7 @@ export function TitleCopies({
       />
       <CopyQuestion
         copy={toWithdraw}
+        icon={WithdrawnIcon}
         question={withdrawQuestion}
         confirm="Withdraw"
         onClose={() => {
@@ -325,6 +337,7 @@ export function TitleCopies({
       />
       <CopyQuestion
         copy={toPutBack}
+        icon={PutBackIcon}
         question={putBackQuestion}
         confirm="Put back"
         onClose={() => {
@@ -342,6 +355,7 @@ export function TitleCopies({
  */
 function CopyQuestion({
   copy,
+  icon,
   question,
   confirm,
   destructive = false,
@@ -350,6 +364,8 @@ function CopyQuestion({
   onConfirm,
 }: {
   copy: Copy | undefined;
+  /** Undefined for a question without an icon (brief 015, part 2, step 8). */
+  icon?: ColourIcon;
   question: (barcode: string) => string;
   /** The text of the button that confirms. */
   confirm: string;
@@ -376,7 +392,9 @@ function CopyQuestion({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{question(copyCell(copy?.barcode ?? null))}</DialogTitle>
+          <DialogTitle icon={icon}>
+            {question(copyCell(copy?.barcode ?? null))}
+          </DialogTitle>
         </DialogHeader>
         {typed ? (
           <ConfirmByTyping

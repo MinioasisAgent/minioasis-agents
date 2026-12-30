@@ -7,6 +7,11 @@ import {
   useState,
 } from "react";
 import { CircleCheckIcon } from "lucide-react";
+import {
+  CancelReservationIcon,
+  ReadyForPickupIcon,
+} from "@/components/ColourIcons";
+import { SectionHeading } from "@/components/IconHeading";
 import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LoadFailure } from "@/components/LoadFailure";
@@ -141,7 +146,9 @@ export function PatronReservations({ patronId }: { patronId: string }) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{cancelQuestion(toCancel?.title ?? "")}</DialogTitle>
+            <DialogTitle icon={CancelReservationIcon}>
+              {cancelQuestion(toCancel?.title ?? "")}
+            </DialogTitle>
           </DialogHeader>
           <ConfirmByTyping
             actionLabel="Cancel reservation"
@@ -452,9 +459,9 @@ function ReservationsSection({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-section-title">
+      <SectionHeading id={headingId} icon={ReadyForPickupIcon}>
         {reservationsHeading(list)}
-      </h2>
+      </SectionHeading>
       {content}
     </section>
   );

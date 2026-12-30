@@ -1,5 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import type { ComponentProps } from "react";
+import type { ColourIcon } from "@/components/ColourIcons";
 import { cn } from "@/lib/utils";
 
 // shadcn/ui's Dialog on Base UI (style base-nova), restyled with the
@@ -80,13 +81,27 @@ function DialogFooter({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
+// `icon` is the colour icon of the dialogs that brief 015, part 2, step 8,
+// names. It stays beside the first line of a question that wraps.
+function DialogTitle({
+  className,
+  icon: Icon,
+  children,
+  ...props
+}: DialogPrimitive.Title.Props & { icon?: ColourIcon | undefined }) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-section-title", className)}
+      className={cn(
+        "text-section-title",
+        Icon !== undefined && "flex items-baseline gap-2.5",
+        className,
+      )}
       {...props}
-    />
+    >
+      {Icon !== undefined && <Icon className="mt-0.5 size-6 self-start" />}
+      {children}
+    </DialogPrimitive.Title>
   );
 }
 

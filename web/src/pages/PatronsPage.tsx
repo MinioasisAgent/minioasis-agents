@@ -1,6 +1,8 @@
 import { useId } from "react";
 import { Link, useLocation } from "react-router";
 import { UserPlusIcon } from "lucide-react";
+import { PatronsIcon } from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
@@ -134,7 +136,7 @@ function PatronsList({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-page-title">Patrons</h1>
+        <PageHeading icon={PatronsIcon}>Patrons</PageHeading>
         <Link to="/patrons/new" className={buttonVariants()}>
           <UserPlusIcon aria-hidden="true" />
           Add patron

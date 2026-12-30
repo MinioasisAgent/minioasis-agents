@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import { CircleCheckIcon } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { RemoveIcon, TitleIcon } from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
 import type { Failure } from "@/api/failure";
 import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
@@ -47,7 +49,7 @@ export function TitlePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-page-title">Title</h1>
+      <PageHeading icon={TitleIcon}>Title</PageHeading>
       {added !== undefined && <TitleAddedPanel added={added} />}
       {readChangesSaved(state) && (
         <Alert role="status" variant="success" className="max-w-2xl">
@@ -193,7 +195,7 @@ function TitleActions({ id }: { id: string }) {
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{removeTitleQuestion}</DialogTitle>
+            <DialogTitle icon={RemoveIcon}>{removeTitleQuestion}</DialogTitle>
           </DialogHeader>
           <ConfirmByTyping
             actionLabel="Remove"

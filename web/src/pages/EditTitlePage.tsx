@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
+import { EditTitleIcon } from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -18,7 +20,7 @@ export function EditTitlePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-page-title">Edit title</h1>
+      <PageHeading icon={EditTitleIcon}>Edit title</PageHeading>
       {/* A new key for each title, so that nothing of another title stays. */}
       <EditTitleLoader key={id} id={id} />
     </div>

@@ -1,3 +1,17 @@
+import {
+  AvailableIcon,
+  CheckOutIcon,
+  DamagedIcon,
+  InTransitIcon,
+  LocalUseIcon,
+  LostIcon,
+  NotForLoanIcon,
+  ReadyForPickupIcon,
+  RecalledIcon,
+  RestrictedIcon,
+  WithdrawnIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
 import type { LinkCell } from "@/lib/links";
 import { dash, patronLink } from "@/patrons/display";
 import type { Copy } from "./answers";
@@ -37,6 +51,25 @@ export function copyStatusText(status: readonly string[]): string {
       Object.hasOwn(statusWords, code) ? statusWords[code] : code,
     )
     .join(", ");
+}
+
+const statusIcons: Readonly<Record<string, ColourIcon>> = {
+  available: AvailableIcon,
+  checked_out: CheckOutIcon,
+  local_use: LocalUseIcon,
+  in_transit: InTransitIcon,
+  lost: LostIcon,
+  withdrawn: WithdrawnIcon,
+  damaged: DamagedIcon,
+  not_for_loan: NotForLoanIcon,
+  on_hold: ReadyForPickupIcon,
+  recalled: RecalledIcon,
+  restricted: RestrictedIcon,
+};
+
+/** The icon of a status code, or undefined for a code that Minioasis does not know (brief 015, part 2, step 8). */
+export function copyStatusIcon(code: string): ColourIcon | undefined {
+  return Object.hasOwn(statusIcons, code) ? statusIcons[code] : undefined;
 }
 
 /**

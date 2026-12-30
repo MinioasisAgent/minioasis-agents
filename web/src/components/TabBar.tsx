@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ColourIcon } from "./ColourIcons";
 
 /**
  * A row of tabs over one panel, as on the patron's page (brief 017, step 10)
@@ -14,7 +15,7 @@ export function TabBar<Key extends string>({
   children,
 }: {
   baseId: string;
-  tabs: readonly { key: Key; label: ReactNode }[];
+  tabs: readonly { key: Key; icon: ColourIcon; label: string }[];
   chosen: Key;
   onChoose: (key: Key) => void;
   /** The chosen tab's panel. */
@@ -24,6 +25,7 @@ export function TabBar<Key extends string>({
     <>
       <div role="tablist" className="flex gap-1 border-b border-border">
         {tabs.map((each) => {
+          const { icon: Icon } = each;
           const selected = each.key === chosen;
           return (
             <button
@@ -42,7 +44,10 @@ export function TabBar<Key extends string>({
                 onChoose(each.key);
               }}
             >
-              {each.label}
+              <span className="flex items-center gap-2">
+                <Icon className="size-5" />
+                {each.label}
+              </span>
             </button>
           );
         })}

@@ -3,6 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
 import { Sidebar } from "@/app/Sidebar";
+import {
+  PublishersIcon,
+  SeriesIcon,
+  SourcesIcon,
+  TagsIcon,
+} from "@/components/ColourIcons";
+import { iconHtml } from "@/test/iconHtml";
 import type { TitleRecord } from "@/titles/answers";
 import { editTitleChoices } from "@/titles/editTitle";
 import { TitleCopies } from "@/titles/TitleCopies";
@@ -60,7 +67,7 @@ test("the group Settings has Catalogue lists below Patron types (step 1)", () =>
   expect(catalogueLists).toBeGreaterThan(patronTypes);
 });
 
-test("the page shows the tabs Publishers, Sources, Series, and Tags, with only Publishers' list: Name, an add field, and the table #, Name, and Actions, with Add disabled (brief 026, steps 1 to 3, brief 033, step 1, and brief 035, step 4)", () => {
+test("the page shows the tabs Publishers, Sources, Series, and Tags, with only Publishers' list: Name, an add field, and the table #, Name, and Actions, with Add disabled (brief 026, steps 1 to 3, brief 033, step 1, brief 035, step 4, and brief 015, step 8)", () => {
   const html = page(
     "/catalogue-lists",
     "/catalogue-lists",
@@ -70,14 +77,14 @@ test("the page shows the tabs Publishers, Sources, Series, and Tags, with only P
   expect(html).toContain(">Catalogue lists</h1>");
   const tabs = [
     ...html.matchAll(
-      /<button\b[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([^<]*)<\/button>/g,
+      /<button\b[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*><span[^>]*>(<svg.*?<\/svg>)([^<]*)<\/span><\/button>/g,
     ),
-  ].map((match) => [match[2], match[1]]);
+  ].map((match) => [match[2], match[3], match[1]]);
   expect(tabs).toEqual([
-    ["Publishers", "true"],
-    ["Sources", "false"],
-    ["Series", "false"],
-    ["Tags", "false"],
+    [iconHtml(PublishersIcon), "Publishers", "true"],
+    [iconHtml(SourcesIcon), "Sources", "false"],
+    [iconHtml(SeriesIcon), "Series", "false"],
+    [iconHtml(TagsIcon), "Tags", "false"],
   ]);
   // The tab names the list, so the list has no heading of its own.
   expect(html).not.toContain("<h2");

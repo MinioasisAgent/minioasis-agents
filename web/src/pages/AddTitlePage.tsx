@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { CircleCheckIcon } from "lucide-react";
 import { useLocation } from "react-router";
+import { AddTitleIcon } from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
 import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { readTitleRemoved, titleRemovedText } from "@/titles/editTitle";
@@ -43,7 +45,7 @@ export function AddTitlePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-page-title">Add title</h1>
+      <PageHeading icon={AddTitleIcon}>Add title</PageHeading>
       {removed && (
         <Alert role="status" variant="success" className="max-w-2xl">
           <CircleCheckIcon aria-hidden="true" />

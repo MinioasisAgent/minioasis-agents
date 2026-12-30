@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { RemoveIcon } from "@/components/ColourIcons";
 import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Button } from "@/components/ui/button";
@@ -155,7 +156,9 @@ export function PatronPortrait({
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{removePortraitQuestion}</DialogTitle>
+            <DialogTitle icon={RemoveIcon}>
+              {removePortraitQuestion}
+            </DialogTitle>
           </DialogHeader>
           <ConfirmByTyping
             actionLabel="Remove"

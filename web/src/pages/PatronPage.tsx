@@ -6,6 +6,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router";
+import { PageHeading } from "@/components/IconHeading";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
 import { localStorageSource, rememberLoadedPatron } from "@/home/recentPatrons";
@@ -91,10 +92,11 @@ import { PatronPortrait } from "@/portraits/PatronPortrait";
 import {
   CheckInIcon,
   CheckOutIcon,
+  EditPatronIcon,
   FinesIcon,
+  PatronIcon,
   ReadyForPickupIcon,
   RenewIcon,
-  type ColourIcon,
 } from "@/components/ColourIcons";
 import { TabBar } from "@/components/TabBar";
 
@@ -288,7 +290,7 @@ function PatronView({
   if (record.kind === "not-found") {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="text-page-title">{patronTitle(undefined)}</h1>
+        <PageHeading icon={PatronIcon}>{patronTitle(undefined)}</PageHeading>
         {panels}
         <div className="max-w-2xl">
           <FailureAlert failure={record.failure} />
@@ -390,9 +392,9 @@ function PatronView({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-page-title">
+      <PageHeading icon={PatronIcon}>
         {patronTitle(ready ? record.record : undefined)}
-      </h1>
+      </PageHeading>
       {panels}
       {membershipLine !== undefined && (
         <Alert role="status" variant="success" className="max-w-2xl">
@@ -782,7 +784,7 @@ function EditPatronDialog({
       )}
       <DialogContent className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>Edit patron</DialogTitle>
+          <DialogTitle icon={EditPatronIcon}>Edit patron</DialogTitle>
         </DialogHeader>
 
         {failure !== undefined && (
@@ -874,16 +876,6 @@ function EditPatronDialog({
   );
 }
 
-/** What a tab shows: its icon and its words (brief 015, part 2, step 7). */
-function TabLabel({ icon: Icon, text }: { icon: ColourIcon; text: string }) {
-  return (
-    <span className="flex items-center gap-2">
-      <Icon className="size-5" />
-      {text}
-    </span>
-  );
-}
-
 /**
  * The tab area below the summary card (brief 017, step 10): "Check out",
  * "Check in" (brief 017, part 2, step 13), "Renew" (brief 021, step 4),
@@ -914,7 +906,8 @@ function PatronActions({
   const tabs = [
     {
       key: "check-out",
-      label: <TabLabel icon={CheckOutIcon} text="Check out" />,
+      icon: CheckOutIcon,
+      label: "Check out",
       panel: (
         <CheckOutBook
           patronId={patronId}
@@ -926,7 +919,8 @@ function PatronActions({
     },
     {
       key: "check-in",
-      label: <TabLabel icon={CheckInIcon} text="Check in" />,
+      icon: CheckInIcon,
+      label: "Check in",
       panel: (
         <div className="flex flex-col gap-4">
           <ReturnForm place="patron" onAnswer={onReturnAnswer} />
@@ -935,17 +929,20 @@ function PatronActions({
     },
     {
       key: "renew",
-      label: <TabLabel icon={RenewIcon} text="Renew" />,
+      icon: RenewIcon,
+      label: "Renew",
       panel: <RenewBook renewals={renewals} />,
     },
     {
       key: "fines",
-      label: <TabLabel icon={FinesIcon} text={finesTabLabel(fines.fines)} />,
+      icon: FinesIcon,
+      label: finesTabLabel(fines.fines),
       panel: <FinesTab patronId={patronId} payer={payer} state={fines} />,
     },
     {
       key: "reservations",
-      label: <TabLabel icon={ReadyForPickupIcon} text="Reservations" />,
+      icon: ReadyForPickupIcon,
+      label: "Reservations",
       panel: <PatronReservations patronId={patronId} />,
     },
   ];

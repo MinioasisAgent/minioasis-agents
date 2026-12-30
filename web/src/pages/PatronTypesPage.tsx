@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState } from "react";
+import { PatronTypesIcon } from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
 import { LoadFailure } from "@/components/LoadFailure";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -93,7 +95,7 @@ export function PatronTypesPage() {
 
   return (
     <>
-      <h1 className="text-page-title">Patron types</h1>
+      <PageHeading icon={PatronTypesIcon}>Patron types</PageHeading>
 
       {list.state === "failed" && (
         <LoadFailure failure={list.failure} onTryAgain={reload} />

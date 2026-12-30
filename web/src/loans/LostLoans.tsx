@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { LostIcon } from "@/components/ColourIcons";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LeaveGuard } from "@/components/LeaveGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -197,7 +198,7 @@ export function LostLoanQuestion({ lost }: { lost: LostLoans }) {
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{lost.asking?.question}</DialogTitle>
+          <DialogTitle icon={LostIcon}>{lost.asking?.question}</DialogTitle>
         </DialogHeader>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>

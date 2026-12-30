@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { HistoryIcon } from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -235,7 +237,7 @@ export function HistoryPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-baseline gap-4">
-        <h1 className="text-page-title">History</h1>
+        <PageHeading icon={HistoryIcon}>History</PageHeading>
         {(shown !== undefined || noRows) && (
           <p className="text-body font-medium tabular-nums">
             {historyTotalLine(shown?.total ?? 0)}

@@ -1,8 +1,18 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
+import {
+  EditIcon,
+  FoundIcon,
+  LostIcon,
+  PutBackIcon,
+  RemoveIcon,
+  RepairedIcon,
+  WithdrawnIcon,
+} from "@/components/ColourIcons";
 import { noAnswer } from "@/api/failure";
 import {
+  copyActionIcons,
   copyActionLabels,
   copyActions,
   putBackQuestion,
@@ -60,6 +70,18 @@ test.each([
   expect(copyActions(status).map((action) => copyActionLabels[action])).toEqual(
     shown,
   );
+});
+
+test("each action has its own icon (brief 015, part 2, step 8)", () => {
+  expect(copyActionIcons).toEqual({
+    edit: EditIcon,
+    "mark-lost": LostIcon,
+    found: FoundIcon,
+    repaired: RepairedIcon,
+    withdraw: WithdrawnIcon,
+    "put-back": PutBackIcon,
+    remove: RemoveIcon,
+  });
 });
 
 test("Withdraw asks with the copy's barcode (step 2)", () => {

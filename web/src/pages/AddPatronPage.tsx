@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { AddPatronIcon } from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
 import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import {
@@ -52,7 +54,7 @@ export function AddPatronPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-page-title">Add patron</h1>
+      <PageHeading icon={AddPatronIcon}>Add patron</PageHeading>
       <AddPatronContent lists={lists} onTryAgain={tryAgain} />
     </div>
   );

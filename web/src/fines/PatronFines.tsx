@@ -7,6 +7,14 @@ import {
   type RefObject,
 } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  ChargesIcon,
+  PaymentIcon,
+  WaiverIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
+import { SectionHeading } from "@/components/IconHeading";
+import { IconText } from "@/components/IconText";
 import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { RequiredMark } from "@/components/FormParts";
@@ -348,7 +356,9 @@ export function ConfirmDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle icon={kind === "payment" ? PaymentIcon : WaiverIcon}>
+            {title}
+          </DialogTitle>
           <DialogDescription>{question}</DialogDescription>
         </DialogHeader>
         {kind === "waiver" ? (
@@ -450,6 +460,7 @@ interface RowsPage<Row> {
  * again" (steps 8, 9, 11, and 12).
  */
 function PagedSection<Row>({
+  icon,
   heading,
   totalLine,
   emptyLine,
@@ -457,6 +468,7 @@ function PagedSection<Row>({
   listArea,
   table,
 }: {
+  icon: ColourIcon;
   heading: string;
   totalLine: (total: number) => string;
   emptyLine: string;
@@ -489,9 +501,9 @@ function PagedSection<Row>({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className="text-section-title">
+      <SectionHeading id={headingId} icon={icon}>
         {heading}
-      </h2>
+      </SectionHeading>
       <p className="text-body text-muted-foreground tabular-nums">
         {list !== undefined ? totalLine(list.total) : ""}
       </p>
@@ -548,6 +560,7 @@ function ChargesSection({
 
   return (
     <PagedSection
+      icon={ChargesIcon}
       heading="Charges"
       totalLine={chargesTotalLine}
       emptyLine="No charges."
@@ -632,6 +645,7 @@ function CreditsSection({
 
   return (
     <PagedSection
+      icon={PaymentIcon}
       heading="Payments and waivers"
       totalLine={creditsTotalLine}
       emptyLine="No payments or waivers."
@@ -646,7 +660,9 @@ function CreditsSection({
             {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell className="tabular-nums">{row.date}</TableCell>
-                <TableCell>{row.kind}</TableCell>
+                <TableCell>
+                  <IconText icon={row.icon} text={row.kind} />
+                </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {row.amount}
                 </TableCell>
