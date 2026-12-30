@@ -88,6 +88,14 @@ import { ReturnForm } from "@/returns/ReturnForm";
 import { reloadsReturns, type ReturnView } from "@/returns/returns";
 import { changedFields, shownProblems } from "@/lib/saveButton";
 import { PatronPortrait } from "@/portraits/PatronPortrait";
+import {
+  CheckInIcon,
+  CheckOutIcon,
+  FinesIcon,
+  ReadyForPickupIcon,
+  RenewIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
 import { TabBar } from "@/components/TabBar";
 
 /**
@@ -866,6 +874,16 @@ function EditPatronDialog({
   );
 }
 
+/** What a tab shows: its icon and its words (brief 015, part 2, step 7). */
+function TabLabel({ icon: Icon, text }: { icon: ColourIcon; text: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <Icon className="size-5" />
+      {text}
+    </span>
+  );
+}
+
 /**
  * The tab area below the summary card (brief 017, step 10): "Check out",
  * "Check in" (brief 017, part 2, step 13), "Renew" (brief 021, step 4),
@@ -896,7 +914,7 @@ function PatronActions({
   const tabs = [
     {
       key: "check-out",
-      label: "Check out",
+      label: <TabLabel icon={CheckOutIcon} text="Check out" />,
       panel: (
         <CheckOutBook
           patronId={patronId}
@@ -908,22 +926,26 @@ function PatronActions({
     },
     {
       key: "check-in",
-      label: "Check in",
+      label: <TabLabel icon={CheckInIcon} text="Check in" />,
       panel: (
         <div className="flex flex-col gap-4">
           <ReturnForm place="patron" onAnswer={onReturnAnswer} />
         </div>
       ),
     },
-    { key: "renew", label: "Renew", panel: <RenewBook renewals={renewals} /> },
+    {
+      key: "renew",
+      label: <TabLabel icon={RenewIcon} text="Renew" />,
+      panel: <RenewBook renewals={renewals} />,
+    },
     {
       key: "fines",
-      label: finesTabLabel(fines.fines),
+      label: <TabLabel icon={FinesIcon} text={finesTabLabel(fines.fines)} />,
       panel: <FinesTab patronId={patronId} payer={payer} state={fines} />,
     },
     {
       key: "reservations",
-      label: "Reservations",
+      label: <TabLabel icon={ReadyForPickupIcon} text="Reservations" />,
       panel: <PatronReservations patronId={patronId} />,
     },
   ];

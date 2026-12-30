@@ -11,6 +11,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { EventText } from "@/history/EventText";
 import { searchHistory } from "@/history/historyApi";
 import {
   allEventsText,
@@ -447,7 +448,9 @@ function HistoryTable({
                 {rowNumber(shown, index)}
               </TableCell>
               <TableCell className="tabular-nums">{row.when}</TableCell>
-              <TableCell>{row.event}</TableCell>
+              <TableCell>
+                <EventText kind={row.kind} text={row.event} />
+              </TableCell>
               <TableCell>
                 <LinkedText cell={row.title} />
               </TableCell>

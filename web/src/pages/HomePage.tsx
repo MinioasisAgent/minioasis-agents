@@ -12,6 +12,15 @@ import { Link, useNavigate } from "react-router";
 import { BookPlusIcon, UserPlusIcon } from "lucide-react";
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import {
+  CheckInIcon,
+  CheckOutIcon,
+  HistoryIcon,
+  PatronsIcon,
+  ReadyForPickupIcon,
+  TitlesIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
@@ -20,6 +29,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import type { HistoryPage } from "@/history/answers";
+import { EventText } from "@/history/EventText";
 import { searchHistory } from "@/history/historyApi";
 import {
   createPatronFinder,
@@ -172,7 +182,7 @@ export function HomePage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <FindPatronBox />
-        <HomeCard title="Check in">
+        <HomeCard title="Check in" icon={CheckInIcon}>
           <ReturnForm place="home" onAnswer={reloadAfterReturn} />
         </HomeCard>
         <FindTitleBox />
@@ -180,16 +190,19 @@ export function HomePage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <CountCard
+          icon={CheckOutIcon}
           label="Checked out today"
           count={checkedOut.state}
           onTryAgain={checkedOut.reload}
         />
         <CountCard
+          icon={CheckInIcon}
           label="Checked in today"
           count={returned.state}
           onTryAgain={returned.reload}
         />
         <CountCard
+          icon={ReadyForPickupIcon}
           label="Ready for pickup"
           count={readyTotal(ready.state)}
           onTryAgain={ready.reload}
@@ -208,13 +221,15 @@ export function HomePage() {
   );
 }
 
-/** A card of the home page, with its heading and, at its right, an optional link. */
+/** A card of the home page, with its icon and heading and, at its right, an optional link. */
 function HomeCard({
   title,
+  icon: Icon,
   link,
   children,
 }: {
   title: string;
+  icon: ColourIcon;
   link?: ReactNode;
   children: ReactNode;
 }) {
@@ -224,10 +239,13 @@ function HomeCard({
       aria-labelledby={headingId}
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
     >
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 id={headingId} className="text-card-title">
-          {title}
-        </h2>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <Icon className="size-7" />
+          <h2 id={headingId} className="text-card-title">
+            {title}
+          </h2>
+        </div>
         {link}
       </div>
       {children}
@@ -241,17 +259,19 @@ function HomeCard({
  */
 function FindBox({
   title,
+  icon,
   placeholder,
   onFind,
 }: {
   title: string;
+  icon: ColourIcon;
   placeholder: string;
   onFind: (text: string) => void;
 }) {
   const [text, setText] = useState("");
 
   return (
-    <HomeCard title={title}>
+    <HomeCard title={title} icon={icon}>
       <form
         role="search"
         aria-label={title}
@@ -349,7 +369,7 @@ function FindPatronBox() {
         : undefined;
 
   return (
-    <HomeCard title={title}>
+    <HomeCard title={title} icon={PatronsIcon}>
       <form
         role="search"
         aria-label={title}
@@ -398,6 +418,7 @@ function FindTitleBox() {
   return (
     <FindBox
       title="Find a title"
+      icon={TitlesIcon}
       placeholder={titleSearchLabel}
       onFind={(text) => {
         void navigate("/titles", { state: titlesMemory.handOver(text) });
@@ -413,45 +434,50 @@ function FindTitleBox() {
  * above it.
  */
 function CountCard({
+  icon: Icon,
   label,
   count,
   onTryAgain,
   to,
 }: {
+  icon: ColourIcon;
   label: string;
   count: Loaded<number>;
   onTryAgain: () => void;
   to?: string;
 }) {
   return (
-    <div className="relative flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-xs has-[a:hover]:bg-accent">
-      {to === undefined ? (
-        <p className="text-label text-muted-foreground">{label}</p>
-      ) : (
-        <Link
-          to={to}
-          className="text-label text-muted-foreground after:absolute after:inset-0 after:rounded-xl"
+    <div className="relative flex min-w-0 items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-xs has-[a:hover]:bg-accent">
+      <Icon className="size-11" />
+      <div className="flex min-w-0 flex-col gap-1">
+        {to === undefined ? (
+          <p className="text-label text-muted-foreground">{label}</p>
+        ) : (
+          <Link
+            to={to}
+            className="text-label text-muted-foreground after:absolute after:inset-0 after:rounded-xl"
+          >
+            {label}
+          </Link>
+        )}
+        <p
+          className="text-stat tabular-nums"
+          aria-busy={count.state === "loading"}
         >
-          {label}
-        </Link>
-      )}
-      <p
-        className="text-stat tabular-nums"
-        aria-busy={count.state === "loading"}
-      >
-        {countText(count)}
-      </p>
-      {count.state === "failed" && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="relative self-start"
-          onClick={onTryAgain}
-        >
-          Try again
-        </Button>
-      )}
+          {countText(count)}
+        </p>
+        {count.state === "failed" && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="relative self-start"
+            onClick={onTryAgain}
+          >
+            Try again
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -485,7 +511,9 @@ function DeskCard({
             deskRows(shown.events).map((row) => (
               <TableRow key={row.key}>
                 <TableCell className="tabular-nums">{row.time}</TableCell>
-                <TableCell>{row.event}</TableCell>
+                <TableCell>
+                  <EventText kind={row.kind} text={row.event} />
+                </TableCell>
                 <TableCell>
                   <LinkedText cell={row.title} />
                 </TableCell>
@@ -502,6 +530,7 @@ function DeskCard({
   return (
     <HomeCard
       title="Today at the desk"
+      icon={HistoryIcon}
       link={
         <Link to="/history" className={linkClassName}>
           Open History
@@ -558,6 +587,7 @@ function ReadyCard({
   return (
     <HomeCard
       title="Ready for pickup"
+      icon={ReadyForPickupIcon}
       link={
         shown !== undefined && (
           <Link to="/ready-for-pickup" className={linkClassName}>
@@ -586,7 +616,7 @@ function RecentPatronsCard() {
   }, []);
 
   return (
-    <HomeCard title="Patrons you opened recently">
+    <HomeCard title="Patrons you opened recently" icon={PatronsIcon}>
       {shownIds.length === 0 ? (
         <p className="text-body">{noRecentPatronsMessage}</p>
       ) : (

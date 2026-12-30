@@ -1,0 +1,57 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { expect, test } from "vitest";
+import {
+  AddPatronIcon,
+  AddTitleIcon,
+  BatchCoversIcon,
+  CatalogueListsIcon,
+  CheckInIcon,
+  HistoryIcon,
+  HomeIcon,
+  PatronsIcon,
+  PatronTypesIcon,
+  ReadyForPickupIcon,
+  TitlesIcon,
+} from "@/components/ColourIcons";
+import { Sidebar } from "./Sidebar";
+
+/** Brief 015, part 2, step 7: the colour icons of the sidebar. */
+
+const html = renderToStaticMarkup(
+  createElement(MemoryRouter, null, createElement(Sidebar)),
+);
+
+test("each entry shows its own icon before its words", () => {
+  const entries = [
+    [HomeIcon, "Home"],
+    [PatronsIcon, "Patrons"],
+    [AddPatronIcon, "Add patron"],
+    [CheckInIcon, "Check in"],
+    [ReadyForPickupIcon, "Ready for pickup"],
+    [HistoryIcon, "History"],
+    [TitlesIcon, "Titles"],
+    [AddTitleIcon, "Add title"],
+    [BatchCoversIcon, "Batch upload covers"],
+    [PatronTypesIcon, "Patron types"],
+    [CatalogueListsIcon, "Catalogue lists"],
+  ] as const;
+
+  expect(
+    [...html.matchAll(/<a\b[^>]*>(.*?)<\/a>/g)].map((match) => match[1]),
+  ).toEqual(
+    entries.map(
+      ([icon, words]) =>
+        renderToStaticMarkup(createElement(icon, { className: "size-5" })) +
+        words,
+    ),
+  );
+});
+
+test("a screen reader announces no icon", () => {
+  const icons = html.match(/<svg\b[^>]*>/g) ?? [];
+
+  expect(icons).toHaveLength(12);
+  expect(icons.every((icon) => icon.includes('aria-hidden="true"'))).toBe(true);
+});

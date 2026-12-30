@@ -4,6 +4,15 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { noAnswer } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import {
+  CheckInIcon,
+  CheckOutIcon,
+  HistoryIcon,
+  PatronsIcon,
+  ReadyForPickupIcon,
+  TitlesIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
 import { recentPatronsKey } from "@/home/recentPatrons";
 import type { BookReturn } from "@/returns/answers";
 import { createReturnSender } from "@/returns/returns";
@@ -64,6 +73,32 @@ test("the cursor starts in Find a patron, and not in Check in (brief 043, step 2
 
 test("Find a title follows the Titles list's own field, which includes the barcode and the ISSN but not the language (step 2, briefs 041, 048, and 050)", () => {
   expect(titleSearchLabel).toBe("Title, author, ISBN, ISSN or barcode");
+});
+
+test("each card and each count shows its own icon before its words (brief 015, part 2, step 7)", () => {
+  const html = firstRender("/", HomePage);
+  /** What the page draws from each `icon` of the size `className` up to the next text. */
+  const wordsAfter = (icon: ColourIcon, className: string) =>
+    html
+      .split(renderToStaticMarkup(createElement(icon, { className })))
+      .slice(1)
+      .map((rest) => />([^<]+)</.exec(rest)?.[1]);
+
+  expect(wordsAfter(PatronsIcon, "size-7")).toEqual([
+    "Find a patron",
+    "Patrons you opened recently",
+  ]);
+  expect(wordsAfter(CheckInIcon, "size-7")).toEqual(["Check in"]);
+  expect(wordsAfter(TitlesIcon, "size-7")).toEqual(["Find a title"]);
+  expect(wordsAfter(HistoryIcon, "size-7")).toEqual(["Today at the desk"]);
+  expect(wordsAfter(ReadyForPickupIcon, "size-7")).toEqual([
+    "Ready for pickup",
+  ]);
+  expect(wordsAfter(CheckOutIcon, "size-11")).toEqual(["Checked out today"]);
+  expect(wordsAfter(CheckInIcon, "size-11")).toEqual(["Checked in today"]);
+  expect(wordsAfter(ReadyForPickupIcon, "size-11")).toEqual([
+    "Ready for pickup",
+  ]);
 });
 
 test("Find a patron asks for a card number, and neither find box shows a help text under its field (brief 047, step 5)", () => {

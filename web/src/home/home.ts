@@ -1,4 +1,8 @@
-import type { HistoryEvent, HistorySearch } from "@/history/answers";
+import type {
+  HistoryEvent,
+  HistoryKind,
+  HistorySearch,
+} from "@/history/answers";
 import { eventWords, titleCell } from "@/history/history";
 import type { LinkCell } from "@/lib/links";
 import { timeOfDateTime } from "@/lib/dateTime";
@@ -95,6 +99,8 @@ export function countText(count: Loaded<number>): string {
 export interface DeskRow {
   key: string;
   time: string;
+  /** Which icon stands beside the event (brief 015, part 2, step 7). */
+  kind: HistoryKind;
   event: string;
   title: LinkCell;
   patron: LinkCell;
@@ -105,6 +111,7 @@ export function deskRows(events: readonly HistoryEvent[]): DeskRow[] {
   return events.map((event, index) => ({
     key: `${String(index)}|${event.at}`,
     time: timeOfDateTime(event.at),
+    kind: event.kind,
     event: eventWords[event.kind],
     title: titleCell(event),
     patron: patronLink(event.patron),

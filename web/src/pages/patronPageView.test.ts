@@ -2,6 +2,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
+import {
+  CheckInIcon,
+  CheckOutIcon,
+  FinesIcon,
+  ReadyForPickupIcon,
+  RenewIcon,
+} from "@/components/ColourIcons";
 import type { PatronDetailsValues, PatronField } from "@/patrons/addPatronForm";
 import type { PatronRecord } from "@/patrons/answers";
 import { formValuesOfRecord } from "@/patrons/editPatron";
@@ -148,16 +155,17 @@ test("the page has no Edit link, and only the barcode is a form (brief 017, step
 });
 
 test("the tab Check out is chosen and holds the barcode form, Check in, Renew, Fines, and Reservations follow it, and Books on loan follows with its columns (steps 10, 11, and 13, briefs 021, 022, and 023)", () => {
-  const html = firstRender();
+  // Each tab holds an icon before its words, which a test below checks.
+  const html = firstRender().replace(/<svg\b.*?<\/svg>/g, "");
 
   expect(html).toMatch(
-    /<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>Check out<\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Check in<\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Renew<\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Fines<\/button>/,
+    /<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*><span[^>]*>Check out<\/span><\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*><span[^>]*>Check in<\/span><\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*><span[^>]*>Renew<\/span><\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*><span[^>]*>Fines<\/span><\/button>/,
   );
   expect(html).toMatch(
-    /<button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Reservations<\/button>/,
+    /<button[^>]*role="tab"[^>]*aria-selected="false"[^>]*><span[^>]*>Reservations<\/span><\/button>/,
   );
   expect(
-    [...html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]*)</g)].map(
+    [...html.matchAll(/<button[^>]*role="tab"[^>]*><span[^>]*>([^<]*)</g)].map(
       (match) => match[1],
     ),
   ).toEqual(["Check out", "Check in", "Renew", "Fines", "Reservations"]);
@@ -186,6 +194,23 @@ test("the tab Check out is chosen and holds the barcode form, Check in, Renew, F
     "State",
     "",
   ]);
+});
+
+test("each tab shows its own icon before its words (brief 015, part 2, step 7)", () => {
+  const html = firstRender();
+
+  for (const [icon, words] of [
+    [CheckOutIcon, "Check out"],
+    [CheckInIcon, "Check in"],
+    [RenewIcon, "Renew"],
+    [FinesIcon, "Fines"],
+    [ReadyForPickupIcon, "Reservations"],
+  ] as const) {
+    const drawing = renderToStaticMarkup(
+      createElement(icon, { className: "size-5" }),
+    );
+    expect(html).toContain(`${drawing}${words}</span></button>`);
+  }
 });
 
 test("the details hold the fields of brief 009 in the order of step 2, with no card number field, and without the patron type, the group, and the dates (brief 028, step 6)", () => {
