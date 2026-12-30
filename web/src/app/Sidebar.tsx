@@ -1,21 +1,21 @@
-import {
-  BookmarkCheckIcon,
-  BookPlusIcon,
-  HistoryIcon,
-  ImageUpIcon,
-  LibraryIcon,
-  ListIcon,
-  LayoutDashboardIcon,
-  TagsIcon,
-  Undo2Icon,
-  UserPlusIcon,
-  UsersIcon,
-} from "lucide-react";
 import { NavLink } from "react-router";
 import { ElephantIcon } from "@/app/ElephantIcon";
+import {
+  AddPatronIcon,
+  AddTitleIcon,
+  BatchCoversIcon,
+  CatalogueListsIcon,
+  CheckInIcon,
+  HistoryIcon,
+  HomeIcon,
+  PatronsIcon,
+  PatronTypesIcon,
+  ReadyForPickupIcon,
+  TitlesIcon,
+} from "@/components/ColourIcons";
 
 const entryClassName =
-  "flex h-8 items-center gap-2 overflow-hidden rounded-md px-2 text-body whitespace-nowrap text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand";
+  "flex h-8 items-center gap-2.5 overflow-hidden rounded-md px-2 text-body whitespace-nowrap text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground";
 
 // A group's heading names its list (aria-labelledby), so a screen reader
 // announces the group, for example "Patrons, list, 1 item".
@@ -34,7 +34,7 @@ export function Sidebar() {
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5">
         <NavLink to="/" end className={entryClassName}>
-          <LayoutDashboardIcon aria-hidden="true" className="size-4" />
+          <HomeIcon className="size-5" />
           Home
         </NavLink>
 
@@ -45,13 +45,13 @@ export function Sidebar() {
           <li>
             {/* end: the entry is not marked on the add patron page or a patron's page. */}
             <NavLink to="/patrons" end className={entryClassName}>
-              <UsersIcon aria-hidden="true" className="size-4" />
+              <PatronsIcon className="size-5" />
               Patrons
             </NavLink>
           </li>
           <li>
             <NavLink to="/patrons/new" className={entryClassName}>
-              <UserPlusIcon aria-hidden="true" className="size-4" />
+              <AddPatronIcon className="size-5" />
               Add patron
             </NavLink>
           </li>
@@ -66,19 +66,19 @@ export function Sidebar() {
         >
           <li>
             <NavLink to="/returns" className={entryClassName}>
-              <Undo2Icon aria-hidden="true" className="size-4" />
+              <CheckInIcon className="size-5" />
               Check in
             </NavLink>
           </li>
           <li>
             <NavLink to="/ready-for-pickup" className={entryClassName}>
-              <BookmarkCheckIcon aria-hidden="true" className="size-4" />
+              <ReadyForPickupIcon className="size-5" />
               Ready for pickup
             </NavLink>
           </li>
           <li>
             <NavLink to="/history" className={entryClassName}>
-              <HistoryIcon aria-hidden="true" className="size-4" />
+              <HistoryIcon className="size-5" />
               History
             </NavLink>
           </li>
@@ -94,19 +94,19 @@ export function Sidebar() {
           <li>
             {/* end: the entry is not marked on the add title page or a title's page. */}
             <NavLink to="/titles" end className={entryClassName}>
-              <LibraryIcon aria-hidden="true" className="size-4" />
+              <TitlesIcon className="size-5" />
               Titles
             </NavLink>
           </li>
           <li>
             <NavLink to="/titles/new" className={entryClassName}>
-              <BookPlusIcon aria-hidden="true" className="size-4" />
+              <AddTitleIcon className="size-5" />
               Add title
             </NavLink>
           </li>
           <li>
             <NavLink to="/batch-covers" className={entryClassName}>
-              <ImageUpIcon aria-hidden="true" className="size-4" />
+              <BatchCoversIcon className="size-5" />
               Batch upload covers
             </NavLink>
           </li>
@@ -121,13 +121,13 @@ export function Sidebar() {
         >
           <li>
             <NavLink to="/patron-types" className={entryClassName}>
-              <TagsIcon aria-hidden="true" className="size-4" />
+              <PatronTypesIcon className="size-5" />
               Patron types
             </NavLink>
           </li>
           <li>
             <NavLink to="/catalogue-lists" className={entryClassName}>
-              <ListIcon aria-hidden="true" className="size-4" />
+              <CatalogueListsIcon className="size-5" />
               Catalogue lists
             </NavLink>
           </li>

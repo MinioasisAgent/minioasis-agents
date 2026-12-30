@@ -45,6 +45,7 @@ describe("the rows (steps 2 and 3)", () => {
       {
         key: "0|2026-12-13T15:02:11+08:00",
         when: "2026-12-13 15:02",
+        kind: "returned",
         event: "Checked in",
         title: { link: "/titles/42", text: "The Little Prince" },
         barcode: { link: "/titles/42", text: "B000123" },

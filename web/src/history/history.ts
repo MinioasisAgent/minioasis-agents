@@ -241,6 +241,8 @@ export function titleCell(
 export interface HistoryRow {
   key: string;
   when: string;
+  /** Which icon stands beside the event (brief 015, part 2, step 7). */
+  kind: HistoryKind;
   event: string;
   title: LinkCell;
   /** The barcode, which opens the page of the copy's title (brief 052, part 2, step 2). */
@@ -257,6 +259,7 @@ export function historyRows(events: readonly HistoryEvent[]): HistoryRow[] {
   return events.map((event, index) => ({
     key: `${String(index)}|${event.at}`,
     when: dateTimeText(event.at),
+    kind: event.kind,
     event: eventWords[event.kind],
     title: titleCell(event),
     barcode: titlePageLink(event.titleId, shown(event.barcode)),
