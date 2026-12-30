@@ -1,9 +1,10 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-10
+- **Last Updated:** 2026-12-30
 
 # 015 — Layout, and the word "patron"
 
 - **Status:** built
+- **Changed on 2026-12-30:** the pages of the sidebar and the events at the desk have colour icons (part 2, step 7; decision 7). The change is small: it touches only the frontend and adds no data, text, or request.
 - **Size:** normal. No Koha call changes, so the feature is not risky. It is not small, because it renames every route and screen of five built features, and a missed rename breaks one of them.
 - **Changes data in Koha:** no
 - **Related:** The demo that tundx approved on 2026-12-10 shows the result. This brief changes the wording, addresses, and routes of briefs 003, 004, 006, 007, 008, 009, 013, and 014. Step 6 also replaces how forms check their fields: brief 005, part 2, steps 1 to 5, and the form checks that brief 009, step 4, brief 013, step 5, and brief 014, steps 2 and 4, take from it. `FE-007` and `FE-008` change in the same pull request.
@@ -20,6 +21,26 @@ Staff see more on one screen, can resize or close the sidebar, and read the libr
 4. **"Lend a book" becomes "Check out".** In every text that staff see, "lend" becomes "check out" and "lent" becomes "checked out"; "on loan" stays. The section is titled "Check out", and its button says "Check out". "Lending…" becomes "Checking out…". "Lent: {title} ({barcode}), due {due date}." becomes "Checked out: {title} ({barcode}), due {due date}." Brief 007, step 7, becomes "The book may have been checked out. Check Books on loan below, or scan it again: if it was checked out, Minioasis says so." The detail of `loans.not_for_loan` begins "This book cannot be checked out".
 5. **Page addresses change:** `/members` becomes `/patrons`, `/members/new` becomes `/patrons/new`, `/members/{id}` becomes `/patrons/{id}`, `/members/{id}/edit` becomes `/patrons/{id}/edit`, and `/member-types` becomes `/patron-types`. An old address shows the "Not found" page.
 6. **Every form that adds or changes a record follows the new `FE-007`:** Add patron, Edit patron, the patron type forms, Add title, Edit title, a copy's edit row, and Add a copy. Each field is checked as staff change it. The save button is enabled only when the form is valid, and on an edit form only when a field has changed. Beside a disabled button, the line of `FE-007` says why, with the texts that the rule gives. An edit form tints each changed field; its existing "Cancel" stays and restores the saved values. Check out and Return books keep an enabled button, as `FE-007` says.
+7. **Colour icons** (tundx, 2026-12-30). Fourteen icons, each filled with two or more colours, stand for the pages and the events. An icon looks the same everywhere, in both themes. The canvas "Colourful icons for Minioasis" of 2026-12-30 shows the drawings.
+
+   | Icon | Drawing | Where it stands |
+   | --- | --- | --- |
+   | Home | Blue house with an orange door | Sidebar |
+   | Patrons | A teal person and an orange person | Sidebar; Home cards "Find a patron" and "Patrons you opened recently" |
+   | Add patron | Teal person with a green plus | Sidebar |
+   | Check in | Blue book with an arrow down | Sidebar; Home card "Check in"; Home count "Checked in today"; the event "Checked in"; patron tab "Check in" |
+   | Check out | Orange book with an arrow up | Home count "Checked out today"; the event "Checked out"; patron tab "Check out" |
+   | Renew | Teal circle with a turning arrow | The event "Renewed"; patron tab "Renew" |
+   | Ready for pickup | Yellow standing card | Sidebar; Home count and Home card "Ready for pickup"; patron tab "Reservations" |
+   | History | Indigo clock | Sidebar; Home card "Today at the desk" |
+   | Titles | Coloured books on a shelf | Sidebar; Home card "Find a title" |
+   | Add title | Purple book with a green plus | Sidebar |
+   | Batch upload covers | Picture of a sun and hills | Sidebar |
+   | Fines | Gold coins | Patron tab "Fines" |
+   | Patron types | Pink tag | Sidebar |
+   | Catalogue lists | Grey clipboard with coloured lines | Sidebar |
+
+   An icon is 20 pixels wide in the sidebar, in a tab, and beside an event; 28 pixels in the heading of a Home card; and 44 pixels beside a Home count. The events are those in the "Event" column of "Today at the desk" and of the page History. The words beside an icon stay, and a screen reader does not announce the icon.
 
 ## 3. The API and the rules
 
@@ -55,6 +76,7 @@ Every route keeps its behavior, its rules, and its statuses. Only names change.
 4. **Full width and compact rows** (tundx, 2026-12-10, decision card). Text keeps its size; the browser's zoom still changes it.
 5. **Save buttons follow the new `FE-007`** (tundx, 2026-12-10, decision card "every form"). It replaces the rule of 2026-12-08 that no button is ever disabled. Barcode forms keep an enabled button (tundx, 2026-12-10, decision card).
 6. **The contract is changed at the start of each build, not in the briefs' pull request.** This departs from `docs/process.md`, section 2. Reason: a rename or a changed shape in `contracts/minioasis.openapi.json` regenerates `web/src/api/generated/schema.ts`, and the frontend then no longer compiles until its code changes, so CI would fail on a pull request of briefs. Consequence: briefs 015, 016, 017, 018, 019, and 010 each name every route, field, and code that they add or change. On each build branch, the coordinator commits the contract change first, exactly as the brief names it, and the coders then build from it as `docs/process.md`, section 3, says. The build pull request holds the contract, the generated types, and the code together.
+7. **Colour marks a page or an event, and never a button or a message** (tundx, 2026-12-30). Buttons and message panels keep the plain line icons. Reason: red, yellow, and green already tell staff the status of a patron and the result of a check-in, so colour icons there would confuse them. The icons are drawn in the repository as SVG. The pictures of the old system are not copied, because they are only 30 to 48 pixels wide and their black outlines disappear in the dark theme. Consequence: no new package is needed, and a new page of the sidebar needs a new drawing.
 
 Out of scope: any new behavior of a page. Briefs 016 to 019 and 010 add it.
 
