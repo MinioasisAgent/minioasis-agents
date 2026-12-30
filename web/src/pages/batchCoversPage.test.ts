@@ -1,10 +1,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Sidebar } from "@/app/Sidebar";
 import {
   createBatch,
+  type Batch,
   type BatchCalls,
   type BatchState,
   type PhotoResult,
@@ -53,6 +54,10 @@ function viewOf(
   };
   // The view only passes the batch on to its buttons, which nobody presses here.
   const batch = createBatch([], {} as BatchCalls, () => undefined);
+  return render(batch, state);
+}
+
+function render(batch: Batch, state: BatchState) {
   return renderToStaticMarkup(
     createElement(
       MemoryRouter,
@@ -103,12 +108,18 @@ test("before the run, the page shows how many photos were chosen, and Upload (st
 });
 
 test("during the run, Upload is disabled, and the progress, Stop, and the numbers show, without Try the failed photos again (steps 4 and 7)", () => {
-  const html = view("running", serverFailure, { kind: "not-handled" });
+  const html = view(
+    "running",
+    serverFailure,
+    { kind: "in-hand" },
+    { kind: "in-hand" },
+    { kind: "not-handled" },
+  );
 
   expect(button(html, "Upload")).toMatch(disabled);
   expect(button(html, "Stop")).not.toMatch(disabled);
-  expect(html).toContain(">Uploading photo 2 of 2…<");
-  expect(tile(html, "Failed")).toBe("1 (50.0%)");
+  expect(html).toContain(">Uploading photo 3 of 4…<");
+  expect(tile(html, "Failed")).toBe("1 (25.0%)");
   expect(html).toContain("Failed photos");
   expect(html).not.toContain("Not uploaded");
   expect(button(html, "Try the failed photos again")).toBeUndefined();
@@ -202,4 +213,39 @@ test("the card shows Saving photo… while its new photo is stored, and the reas
   );
   expect(button(failed, "Use new photo")).toBeDefined();
   expect(button(failed, "Keep current cover")).toBeDefined();
+});
+
+test("the failed photos are in the order of the file names, although a later one failed first (step 7)", async () => {
+  let answerFirst: () => void = () => undefined;
+  const firstMayAnswer = new Promise<void>((resolve) => {
+    answerFirst = resolve;
+  });
+  const states: BatchState[] = [];
+  const calls: Partial<BatchCalls> = {
+    findTitle: async (barcode) => {
+      if (barcode === "30001") {
+        await firstMayAnswer;
+      }
+      return { ok: false, failure: { kind: "no-answer" } };
+    },
+  };
+  const batch = createBatch(
+    ["30001.jpg", "30002.jpg"].map((name) => new File([], name)),
+    calls as BatchCalls,
+    (state) => states.push(state),
+  );
+  const failedFiles = () => {
+    const state = states.at(-1);
+    const html = state === undefined ? "" : render(batch, state);
+    return [...html.matchAll(/3000\d\.jpg/g)].map(([name]) => name);
+  };
+
+  batch.upload();
+  await vi.waitFor(() => {
+    expect(failedFiles()).toEqual(["30002.jpg"]);
+  });
+  answerFirst();
+  await vi.waitFor(() => {
+    expect(failedFiles()).toEqual(["30001.jpg", "30002.jpg"]);
+  });
 });

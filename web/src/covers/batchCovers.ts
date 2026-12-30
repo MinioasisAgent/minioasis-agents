@@ -16,9 +16,12 @@ import { loadStandardCover, putCover } from "./coverApi";
 
 /**
  * The batch upload of cover photos (brief 059, part 2): what the page knows
- * about each photo that staff chose, and the run that handles the photos one
- * at a time.
+ * about each photo that staff chose, and the run that handles the photos, a
+ * few at the same time.
  */
+
+/** How many photos the page handles at the same time at most (rule 5). */
+const photosAtOnce = 4;
 
 /** The reasons of a failed photo (step 7). */
 export const failureReasons = {
@@ -45,8 +48,10 @@ export interface WaitingChoice {
   save: "idle" | "saving" | "failed";
 }
 
+/** `not-handled` means that the page has not started the photo, and `in-hand` that it has started but not finished it. */
 export type PhotoResult =
   | { kind: "not-handled" }
+  | { kind: "in-hand" }
   | { kind: "uploaded" }
   | { kind: "kept" }
   | { kind: "failed"; reason: FailureReason }
@@ -62,7 +67,7 @@ export interface BatchPhoto {
 export interface BatchState {
   /** The photos in the order of their file names. */
   photos: BatchPhoto[];
-  /** `stopping` means that staff pressed "Stop" and the photo in hand still runs. */
+  /** `stopping` means that staff pressed "Stop" and the photos in hand still run. */
   run: "not-started" | "running" | "stopping" | "ended";
   /** The key of the waiting photo that the card shows, or undefined while no photo waits (step 6). */
   inView: number | undefined;
@@ -89,6 +94,17 @@ export const batchCalls: BatchCalls = {
   prepare: (file) => preparePhotoInBrowser(file, coverPhoto),
 };
 
+/** What the lookup of a photo's title gave: the title, or why the photo failed. */
+type TitleSearch =
+  { title: TitleOfCopy } | { title: undefined; reason: FailureReason };
+
+/** A photo that the page has started and not finished. */
+interface PhotoInHand {
+  search: Promise<TitleSearch>;
+  /** Settles when the photo has its result. */
+  finished: Promise<void>;
+}
+
 const maxBarcodeLength = 32;
 
 /** The barcode of a photo: its file name without the extension and the white space around it (rule 4). */
@@ -113,8 +129,8 @@ export function createBatch(
   show: (state: BatchState) => void,
 ) {
   const closing = new AbortController();
-  // The covers that "Use new photo" stored since the photo in hand began to
-  // read its title's cover, by the title's number.
+  // The covers that "Use new photo" stored since the photo in hand of the
+  // same title began to read that title's cover, by the title's number.
   const chosenCovers = new Map<string, Blob>();
   let state: BatchState = {
     photos: files
@@ -149,42 +165,88 @@ export function createBatch(
     changeResults((photo) => (photo.key === key ? result : photo.result));
   }
 
-  /** Handles the photos one at a time, in their order (rule 5). */
+  /** Handles the photos, at most `photosAtOnce` at the same time, and starts them in their order (rule 5). */
   async function run(photos: BatchPhoto[]) {
     change({ run: "running" });
-    for (const { key, file } of photos) {
-      const result = await handle(file);
-      if (isClosed()) {
-        return;
-      }
-      setResult(key, result);
-      if (runState() === "stopping") {
-        break;
+    const notStarted = [...photos];
+    const inHand = new Set<PhotoInHand>();
+
+    async function handleOneAfterAnother() {
+      while (runState() === "running" && !isClosed()) {
+        const photo = notStarted.shift();
+        if (photo === undefined) {
+          return;
+        }
+        setResult(photo.key, { kind: "in-hand" });
+        const search = findTitle(photo.file);
+        const finished = finish(photo, search, [...inHand]);
+        const started = { search, finished };
+        inHand.add(started);
+        await finished;
+        inHand.delete(started);
       }
     }
+
+    await Promise.all(
+      Array.from({ length: photosAtOnce }, () => handleOneAfterAnother()),
+    );
     change({ run: "ended" });
   }
 
-  /** Handles one photo (step 3). It stores the photo by itself only when its title has no cover (rule 6). */
-  async function handle(file: File): Promise<PhotoResult> {
+  /** Finds the title of the copy that has the photo's barcode (step 3). */
+  async function findTitle(file: File): Promise<TitleSearch> {
     const barcode = photoBarcode(file.name);
     if (barcode === "" || barcode.length > maxBarcodeLength) {
-      return failed(failureReasons.notABarcode);
+      return { title: undefined, reason: failureReasons.notABarcode };
     }
 
     const found = await calls.findTitle(barcode, closing.signal);
-    if (!found.ok) {
-      const { failure } = found;
-      return failed(
+    if (found.ok) {
+      return { title: found.data };
+    }
+    const { failure } = found;
+    return {
+      title: undefined,
+      reason:
         failure.kind === "problem" &&
-          failure.status === 404 &&
-          failure.code === "titles.barcode_not_found"
+        failure.status === 404 &&
+        failure.code === "titles.barcode_not_found"
           ? failureReasons.noCopy
           : failureReasons.tryAgain,
-      );
-    }
-    const title = found.data;
+    };
+  }
 
+  /**
+   * Handles a photo from the lookup of its title to its result (step 3).
+   * `earlier` holds the photos that were in hand when this one was started.
+   */
+  async function finish(
+    { key, file }: BatchPhoto,
+    search: Promise<TitleSearch>,
+    earlier: PhotoInHand[],
+  ) {
+    const found = await search;
+    if (found.title === undefined) {
+      setResult(key, failed(found.reason));
+      return;
+    }
+    // Two photos of one title are never handled at the same time (rule 9). An
+    // earlier photo may still look for its title, so this one waits for that
+    // answer too.
+    for (const other of earlier) {
+      const { title } = await other.search;
+      if (title?.id === found.title.id) {
+        await other.finished;
+      }
+    }
+    setResult(key, await handleCover(file, found.title));
+  }
+
+  /** Stores the photo as the cover of its title by itself only when the title has no cover (rule 6). */
+  async function handleCover(
+    file: File,
+    title: TitleOfCopy,
+  ): Promise<PhotoResult> {
     chosenCovers.delete(title.id);
     const cover = await calls.loadCover(title.id, closing.signal);
     if (cover.kind === "unavailable") {
@@ -276,13 +338,13 @@ export function createBatch(
         );
       }
     },
-    /** "Stop": ends the run after the photo in hand (step 4). */
+    /** "Stop": starts no further photo, and ends the run after the photos in hand (step 4). */
     stop: () => {
       if (state.run === "running") {
         change({ run: "stopping" });
       }
     },
-    /** "Try the failed photos again": the photos count as not handled until the run reaches them (step 7). */
+    /** "Try the failed photos again": the photos count as not handled until the run starts them (step 7). */
     tryFailedAgain: () => {
       if (!isRunning(state)) {
         const again = state.photos.filter(canTryAgain);
@@ -379,6 +441,7 @@ export function countResults(
 ): Record<PhotoResult["kind"], number> {
   const counts = {
     "not-handled": 0,
+    "in-hand": 0,
     uploaded: 0,
     failed: 0,
     waiting: 0,
@@ -401,8 +464,8 @@ export function chosenLine(count: number): string {
   return count === 1 ? "1 photo chosen" : `${formatCount(count)} photos chosen`;
 }
 
-/** "Uploading photo 12 of 340…", for the photo in hand (step 4). */
+/** "Uploading photo 12 of 340…", where 12 is the number of photos that the page has started (step 4). */
 export function progressLine({ photos }: BatchState): string {
-  const handled = photos.length - countResults(photos)["not-handled"];
-  return `Uploading photo ${formatCount(handled + 1)} of ${formatCount(photos.length)}…`;
+  const started = photos.length - countResults(photos)["not-handled"];
+  return `Uploading photo ${formatCount(started)} of ${formatCount(photos.length)}…`;
 }

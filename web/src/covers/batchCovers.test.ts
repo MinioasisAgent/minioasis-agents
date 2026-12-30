@@ -21,7 +21,7 @@ import {
 } from "./batchCovers";
 import { loadStandardCover, putCover } from "./coverApi";
 
-/** Brief 059, part 2, and rules 4 to 8. */
+/** Brief 059, part 2, and rules 4 to 9. */
 
 const origin = "http://minioasis.test";
 class PageRequest extends Request {
@@ -68,6 +68,8 @@ function setUp({
   const storage = fakeStorage();
 
   async function backend(request: Request): Promise<Response> {
+    // As in the browser, a request that is already aborted is not sent.
+    request.signal.throwIfAborted();
     const path = new URL(request.url).pathname;
     const titleId = /^\/api\/v1\/titles\/(\d+)\/cover/.exec(path)?.[1] ?? "";
     let name: string;
@@ -174,6 +176,15 @@ function heldAnswer() {
   };
 }
 
+/** Waits long enough for every request that the batch can send now. */
+const allSent = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+/** The barcodes that the batch looked up, in the order of the requests. */
+const lookedUp = (requests: string[]) =>
+  requests
+    .filter((name) => name.startsWith("find "))
+    .map((name) => name.slice("find ".length));
+
 test.each([
   ["30001.jpg", "30001"],
   ["MO.30001.jpg", "MO.30001"],
@@ -212,27 +223,106 @@ test("nothing is sent before Upload (step 2)", async () => {
   expect(state().run).toBe("not-started");
 });
 
-test("the photos are handled one at a time, in the order of their file names, and a failed photo does not stop the run (rule 5)", async () => {
-  const { batch, requests, result, ended } = setUp({
-    files: ["10.jpg", "9.jpg", "8.jpg"],
-    titles: { "8": "108", "10": "110" },
+test("the page handles at most four photos at the same time, starts them in the order of their file names, and goes on after a failed photo (rule 5, step 4)", async () => {
+  const { batch, answers, requests, state, result, ended } = setUp({
+    files: ["12.jpg", "11.jpg", "10.jpg", "9.jpg", "8.jpg", "7.jpg"],
+    titles: { "7": "107", "8": "108", "10": "110", "11": "111", "12": "112" },
   });
+  const first = heldAnswer();
+  const failing = heldAnswer();
+  const others = heldAnswer();
+  answers.set("store 107", first.answer);
+  answers.set("find 9", failing.answer);
+  for (const title of ["108", "110", "111", "112"]) {
+    answers.set(`store ${title}`, others.answer);
+  }
 
   batch.upload();
+  await allSent();
+  expect(lookedUp(requests)).toEqual(["7", "8", "9", "10"]);
+  expect(progressLine(state())).toBe("Uploading photo 4 of 6…");
+
+  // The third photo fails while the other three are still in hand.
+  failing.release();
+  await allSent();
+  expect(result("9.jpg")).toBe("No copy has this barcode.");
+  expect(lookedUp(requests)).toEqual(["7", "8", "9", "10", "11"]);
+  expect(progressLine(state())).toBe("Uploading photo 5 of 6…");
+
+  first.release();
+  await allSent();
+  expect(lookedUp(requests)).toEqual(["7", "8", "9", "10", "11", "12"]);
+  expect(progressLine(state())).toBe("Uploading photo 6 of 6…");
+
+  others.release();
+  await ended();
+  expect(countResults(state().photos)).toMatchObject({
+    uploaded: 5,
+    failed: 1,
+  });
+});
+
+test.each([
+  ["1", "2"],
+  ["2", "1"],
+])(
+  "two photos of one title are never handled at the same time, and the one with the earlier file name is stored, when the title of photo %s is found before that of photo %s (rule 9)",
+  async (foundFirst, foundSecond) => {
+    const { batch, answers, requests, stored, state, result, ended } = setUp({
+      files: ["1.jpg", "2.jpg"],
+      titles: { "1": "11", "2": "11" },
+    });
+    const finds = { "1": heldAnswer(), "2": heldAnswer() };
+    answers.set("find 1", finds["1"].answer);
+    answers.set("find 2", finds["2"].answer);
+    const store = heldAnswer();
+    answers.set("store 11", store.answer);
+    const afterTheLookups = () =>
+      requests.filter((name) => !name.startsWith("find "));
+
+    batch.upload();
+    finds[foundFirst as "1" | "2"].release();
+    await allSent();
+    // The later photo does not go on before the earlier one knows its title.
+    expect(afterTheLookups()).toEqual(
+      foundFirst === "1" ? ["read 11", "store 11"] : [],
+    );
+
+    finds[foundSecond as "1" | "2"].release();
+    await allSent();
+    expect(afterTheLookups()).toEqual(["read 11", "store 11"]);
+
+    store.release();
+    await ended();
+    expect(afterTheLookups()).toEqual(["read 11", "store 11", "read 11"]);
+    expect(stored.get("11")).toBe("photo 1.jpg");
+    expect(result("1.jpg")).toBe("uploaded");
+    const later = state().photos[1]?.result;
+    expect(later?.kind === "waiting" && (await later.current.text())).toBe(
+      "photo 1.jpg",
+    );
+  },
+);
+
+test("when the earlier photo of a title fails, the later one goes on and is stored (rule 9)", async () => {
+  const { batch, answers, stored, result, ended } = setUp({
+    files: ["1.jpg", "2.jpg"],
+    titles: { "1": "11", "2": "11" },
+    unprepared: { "1.jpg": unreadablePhotoMessage },
+  });
+  const held = heldAnswer();
+  answers.set("find 1", held.answer);
+
+  batch.upload();
+  await allSent();
+  held.release();
   await ended();
 
-  // Each photo has all its answers before the next photo starts.
-  expect(requests).toEqual([
-    "find 8",
-    "read 108",
-    "store 108",
-    "find 9",
-    "find 10",
-    "read 110",
-    "store 110",
-  ]);
-  expect(result("9.jpg")).toBe("No copy has this barcode.");
-  expect(result("10.jpg")).toBe("uploaded");
+  expect(result("1.jpg")).toBe(
+    "This file is not a photo that Minioasis can read.",
+  );
+  expect(result("2.jpg")).toBe("uploaded");
+  expect(stored.get("11")).toBe("photo 2.jpg");
 });
 
 test("a photo is stored by itself only when its title has no cover; otherwise it waits with both photos, and only Use new photo stores it (rule 6)", async () => {
@@ -334,6 +424,7 @@ test("the counts always add up to all photos, and they follow what staff choose 
   await ended();
   const none = {
     "not-handled": 0,
+    "in-hand": 0,
     uploaded: 0,
     failed: 0,
     waiting: 0,
@@ -395,38 +486,42 @@ test("a 401 answer reloads the page (rule 8)", async () => {
   expect(reload).toHaveBeenCalledTimes(1);
 });
 
-test("Stop ends the run after the photo in hand, and Upload the rest continues with the photos that were not reached (step 4)", async () => {
+test("Stop finishes the photos in hand and starts no further photo, and Upload the rest continues with the others, four at a time (step 4)", async () => {
+  const numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
   const { batch, answers, requests, state, ended } = setUp({
-    files: ["1.jpg", "2.jpg", "3.jpg"],
-    titles: { "1": "11", "2": "12", "3": "13" },
+    files: numbers.map((number) => `${number}.jpg`),
+    titles: Object.fromEntries(numbers.map((number) => [number, `1${number}`])),
   });
-  const held = heldAnswer();
-  answers.set("read 11", held.answer);
+  const firstRun = heldAnswer();
+  const secondRun = heldAnswer();
+  for (const number of numbers) {
+    answers.set(
+      `read 1${number}`,
+      Number(number) <= 4 ? firstRun.answer : secondRun.answer,
+    );
+  }
 
   batch.upload();
-  await vi.waitFor(() => {
-    expect(requests).toContain("read 11");
-  });
-  expect(progressLine(state())).toBe("Uploading photo 1 of 3…");
+  await allSent();
   batch.stop();
-  held.release();
+  expect(isRunning(state())).toBe(true);
+  firstRun.release();
   await ended();
 
-  expect(requests).toEqual(["find 1", "read 11", "store 11"]);
+  expect(lookedUp(requests)).toEqual(["1", "2", "3", "4"]);
   expect(countResults(state().photos)).toMatchObject({
-    uploaded: 1,
-    "not-handled": 2,
+    uploaded: 4,
+    "not-handled": 5,
   });
 
   batch.upload();
-  expect(progressLine(state())).toBe("Uploading photo 2 of 3…");
+  await allSent();
+  expect(lookedUp(requests)).toEqual(numbers.slice(0, 8));
+  expect(progressLine(state())).toBe("Uploading photo 8 of 9…");
+  secondRun.release();
   await ended();
-  expect(requests.filter((name) => name.startsWith("store"))).toEqual([
-    "store 11",
-    "store 12",
-    "store 13",
-  ]);
-  expect(countResults(state().photos).uploaded).toBe(3);
+  expect(lookedUp(requests)).toEqual(numbers);
+  expect(countResults(state().photos).uploaded).toBe(9);
 });
 
 test("Try the failed photos again runs only the photos with the last reason, and the numbers follow (step 7)", async () => {
@@ -452,20 +547,32 @@ test("Try the failed photos again runs only the photos with the last reason, and
   });
 });
 
-test("the second photo of a title waits with the first photo as the current cover (step 6)", async () => {
-  const { batch, state, result, ended } = setUp({
-    files: ["1.jpg", "2.jpg"],
-    titles: { "1": "11", "2": "11" },
+test("Try the failed photos again handles at most four photos at the same time (step 7)", async () => {
+  const numbers = ["1", "2", "3", "4", "5"];
+  const { batch, answers, requests, state, ended } = setUp({
+    files: numbers.map((number) => `${number}.jpg`),
+    titles: Object.fromEntries(numbers.map((number) => [number, `1${number}`])),
   });
-
+  for (const number of numbers) {
+    answers.set(`find ${number}`, () => problem(503, "internal_error"));
+  }
   batch.upload();
   await ended();
+  expect(countResults(state().photos).failed).toBe(5);
 
-  expect(result("1.jpg")).toBe("uploaded");
-  const waiting = state().photos[1]?.result;
-  expect(waiting?.kind === "waiting" && (await waiting.current.text())).toBe(
-    "photo 1.jpg",
-  );
+  const held = heldAnswer();
+  for (const number of numbers) {
+    answers.set(`find ${number}`, held.answer);
+  }
+  requests.length = 0;
+  batch.tryFailedAgain();
+  await allSent();
+  expect(lookedUp(requests)).toEqual(["1", "2", "3", "4"]);
+  expect(progressLine(state())).toBe("Uploading photo 4 of 5…");
+
+  held.release();
+  await ended();
+  expect(countResults(state().photos).uploaded).toBe(5);
 });
 
 test("after Use new photo, the other photos of the title show it as the current cover, also the photo in hand (step 6)", async () => {
@@ -560,30 +667,27 @@ test("after each answer, the card shows the next waiting photo, the first one af
   expect(inView()).toBeUndefined();
 });
 
-test("a photo that starts to wait during the run joins the end, and the photo in view stays in view (step 6)", async () => {
-  const { batch, answers, requests, state, inView, ended } = setUp({
+test("a photo that starts to wait during the run takes its place in the order of the file names, and the photo in view stays in view (step 6)", async () => {
+  const { batch, answers, state, inView, ended } = setUp({
     files: ["1.jpg", "2.jpg", "3.jpg"],
     titles: { "1": "11", "2": "12", "3": "13" },
     covers: { "11": "old", "12": "old", "13": "old" },
   });
+  const waitingNames = () =>
+    waitingPhotos(state().photos).map(({ file }) => file.name);
   const held = heldAnswer();
-  answers.set("read 13", held.answer);
+  answers.set("read 11", held.answer);
   batch.upload();
   await vi.waitFor(() => {
-    expect(requests).toContain("read 13");
+    expect(waitingNames()).toEqual(["2.jpg", "3.jpg"]);
   });
-  batch.showNext();
   expect(inView()).toBe("2.jpg");
 
   held.release();
   await ended();
 
+  expect(waitingNames()).toEqual(["1.jpg", "2.jpg", "3.jpg"]);
   expect(inView()).toBe("2.jpg");
-  expect(waitingPhotos(state().photos).map(({ file }) => file.name)).toEqual([
-    "1.jpg",
-    "2.jpg",
-    "3.jpg",
-  ]);
 });
 
 test("while the new photo is stored, every press on the card is ignored; a failure keeps the photo in view, and staff can press again (step 6)", async () => {
@@ -623,23 +727,34 @@ test("while the new photo is stored, every press on the card is ignored; a failu
   });
 });
 
-test("closing the batch ends the run, stores nothing more, and shows nothing more (steps 2 and 9)", async () => {
+test("closing the batch starts no further photo, stores nothing more, and shows nothing more (steps 2 and 9)", async () => {
+  // The second photo waits for the first one, which has the same title.
   const { batch, answers, requests, states } = setUp({
-    files: ["1.jpg", "2.jpg"],
-    titles: { "1": "11", "2": "12" },
+    files: ["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"],
+    titles: { "1": "11", "2": "11", "3": "13", "4": "14", "5": "15" },
   });
   const held = heldAnswer();
-  answers.set("read 11", held.answer);
+  for (const title of ["11", "13", "14"]) {
+    answers.set(`read ${title}`, held.answer);
+  }
   batch.upload();
-  await vi.waitFor(() => {
-    expect(requests).toContain("read 11");
-  });
+  await allSent();
+  const sent = [...requests];
+  expect(sent.toSorted()).toEqual([
+    "find 1",
+    "find 2",
+    "find 3",
+    "find 4",
+    "read 11",
+    "read 13",
+    "read 14",
+  ]);
 
   const shown = states.length;
   batch.close();
   held.release();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await allSent();
 
-  expect(requests).toEqual(["find 1", "read 11"]);
+  expect(requests).toEqual(sent);
   expect(states).toHaveLength(shown);
 });
