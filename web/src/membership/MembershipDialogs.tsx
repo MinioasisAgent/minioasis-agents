@@ -1,5 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { TriangleAlertIcon, XIcon } from "lucide-react";
+import {
+  RenewMembershipIcon,
+  TerminateIcon,
+  UpgradeIcon,
+} from "@/components/ColourIcons";
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { FailureAlert } from "@/components/FailureAlert";
@@ -247,6 +252,13 @@ function AnswerPanel({ answer }: { answer: MembershipAnswerView }) {
   ) : null;
 }
 
+/** The icon of each dialog's heading (brief 015, part 2, step 8). */
+const dialogIcons = {
+  upgrade: UpgradeIcon,
+  renewal: RenewMembershipIcon,
+  termination: TerminateIcon,
+};
+
 /**
  * The frame of the dialogs "Upgrade", "Renew membership", and "Terminate"
  * (brief 030): the title, the answer to the last write, the body, and the
@@ -268,7 +280,7 @@ export function MembershipDialogFrame({
   children,
 }: {
   title: string;
-  action: "upgrade" | "renewal" | "termination";
+  action: keyof typeof dialogIcons;
   /** The text of the button that sends the write. */
   actionLabel: string;
   answer: MembershipAnswerView | undefined;
@@ -302,7 +314,7 @@ export function MembershipDialogFrame({
       {running && <LeaveGuard question={leaveWhileRunningQuestion(action)} />}
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle icon={dialogIcons[action]}>{title}</DialogTitle>
         </DialogHeader>
 
         {answer !== undefined && <AnswerPanel answer={answer} />}

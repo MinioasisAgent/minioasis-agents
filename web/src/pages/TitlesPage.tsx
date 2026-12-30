@@ -8,6 +8,12 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowUpIcon, BookPlusIcon } from "lucide-react";
+import {
+  AvailableIcon,
+  CopiesIcon,
+  TitlesIcon,
+} from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -219,7 +225,7 @@ function TitlesList({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-page-title">Titles</h1>
+        <PageHeading icon={TitlesIcon}>Titles</PageHeading>
         <Link to="/titles/new" className={buttonVariants()}>
           <BookPlusIcon aria-hidden="true" />
           Add title
@@ -334,18 +340,23 @@ function TitleCards({
             </div>
             <div className="truncate text-small">{card.materialType}</div>
             <div className="flex flex-wrap gap-1.5 text-small font-medium tabular-nums">
-              <span className="rounded-full border border-border px-2 py-0.5">
+              <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5">
+                {/* "No copies", for a title without copies, has no icon. */}
+                {card.onShelf !== undefined && (
+                  <CopiesIcon className="size-4" />
+                )}
                 {card.copies}
               </span>
               {card.onShelf !== undefined && (
                 <span
                   className={cn(
-                    "rounded-full border border-transparent px-2 py-0.5",
+                    "inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5",
                     card.onShelf.some
                       ? "bg-success/10 text-success"
                       : "bg-muted text-muted-foreground",
                   )}
                 >
+                  {card.onShelf.some && <AvailableIcon className="size-4" />}
                   {card.onShelf.text}
                 </span>
               )}

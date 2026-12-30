@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
+import { RemoveIcon } from "@/components/ColourIcons";
 import type { Failure } from "@/api/failure";
 import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
@@ -289,7 +290,7 @@ export function CatalogueListSection({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle icon={RemoveIcon}>
               {removeEntryQuestion(toRemove?.name ?? "")}
             </DialogTitle>
           </DialogHeader>

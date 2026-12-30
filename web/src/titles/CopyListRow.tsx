@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { flushSync } from "react-dom";
 import { ChevronDownIcon } from "lucide-react";
+import { IconText } from "@/components/IconText";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LinkedText } from "@/components/LinkedText";
 import { AlertDescription } from "@/components/ui/alert";
@@ -27,7 +34,12 @@ import {
 import type { ListValue } from "@/catalogueLists/answers";
 import { dash } from "@/patrons/display";
 import type { Copy } from "./answers";
-import { copyActionLabels, copyActions, type CopyAction } from "./copyActions";
+import {
+  copyActionIcons,
+  copyActionLabels,
+  copyActions,
+  type CopyAction,
+} from "./copyActions";
 import {
   copyChangeMayNotHaveBeenSavedText,
   copyEditProblems,
@@ -36,7 +48,12 @@ import {
 } from "./editTitle";
 import { updateCopy } from "./titleApi";
 import { copyCell, priceCell, priceFieldValue, sourceCell } from "./titlePage";
-import { borrowerCell, copyStatusText, lastCheckoutText } from "./usage";
+import {
+  borrowerCell,
+  copyStatusIcon,
+  copyStatusText,
+  lastCheckoutText,
+} from "./usage";
 import {
   copyFieldOfFailure,
   newCopyRequest,
@@ -409,12 +426,43 @@ function CopyActionMenu({
               onAction(action);
             }}
           >
-            {copyActionLabels[action]}
+            <IconText
+              icon={copyActionIcons[action]}
+              text={copyActionLabels[action]}
+            />
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/**
+ * A copy's statuses in Koha's order, joined with ", ", each with its icon
+ * before its word (brief 015, part 2, step 8). The icons stand in the line of
+ * the text, so that a narrowed column cuts the text with "…" (FE-009).
+ */
+export function CopyStatus({ status }: { status: readonly string[] }) {
+  if (status.length === 0) {
+    return copyStatusText(status);
+  }
+  return status.map((code, index) => {
+    const Icon = copyStatusIcon(code);
+    return (
+      <Fragment key={code}>
+        {index > 0 && ", "}
+        {Icon !== undefined && (
+          <Icon
+            className={cn(
+              "mr-2 inline-block size-5 align-[-5px]",
+              index > 0 && "ml-2",
+            )}
+          />
+        )}
+        {copyStatusText([code])}
+      </Fragment>
+    );
+  });
 }
 
 /**
@@ -432,7 +480,9 @@ function CopyUsageCells({
   const borrower = borrowerCell(copy.borrower);
   return (
     <>
-      <TableCell className={className}>{copyStatusText(copy.status)}</TableCell>
+      <TableCell className={className}>
+        <CopyStatus status={copy.status} />
+      </TableCell>
       <TableCell className={className}>
         {borrower !== undefined && <LinkedText cell={borrower} />}
       </TableCell>

@@ -1,3 +1,5 @@
+import { NotFoundIcon } from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
 export function NotFoundPage() {
-  return <h1 className="text-page-title">Page not found</h1>;
+  return <PageHeading icon={NotFoundIcon}>Page not found</PageHeading>;
 }

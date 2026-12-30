@@ -1,3 +1,8 @@
+import {
+  PaymentIcon,
+  WaiverIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { shownData, type Loaded } from "@/lib/load";
@@ -245,10 +250,14 @@ const chargeKindLabels: Record<Charge["kind"], string> = {
   other: "Other charge",
 };
 
-const creditKindLabels: Record<Credit["kind"], string> = {
-  payment: "Payment",
-  waiver: "Waiver",
-  other: "Other credit",
+/** The words and the icon of each kind of credit (brief 015, part 2, step 8). */
+const creditKinds: Record<
+  Credit["kind"],
+  { text: string; icon: ColourIcon | undefined }
+> = {
+  payment: { text: "Payment", icon: PaymentIcon },
+  waiver: { text: "Waiver", icon: WaiverIcon },
+  other: { text: "Other credit", icon: undefined },
 };
 
 /** One row of "Charges" (step 8), with every value as staff see it. */
@@ -320,6 +329,7 @@ export interface CreditRow {
   id: string;
   date: string;
   kind: string;
+  icon: ColourIcon | undefined;
   amount: string;
   /** The reason that staff typed for a waiver, or "—" when the credit has none. */
   reason: string;
@@ -329,7 +339,8 @@ export function creditRows(credits: readonly Credit[]): CreditRow[] {
   return credits.map((credit) => ({
     id: credit.id,
     date: dateTimeText(credit.date),
-    kind: creditKindLabels[credit.kind],
+    kind: creditKinds[credit.kind].text,
+    icon: creditKinds[credit.kind].icon,
     amount: formatAmount(credit.amount),
     reason: shown(credit.reason),
   }));

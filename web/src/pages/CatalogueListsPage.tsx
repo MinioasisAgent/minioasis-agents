@@ -1,5 +1,15 @@
 import { useId, useState } from "react";
 import { useLocation } from "react-router";
+import {
+  CatalogueListsIcon,
+  PublishersIcon,
+  SeriesIcon,
+  SourcesIcon,
+  TagsIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
+import { PageHeading } from "@/components/IconHeading";
+import type { CatalogueList } from "@/catalogueLists/answers";
 import { TabBar } from "@/components/TabBar";
 import { CatalogueListSection } from "@/catalogueLists/CatalogueListSection";
 import {
@@ -8,8 +18,17 @@ import {
   listWords,
 } from "@/catalogueLists/catalogueLists";
 
+/** The icon of each list's tab (brief 015, part 2, step 8). */
+const listIcons: Readonly<Record<CatalogueList, ColourIcon>> = {
+  publishers: PublishersIcon,
+  sources: SourcesIcon,
+  series: SeriesIcon,
+  tags: TagsIcon,
+};
+
 const tabs = catalogueListTabs.map((list) => ({
   key: list,
+  icon: listIcons[list],
   label: listWords[list].heading,
 }));
 
@@ -25,7 +44,7 @@ export function CatalogueListsPage() {
   const entry = useLocation().key;
   return (
     <div key={entry} className="flex flex-col gap-6">
-      <h1 className="text-page-title">Catalogue lists</h1>
+      <PageHeading icon={CatalogueListsIcon}>Catalogue lists</PageHeading>
       <CatalogueListTabs entry={entry} />
     </div>
   );

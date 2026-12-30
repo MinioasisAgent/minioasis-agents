@@ -2,6 +2,8 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
+import { CheckInIcon } from "@/components/ColourIcons";
+import { pageIconHtml, sectionIconHtml } from "@/test/iconHtml";
 import { ReturnBooksPage, ReturnsTable } from "@/pages/ReturnBooksPage";
 import { ReturnedAlert, ReturnForm } from "./ReturnForm";
 import type { BookReturn, RecentReturn } from "./answers";
@@ -42,9 +44,11 @@ const recent: RecentReturn = {
 test("the page Check in says check in, not return (brief 046, part 2, items 1 and 5)", () => {
   const html = draw(createElement(ReturnBooksPage));
 
-  expect(html).toMatch(/<h1[^>]*>Check in<\/h1>/);
+  expect(html).toContain(`${pageIconHtml(CheckInIcon)}Check in</h1>`);
   expect(html).toMatch(/<form[^>]*aria-label="Check in a book"/);
-  expect(html).toMatch(/<h2[^>]*>Recent check-ins<\/h2>/);
+  expect(html).toContain(
+    `${sectionIconHtml(CheckInIcon)}Recent check-ins</h2>`,
+  );
   expect(html).toContain(">Checked in<");
   expect(html).not.toMatch(/return/i);
 });

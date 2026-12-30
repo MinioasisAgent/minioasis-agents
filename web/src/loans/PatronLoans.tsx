@@ -6,6 +6,8 @@ import {
   type SyntheticEvent,
 } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { BooksOnLoanIcon } from "@/components/ColourIcons";
+import { SectionHeading } from "@/components/IconHeading";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
@@ -363,9 +365,9 @@ export function BooksOnLoan({
       <RenewalMessagesView messages={renewals.messages} />
       <section aria-labelledby={headingId} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 id={headingId} className="text-section-title">
+          <SectionHeading id={headingId} icon={BooksOnLoanIcon}>
             {loansHeading(list)}
-          </h2>
+          </SectionHeading>
           {loans !== undefined && loans.length > 0 && (
             <Button
               variant="outline"

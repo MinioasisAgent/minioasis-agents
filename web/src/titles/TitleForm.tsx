@@ -10,6 +10,8 @@ import {
 } from "react";
 import { TriangleAlertIcon } from "lucide-react";
 import { Link, useNavigate } from "react-router";
+import { CopiesIcon } from "@/components/ColourIcons";
+import { SectionHeading } from "@/components/IconHeading";
 import type { Failure } from "@/api/failure";
 import { LeaveGuard } from "@/components/LeaveGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -381,9 +383,9 @@ export function TitleForm({
           className="flex flex-col gap-3 rounded-xl border border-border p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id={`${formId}-copies`} className="text-section-title">
+            <SectionHeading id={`${formId}-copies`} icon={CopiesIcon}>
               Copies ({copyCount(rows)})
-            </h2>
+            </SectionHeading>
             <div className="flex gap-2">
               <Button
                 variant="outline"

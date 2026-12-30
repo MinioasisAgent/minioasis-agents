@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
+import { PaymentIcon, WaiverIcon } from "@/components/ColourIcons";
 import { notLoaded } from "@/lib/load";
 import { dash } from "@/patrons/display";
 import type { Charge, PatronFines } from "./answers";
@@ -393,7 +394,7 @@ describe("the tables (steps 8 and 9)", () => {
     expect(chargeRows([{ ...charge, kind }])[0]?.charge).toBe(label);
   });
 
-  test("credits show their date and time, kind, amount, and reason, or a dash without one (brief 034, step 6)", () => {
+  test("credits show their date and time, kind with its icon, amount, and reason, or a dash without one (brief 034, step 6, and brief 015, step 8)", () => {
     expect(
       creditRows([
         {
@@ -430,6 +431,7 @@ describe("the tables (steps 8 and 9)", () => {
         id: "80",
         date: "2026-12-11 10:20",
         kind: "Payment",
+        icon: PaymentIcon,
         amount: "5.00",
         reason: dash,
       },
@@ -437,6 +439,7 @@ describe("the tables (steps 8 and 9)", () => {
         id: "81",
         date: "2026-12-10 09:00",
         kind: "Waiver",
+        icon: WaiverIcon,
         amount: "1.00",
         reason: "Checked in on time.",
       },
@@ -444,6 +447,7 @@ describe("the tables (steps 8 and 9)", () => {
         id: "83",
         date: "2026-12-10 08:00",
         kind: "Waiver",
+        icon: WaiverIcon,
         amount: "3.00",
         reason: dash,
       },
@@ -451,6 +455,7 @@ describe("the tables (steps 8 and 9)", () => {
         id: "82",
         date: "2026-12-09 09:00",
         kind: "Other credit",
+        icon: undefined,
         amount: "2.00",
         reason: dash,
       },

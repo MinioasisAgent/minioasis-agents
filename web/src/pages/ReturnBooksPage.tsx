@@ -1,4 +1,6 @@
 import { useId, useRef, useState, type RefObject } from "react";
+import { CheckInIcon } from "@/components/ColourIcons";
+import { PageHeading, SectionHeading } from "@/components/IconHeading";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
@@ -54,7 +56,7 @@ export function ReturnBooksPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-page-title">Check in</h1>
+      <PageHeading icon={CheckInIcon}>Check in</PageHeading>
       <ReturnForm
         place="returnBooks"
         onAnswer={(view) => {
@@ -115,9 +117,9 @@ function RecentReturns({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex items-baseline gap-4">
-        <h2 id={headingId} className="text-section-title">
+        <SectionHeading id={headingId} icon={CheckInIcon}>
           Recent check-ins
-        </h2>
+        </SectionHeading>
         {shown !== undefined && (
           <p className="text-body font-medium tabular-nums">
             Total: {formatCount(shown.total)}

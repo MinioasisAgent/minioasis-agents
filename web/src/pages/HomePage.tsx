@@ -10,12 +10,14 @@ import {
 } from "react";
 import { Link, useNavigate } from "react-router";
 import { BookPlusIcon, UserPlusIcon } from "lucide-react";
+import { PageHeading } from "@/components/IconHeading";
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import {
   CheckInIcon,
   CheckOutIcon,
   HistoryIcon,
+  HomeIcon,
   PatronsIcon,
   ReadyForPickupIcon,
   TitlesIcon,
@@ -160,7 +162,7 @@ export function HomePage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-page-title">Home</h1>
+          <PageHeading icon={HomeIcon}>Home</PageHeading>
           <p className="text-body text-muted-foreground">
             {longDateText(openedOn)}
           </p>

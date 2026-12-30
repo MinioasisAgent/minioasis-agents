@@ -1,5 +1,28 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { borrowerCell, copyStatusText, lastCheckoutText } from "./usage";
+import {
+  AvailableIcon,
+  CheckOutIcon,
+  DamagedIcon,
+  InTransitIcon,
+  LocalUseIcon,
+  LostIcon,
+  NotForLoanIcon,
+  ReadyForPickupIcon,
+  RecalledIcon,
+  RestrictedIcon,
+  WithdrawnIcon,
+  type ColourIcon,
+} from "@/components/ColourIcons";
+import { iconHtml } from "@/test/iconHtml";
+import { CopyStatus } from "./CopyListRow";
+import {
+  borrowerCell,
+  copyStatusIcon,
+  copyStatusText,
+  lastCheckoutText,
+} from "./usage";
 
 /** Brief 027, part 2, and rule 4. */
 
@@ -46,6 +69,38 @@ describe("a copy's status (step 1)", () => {
   test("shows a code that the table does not name as Koha's code", () => {
     expect(copyStatusText(["in_repair", "lost"])).toBe("in_repair, Lost");
     expect(copyStatusText(["toString"])).toBe("toString");
+  });
+});
+
+describe("the icon of a copy's status (brief 015, part 2, step 8)", () => {
+  test.each([
+    ["available", AvailableIcon],
+    ["checked_out", CheckOutIcon],
+    ["on_hold", ReadyForPickupIcon],
+    ["lost", LostIcon],
+    ["withdrawn", WithdrawnIcon],
+    ["damaged", DamagedIcon],
+    ["not_for_loan", NotForLoanIcon],
+    ["local_use", LocalUseIcon],
+    ["in_transit", InTransitIcon],
+    ["recalled", RecalledIcon],
+    ["restricted", RestrictedIcon],
+  ])("%s has its own icon", (code, icon) => {
+    expect(copyStatusIcon(code)).toBe(icon);
+  });
+
+  test("stands before each word of a copy with several statuses, and an unknown code has none", () => {
+    const html = renderToStaticMarkup(
+      createElement(CopyStatus, {
+        status: ["checked_out", "in_repair", "on_hold"],
+      }),
+    );
+
+    const icon = (each: ColourIcon, space = "") =>
+      iconHtml(each, `mr-2 inline-block size-5 align-[-5px]${space}`);
+    expect(html).toBe(
+      `${icon(CheckOutIcon)}Checked out, in_repair, ${icon(ReadyForPickupIcon, " ml-2")}Reserved`,
+    );
   });
 });
 

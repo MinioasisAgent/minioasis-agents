@@ -1,5 +1,7 @@
 import { useId, useRef, useState, type RefObject } from "react";
 import { CircleCheckIcon } from "lucide-react";
+import { ReadyForPickupIcon, ToFetchIcon } from "@/components/ColourIcons";
+import { PageHeading, SectionHeading } from "@/components/IconHeading";
 import type { Outcome } from "@/api/settle";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LinkedText } from "@/components/LinkedText";
@@ -137,7 +139,7 @@ export function ReadyForPickupPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-page-title">Ready for pickup</h1>
+      <PageHeading icon={ReadyForPickupIcon}>Ready for pickup</PageHeading>
       <SetAsidePanel view={view} />
       <ToFetchSection
         list={toFetch.state}
@@ -296,9 +298,9 @@ function ToFetchSection({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex items-baseline gap-4">
-        <h2 id={headingId} className="text-section-title">
+        <SectionHeading id={headingId} icon={ToFetchIcon}>
           To fetch from the shelf
-        </h2>
+        </SectionHeading>
         {shown !== undefined && (
           <p className="text-body font-medium tabular-nums">
             {toFetchTotalLine(shown.total)}
@@ -414,9 +416,9 @@ function ReadySection({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex items-baseline gap-4">
-        <h2 id={headingId} className="text-section-title">
+        <SectionHeading id={headingId} icon={ReadyForPickupIcon}>
           Ready for pickup
-        </h2>
+        </SectionHeading>
         {shown !== undefined && (
           <p className="text-body font-medium tabular-nums">
             {readyTotalLine(shown.total)}

@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
+import { CopiesIcon } from "@/components/ColourIcons";
+import { sectionIconHtml } from "@/test/iconHtml";
 import { Sidebar } from "@/app/Sidebar";
 import { titleAddedState } from "@/titles/saveTitle";
 import { TitleSaveFailure } from "@/titles/TitleForm";
@@ -129,7 +131,7 @@ test("the add title page draws the whole form and one copy row at once, without 
   expect(html).toContain("Cover photo");
   expect(button(html, "Add cover photo")).not.toBe("");
   // The bordered section "Copies" with one empty row (brief 019, step 1).
-  expect(html).toMatch(/<h2\b[^>]*>Copies \(0\)<\/h2>/);
+  expect(html).toContain(`${sectionIconHtml(CopiesIcon)}Copies (0)</h2>`);
   expect(html.indexOf(">Remove selected</button>")).toBeLessThan(
     html.indexOf(">Add copy</button>"),
   );

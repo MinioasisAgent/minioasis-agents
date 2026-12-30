@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { BatchCoversIcon, FailedPhotosIcon } from "@/components/ColourIcons";
+import { PageHeading, SectionHeading } from "@/components/IconHeading";
 import { LinkedText } from "@/components/LinkedText";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { Button } from "@/components/ui/button";
@@ -51,7 +53,7 @@ export function BatchCoversPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-page-title">Batch upload covers</h1>
+          <PageHeading icon={BatchCoversIcon}>Batch upload covers</PageHeading>
           <p className="text-body text-muted-foreground">
             Name each photo after the barcode of a copy, for example 30001.jpg.
           </p>
@@ -209,9 +211,9 @@ function WaitingCard({ batch, state }: { batch: Batch; state: BatchState }) {
       className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs"
     >
       <div className="flex items-center justify-between gap-4">
-        <h2 id={headingId} className="text-section-title">
+        <SectionHeading id={headingId} icon={BatchCoversIcon}>
           This title already has a cover
-        </h2>
+        </SectionHeading>
         <div className="flex items-center gap-3">
           <Button
             variant="outline"
@@ -340,9 +342,9 @@ function FailedPhotos({ batch, state }: { batch: Batch; state: BatchState }) {
       className="flex flex-col items-start gap-4"
     >
       <div className="flex items-center gap-4">
-        <h2 id={headingId} className="text-section-title">
+        <SectionHeading id={headingId} icon={FailedPhotosIcon}>
           Failed photos
-        </h2>
+        </SectionHeading>
         {!isRunning(state) && state.photos.some(canTryAgain) && (
           <Button variant="outline" onClick={batch.tryFailedAgain}>
             Try the failed photos again
