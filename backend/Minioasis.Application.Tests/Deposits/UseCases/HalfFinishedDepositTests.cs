@@ -347,6 +347,81 @@ public sealed class HalfFinishedDepositTests
         Assert.Equal(writes, koha.Writes.Count);
     }
 
+    /// <summary>
+    /// The backend stopped waiting for the hand-back of a termination, staff pressed Finish, and Koha then recorded the
+    /// first hand-back too (part 5, "A late write"). Only the maintainer can correct this, so nothing more is written.
+    /// </summary>
+    [Fact]
+    public async Task A_late_hand_back_after_the_finish_of_a_termination_is_refused_by_every_action()
+    {
+        koha.HoldDeposit(50m);
+        koha.Faults["DEPOSIT_OUT"] = Refused;
+        Assert.Equal("Deposit", await AnswerAsync(async () => (await staff.TerminateAsync("deposit_withdrawn")).Value!.StoppedAt));
+        await AssertNextAsync("Finish");
+
+        koha.Charge("DEPOSIT_OUT", 50m);
+
+        await AssertOnlyTheMaintainerCanCorrectAsync("DEPOSIT_OUT");
+        Assert.Equal(new LedgerTotals(Held: 0m, HandedBack: 100m, Owed: 50m), koha.Totals);
+    }
+
+    /// <summary>
+    /// The late hand-back arrives before staff press Finish, and the deposit held covers both hand-backs of 10, because a
+    /// fine of 40 is owed. Finish settles the fine and one hand-back, and the other one then waits for the maintainer.
+    /// </summary>
+    [Fact]
+    public async Task A_late_hand_back_that_the_deposit_held_covers_waits_after_the_finish_and_takes_no_money()
+    {
+        koha.HoldDeposit(50m);
+        koha.Charge("OVERDUE", 40m);
+        koha.Faults["DEPOSIT_OUT"] = Lost;
+        Assert.Equal("Deposit", await AnswerAsync(async () => (await staff.TerminateAsync("deposit_withdrawn")).Value!.StoppedAt));
+        koha.Charge("DEPOSIT_OUT", 10m);
+
+        Assert.True((await staff.FinishAsync()).IsSuccess);
+
+        await AssertOnlyTheMaintainerCanCorrectAsync("DEPOSIT_OUT");
+        Assert.Equal(new LedgerTotals(Held: 0m, HandedBack: 20m, Owed: 10m), koha.Totals);
+    }
+
+    /// <summary>
+    /// The maintainer applied a stored credit of a termination after broken rules to the fine, so the kept deposit still
+    /// waits although no deposit is held.
+    /// </summary>
+    [Fact]
+    public async Task A_kept_deposit_whose_credit_went_to_a_fine_is_refused_by_every_action()
+    {
+        koha.HoldDeposit(50m);
+        koha.Charge("OVERDUE", 50m);
+        koha.Faults["FROM_DEPOSIT"] = NotApplied;
+        Assert.Equal(
+            "Deposit",
+            await AnswerAsync(async () => (await staff.TerminateAsync("rules_broken", explanation: "Damaged a book")).Value!.StoppedAt));
+
+        koha.ApplyCreditsToTheOldestCharges();
+
+        await AssertOnlyTheMaintainerCanCorrectAsync("DEPOSIT_KEPT");
+        Assert.Equal(new LedgerTotals(Held: 0m, Kept: 50m, Owed: 50m), koha.Totals);
+    }
+
+    /// <summary>
+    /// The second attempt handed back 30, and Koha then recorded the first attempt too. The deposit held covers it, so
+    /// Finish gives it its credit, and Collect restores the deposit: the patron has received 30 in all.
+    /// </summary>
+    [Fact]
+    public async Task A_late_hand_back_of_a_patron_who_is_not_terminated_is_put_right_with_finish_and_collect()
+    {
+        koha.HoldDeposit(80m);
+        koha.Faults["DEPOSIT_OUT"] = Refused;
+        await Assert.ThrowsAsync<KohaFailedException>(() => staff.SettleAsync(-30m));
+        Assert.True((await staff.SettleAsync(-30m)).IsSuccess);
+
+        koha.Charge("DEPOSIT_OUT", 30m);
+
+        await AssertNextAsync("Finish, Collect 30.00");
+        Assert.Equal(new LedgerTotals(Held: 50m, PaidInCash: 30m, HandedBack: 60m), koha.Totals);
+    }
+
     /// <summary>One patron joins, upgrades, renews, terminates, and rejoins without a failure: the test of the whole ledger.</summary>
     [Fact]
     public async Task Without_a_failure_every_action_leaves_nothing_owed_and_the_deposit_of_the_type()
@@ -428,12 +503,31 @@ public sealed class HalfFinishedDepositTests
         Assert.Empty(koha.Faults);
     }
 
+    private async Task AssertOnlyTheMaintainerCanCorrectAsync(string waiting)
+    {
+        var writes = koha.Writes.Count;
+
+        List<string?> refusals =
+        [
+            (await staff.FinishAsync()).Error?.Definition.Code,
+            (await staff.SettleAsync(50m)).Error?.Definition.Code,
+            (await staff.PayAsync(50m)).Error?.Definition.Code,
+            (await staff.WaiveAsync(waiting)).Error?.Definition.Code,
+            (await staff.UpgradeAsync("PLAT")).Error?.Definition.Code,
+            (await staff.RenewAsync("GOLD")).Error?.Definition.Code,
+            (await staff.TerminateAsync("deposit_withdrawn")).Error?.Definition.Code,
+        ];
+
+        Assert.Equal(["deposits.cannot_finish", .. Enumerable.Repeat("deposits.unfinished", 6)], refusals);
+        Assert.Equal(writes, koha.Writes.Count);
+    }
+
     /// <summary>Waives the fee when Koha recorded it, as brief 029, part 5, tells staff.</summary>
     private async Task WaiveAsync(string debitType, List<string> done)
     {
         if (koha.Totals.Owed > 0m)
         {
-            await staff.WaiveAsync(debitType);
+            Assert.True((await staff.WaiveAsync(debitType)).IsSuccess);
             done.Add("Waive");
         }
     }

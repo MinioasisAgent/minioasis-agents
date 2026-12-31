@@ -9,14 +9,15 @@ import { useEffect, useRef, useState } from "react";
 export const holdAfterFailureMs = 60_000;
 
 /**
- * The keys held for one minute after a failure, each with its own timer.
+ * The keys held for one minute after a failure, each with its own timer. `ms`
+ * shortens that time when a part of the minute has already passed.
  * Holding a key that is already held starts its minute again. When a key's
  * minute ends, it is released, `onChange` is told the new set, and the
  * `onEnd` given with that hold runs. `clear` stops every timer, for a page
  * that has gone.
  */
 export function createHolds<Key>(onChange: (held: ReadonlySet<Key>) => void): {
-  hold: (key: Key, onEnd: () => void) => void;
+  hold: (key: Key, onEnd: () => void, ms?: number) => void;
   clear: () => void;
 } {
   const timers = new Map<Key, ReturnType<typeof setTimeout>>();
@@ -26,7 +27,7 @@ export function createHolds<Key>(onChange: (held: ReadonlySet<Key>) => void): {
   }
 
   return {
-    hold(key, onEnd) {
+    hold(key, onEnd, ms = holdAfterFailureMs) {
       clearTimeout(timers.get(key));
       timers.set(
         key,
@@ -34,7 +35,7 @@ export function createHolds<Key>(onChange: (held: ReadonlySet<Key>) => void): {
           timers.delete(key);
           changed();
           onEnd();
-        }, holdAfterFailureMs),
+        }, ms),
       );
       changed();
     },
@@ -50,7 +51,7 @@ export function createHolds<Key>(onChange: (held: ReadonlySet<Key>) => void): {
 /** `createHolds` for a part of a screen: the held keys are its state, and leaving the page stops every timer. */
 export function useHolds<Key>(): {
   held: ReadonlySet<Key>;
-  hold: (key: Key, onEnd: () => void) => void;
+  hold: (key: Key, onEnd: () => void, ms?: number) => void;
 } {
   const [held, setHeld] = useState<ReadonlySet<Key>>(() => new Set());
   const holds = useRef<ReturnType<typeof createHolds<Key>> | undefined>(
@@ -67,8 +68,8 @@ export function useHolds<Key>(): {
 
   return {
     held,
-    hold: (key, onEnd) => {
-      holds.current?.hold(key, onEnd);
+    hold: (key, onEnd, ms) => {
+      holds.current?.hold(key, onEnd, ms);
     },
   };
 }

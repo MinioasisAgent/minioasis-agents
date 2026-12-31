@@ -155,6 +155,7 @@ test("after an add whose deposit could not be recorded, the panel shows only the
       enrolmentFeePayment: "not_confirmed",
       deposit: 50,
       stoppedAt: "deposit",
+      addedAt: 0,
       portraitNotSaved: false,
     },
   });

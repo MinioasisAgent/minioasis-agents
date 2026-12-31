@@ -49,6 +49,19 @@ test("holding a held key again starts its minute again", () => {
   expect(onEnd).toHaveBeenCalledTimes(1);
 });
 
+test("a hold can last only for the rest of the minute (brief 060, part 2, step 6)", () => {
+  const { holds, held } = holdsWithLog();
+  const onEnd = vi.fn();
+
+  holds.hold("232", onEnd, 43_000);
+  vi.advanceTimersByTime(42_999);
+  expect(held().has("232")).toBe(true);
+
+  vi.advanceTimersByTime(1);
+  expect(held().has("232")).toBe(false);
+  expect(onEnd).toHaveBeenCalledTimes(1);
+});
+
 test("each key has its own minute, so that each row's Lost returns on its own", () => {
   const { holds, held } = holdsWithLog();
 

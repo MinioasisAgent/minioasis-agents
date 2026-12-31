@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -47,6 +48,7 @@ import {
   sendConfirmedAction,
 } from "./fineApi";
 import {
+  buttonsHiddenLine,
   chargeRows,
   chargesTotalLine,
   checkWaiverReason,
@@ -88,20 +90,24 @@ import {
  * - `tables` changes each time both tables must start again at page 1.
  * - `changed` loads the amounts and both tables again, after an action
  *   elsewhere on the page wrote to the patron's account, such as a renewal of
- *   the membership (brief 029). When the answer to that action was lost, Koha
- *   may still be working on it, so the buttons are hidden for one minute as
- *   after a failure of the tab (brief 060, part 5).
+ *   the membership (brief 029). When that action stopped half-way or its
+ *   answer was lost, Koha may still be recording an entry, so the buttons are
+ *   hidden for one minute as after a failure of the tab (brief 060, part 2,
+ *   step 6). An older answer of the tab then goes, so that the tab says why.
  * - `finish` finishes a deposit movement (brief 060, part 2, step 2). It asks
  *   no question, so staff can change the tab while it runs. `finishing`
  *   therefore lives here, so that one press stays one request.
  *
  * `onAnswered` runs after each action of the tab, so that the page can read
  * the patron's status again, which depends on what the patron owes (brief
- * 030, rule 2).
+ * 030, rule 2). `firstHoldMs` gives how long the buttons are hidden when the
+ * page opens: the rest of the minute after an Add patron that stopped
+ * half-way, and otherwise 0.
  */
 export function usePatronFines(
   patronId: string,
   onAnswered: () => void,
+  firstHoldMs: () => number,
 ): {
   fines: FinesState;
   reload: () => void;
@@ -109,7 +115,7 @@ export function usePatronFines(
   held: boolean;
   tables: number;
   answered: (view: FinesAnswerView) => void;
-  changed: (answerLost?: boolean) => void;
+  changed: (stopped?: boolean) => void;
   finishing: boolean;
   finish: () => Promise<void>;
 } {
@@ -139,12 +145,21 @@ export function usePatronFines(
     }
   }
 
-  function changed(answerLost = false) {
+  function changed(stopped = false) {
     reloadAll();
-    if (answerLost) {
+    if (stopped) {
+      setAnswer(undefined);
       holds.hold("fines", reloadAll);
     }
   }
+
+  // Only when the page opens.
+  useEffect(() => {
+    const ms = firstHoldMs();
+    if (ms > 0) {
+      holds.hold("fines", reloadAll, ms);
+    }
+  }, []);
 
   async function finish() {
     if (finishingNow.current) {
@@ -227,6 +242,7 @@ export function FinesTab({
   const warning = unappliedCreditWarning(fines);
   const summary = finesSummary(fines);
   const afterReturn = paidAfterReturnLine(fines);
+  const hiddenLine = buttonsHiddenLine(held, answer);
   const unfinished = unfinishedDepositWarning(fines);
   const depositDue = depositDueLine(fines, terminated);
   const difference = settlementDifference(fines, held, terminated);
@@ -259,6 +275,11 @@ export function FinesTab({
 
   return (
     <div className="flex flex-col gap-6">
+      {hiddenLine !== undefined && (
+        <p role="status" className="text-body">
+          {hiddenLine}
+        </p>
+      )}
       {fines.state === "failed" ? (
         <LoadFailure failure={fines.failure} onTryAgain={state.reload} />
       ) : (

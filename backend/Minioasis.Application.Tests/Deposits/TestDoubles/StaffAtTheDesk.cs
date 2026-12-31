@@ -45,10 +45,12 @@ internal sealed class StaffAtTheDesk(InMemoryKoha koha)
     {
         var options = await new ListUpgradeOptionsUseCase(Memberships, deposits, LibraryCalendars.On())
             .ExecuteAsync(new MembershipOptionsRequest(PatronNumber), Cancellation);
-        var shown = options.Value!.Options.Single(option => option.PatronTypeId == patronTypeId);
+
+        // A terminated patron is offered no upgrade, but a client can still ask for one.
+        var shown = options.Value!.Options.SingleOrDefault(option => option.PatronTypeId == patronTypeId);
         return await new UpgradeMembershipUseCase(
                 Memberships, koha, koha, deposits, new MembershipSettlement(koha, withdrawal), new PaidFeeSaving(koha), Notices, LibraryCalendars.On())
-            .ExecuteAsync(Change(patronTypeId, shown.Amount, shown.DepositDifference), Cancellation);
+            .ExecuteAsync(Change(patronTypeId, shown?.Amount ?? 0m, shown?.DepositDifference ?? 0m), Cancellation);
     }
 
     public async Task<ApplicationResult<Application.Memberships.Responses.RenewalResponse>> RenewAsync(string patronTypeId)
@@ -80,12 +82,11 @@ internal sealed class StaffAtTheDesk(InMemoryKoha koha)
     public Task<ApplicationResult<Application.Fines.Responses.FinesRecordedResponse>> PayAsync(decimal amount) =>
         new PayFinesUseCase(Patrons, koha, deposits, Notices).ExecuteAsync(new PayFinesRequest(PatronNumber, amount), Cancellation);
 
-    public async Task WaiveAsync(string debitType)
+    public async Task<ApplicationResult<Application.Fines.Responses.FinesRecordedResponse>> WaiveAsync(string debitType)
     {
         var charge = (await koha.ReadAccountAsync(null!, Cancellation)).OwedCharges.Single(owed => owed.DebitType == debitType);
-        var result = await new WaiveChargeUseCase(Patrons, koha, deposits, Notices)
+        return await new WaiveChargeUseCase(Patrons, koha, deposits, Notices)
             .ExecuteAsync(new WaiveChargeRequest(PatronNumber, FormattableString.Invariant($"{charge.Id}"), "The action failed."), Cancellation);
-        Assert.True(result.IsSuccess);
     }
 
     public async Task<Application.Fines.Responses.PatronFinesResponse> FinesTabAsync() =>

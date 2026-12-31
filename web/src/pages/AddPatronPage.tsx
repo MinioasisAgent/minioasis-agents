@@ -125,7 +125,7 @@ function AddPatronForm({ patronTypes }: { patronTypes: PatronType[] }) {
       }
       onSaved={({ patron, portraitNotSaved }) => {
         void navigate(`/patrons/${encodeURIComponent(patron.id)}`, {
-          state: patronAddedState(patron, portraitNotSaved),
+          state: patronAddedState(patron, portraitNotSaved, Date.now()),
         });
       }}
     />

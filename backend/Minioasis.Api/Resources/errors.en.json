@@ -554,6 +554,10 @@
     "title": "Nothing to finish",
     "detail": "Every deposit movement is complete."
   },
+  "deposits.cannot_finish": {
+    "title": "Cannot be finished",
+    "detail": "The unfinished deposit entries are more than the deposit held. Tell the maintainer."
+  },
   "reservations.invalid_identifier": {
     "title": "Invalid identifier",
     "detail": "The identifier must be a valid positive identifier."

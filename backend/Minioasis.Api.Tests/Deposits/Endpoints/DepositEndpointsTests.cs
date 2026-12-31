@@ -111,6 +111,23 @@ public sealed class DepositEndpointsTests
     }
 
     [Fact]
+    public async Task Finish_deposit_with_more_waiting_than_the_deposit_held_answers_409_deposits_cannot_finish()
+    {
+        var koha = new FakeFinesGateways { Held = 0m, WaitingHandBack = 50m, Termination = new PatronTermination(new DateOnly(2026, 12, 12), TerminationReason.DepositWithdrawn) };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().PostAsync(Completion, content: null, Token);
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.Conflict,
+            "deposits.cannot_finish",
+            "Cannot be finished",
+            "The unfinished deposit entries are more than the deposit held. Tell the maintainer.");
+        Assert.Empty(koha.Entries);
+    }
+
+    [Fact]
     public async Task Both_routes_refuse_an_invalid_patron_number_and_a_request_without_staff_sign_in()
     {
         var koha = new FakeFinesGateways();

@@ -357,17 +357,22 @@ export function renewalAnswerView(
     return notSavedView("renewal");
   }
   if (result.stoppedAt === "termination") {
-    // A rejoin that could not delete TERMINATED (brief 030, part 5). When
-    // the fee was not recorded as paid either, staff are also told to pay.
+    // A rejoin that could not delete TERMINATED (brief 030, part 5). The
+    // text then names what staff must still take: the fee and the deposit,
+    // which waits for the maintainer (brief 060, part 5), or the fee alone.
     const stillTerminated =
       "The membership was renewed, but the patron is still terminated. Tell the maintainer.";
     const notPaid = result.payment !== "recorded" && result.fee > 0;
+    let next = "";
+    if (option.depositDifference > 0) {
+      next = ` When the maintainer has corrected this, press ${notPaid ? "Pay and then Collect" : "Collect"} on the Fines tab.`;
+    } else if (notPaid) {
+      next = ` ${notPaidView("renewal").line}`;
+    }
     return {
       kind: "stopped",
       failure: undefined,
-      line: notPaid
-        ? `${stillTerminated} ${notPaidView("renewal").line}`
-        : stillTerminated,
+      line: `${stillTerminated}${next}`,
     };
   }
   if (result.stoppedAt === "deposit") {
@@ -380,15 +385,6 @@ export function renewalAnswerView(
     kind: "done",
     line: `Membership renewed to ${result.expiryDate}.${paidSentence(result.fee, option.depositDifference, result.payment)}`,
   };
-}
-
-/**
- * Whether the answer to a write of a dialog was lost, so that Koha may still
- * be working on it. The Fines tab then hides its buttons for one minute
- * (brief 060, part 5, last row).
- */
-export function answerWasLost(view: MembershipAnswerView): boolean {
-  return view.kind === "stopped" && view.failure !== undefined;
 }
 
 export const upgradingLine = "Upgrading…";

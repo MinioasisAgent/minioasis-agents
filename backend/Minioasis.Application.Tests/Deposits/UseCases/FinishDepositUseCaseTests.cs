@@ -78,6 +78,48 @@ public sealed class FinishDepositUseCaseTests
         Assert.Equal(0, account.Writes);
     }
 
+    /// <summary>
+    /// Koha recorded a charge a second time after the backend stopped waiting for it, or the maintainer applied the
+    /// credit to a fine and not to the kept deposit. The deposit held cannot cover what waits, and the type's deposit of
+    /// 50 plays no part.
+    /// </summary>
+    [Theory]
+    [InlineData(TerminationReason.DepositWithdrawn, 0, "DEPOSIT_OUT", 1)]
+    [InlineData(TerminationReason.DepositWithdrawn, 50, "DEPOSIT_OUT", 2)]
+    [InlineData(TerminationReason.DepositDonated, 50, "DONATION", 2)]
+    [InlineData(TerminationReason.RulesBroken, 0, "DEPOSIT_KEPT", 1)]
+    [InlineData(null, 20, "DEPOSIT_OUT", 1)]
+    public async Task Part_3_waiting_charges_above_the_deposit_held_cannot_be_finished_and_nothing_is_written(
+        TerminationReason? reason,
+        int held,
+        string debitType,
+        int waiting)
+    {
+        var account = Waiting(held, [.. Enumerable.Repeat((debitType, 30m), waiting)]);
+
+        var result = await ExecuteAsync(account, reason is null ? null : new PatronTermination(new DateOnly(2026, 11, 1), reason));
+
+        Assert.Equal("deposits.cannot_finish", result.Error!.Definition.Code);
+        Assert.Equal(0, account.Writes);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rule_7_waiting_charges_equal_to_the_deposit_held_are_finished_with_one_credit(bool terminated)
+    {
+        var account = terminated ? Waiting(50m, ("DONATION", 20m), ("DEPOSIT_OUT", 30m)) : Waiting(50m, ("DEPOSIT_OUT", 50m));
+
+        var result = await ExecuteAsync(
+            account, terminated ? new PatronTermination(new DateOnly(2026, 11, 1), TerminationReason.DepositDonated, Donated: 20m) : null);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(account.Added);
+        Assert.Equal(50m, account.Taken!.Value.Amount);
+        Assert.Equal(terminated ? [201, 202] : [201], account.Taken.Value.ChargeIds);
+        Assert.Equal(1, account.Writes);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -116,6 +158,20 @@ public sealed class FinishDepositUseCaseTests
         var account = new FakePatronAccountGateway { Account = FakePatronAccountGateway.AccountOf(owed.Sum(charge => charge.Owed), 0m, owedCharges: owed) };
         account.HoldDeposit(50m);
         return account;
+    }
+
+    /// <summary>A deposit held, and charges numbered from 201 that wait for their credit.</summary>
+    private static FakePatronAccountGateway Waiting(decimal held, params (string DebitType, decimal Amount)[] waiting)
+    {
+        List<AccountCharge> charges = [.. waiting.Select((charge, index) => FakePatronAccountGateway.ChargeOf(charge.DebitType, charge.Amount, charge.Amount, id: 201 + index))];
+        return new FakePatronAccountGateway
+        {
+            Account = FakePatronAccountGateway.AccountOf(
+                charges.Sum(charge => charge.Owed),
+                0m,
+                owedCharges: [.. charges.Select(charge => new OwedCharge(charge.Id, charge.DebitType, charge.Owed, null, null))]),
+            DepositCharges = [FakePatronAccountGateway.ChargeOf("DEPOSIT", held, 0m, id: 90), .. charges],
+        };
     }
 
     private static Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(FakePatronAccountGateway account, PatronTermination? termination) =>

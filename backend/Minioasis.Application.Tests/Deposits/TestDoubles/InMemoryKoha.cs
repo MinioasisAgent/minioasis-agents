@@ -68,7 +68,10 @@ internal sealed class InMemoryKoha :
 
     private decimal Taken => credits.Where(credit => credit.Type == "FROM_DEPOSIT").Sum(credit => credit.Amount);
 
-    /// <summary>Records a charge as Koha's own jobs do, without counting it in <see cref="Writes"/>.</summary>
+    /// <summary>
+    /// Records a charge without counting it in <see cref="Writes"/>: a fine of Koha's own jobs, or an entry that Koha
+    /// records after the backend stopped waiting for it (brief 060, part 5).
+    /// </summary>
     public void Charge(string type, decimal amount) => debits.Add(new Debit(++lastId, type, amount, Note: null) { Owed = amount });
 
     /// <summary>Gives the patron a deposit held of <paramref name="amount"/> that was collected before the test.</summary>
@@ -77,6 +80,11 @@ internal sealed class InMemoryKoha :
 
     /// <summary>What the maintainer does in Koha when a credit was stored but not applied: it settles the charges that it named.</summary>
     public void ApplyCredits() => credits.ForEach(Apply);
+
+    /// <summary>
+    /// What the maintainer may do in Koha instead: it settles the oldest charges, whatever charges the credit named.
+    /// </summary>
+    public void ApplyCreditsToTheOldestCharges() => credits.ForEach(credit => Apply(credit, debits));
 
     /// <summary>What the maintainer does in Koha when the deletion of <c>TERMINATED</c> failed (brief 030, part 5).</summary>
     public void DeleteTermination() => Termination = null;
@@ -257,10 +265,12 @@ internal sealed class InMemoryKoha :
         });
     }
 
-    private void Apply(Credit credit)
+    private void Apply(Credit credit) =>
+        Apply(credit, credit.ChargeIds.Select(id => debits.Single(debit => debit.Id == id)).Concat(debits));
+
+    private static void Apply(Credit credit, IEnumerable<Debit> inOrder)
     {
-        var named = credit.ChargeIds.Select(id => debits.Single(debit => debit.Id == id));
-        foreach (var debit in named.Concat(debits))
+        foreach (var debit in inOrder)
         {
             var part = Math.Min(debit.Owed, credit.Unapplied);
             debit.Owed -= part;
