@@ -38,6 +38,8 @@ import {
   findPatronPlaceholder,
   noPatronMessage,
   notDigitsMessage,
+  showFoundPatron,
+  textAfterFound,
 } from "@/home/findPatron";
 import {
   countSearch,
@@ -303,7 +305,7 @@ function FindBox({
 
 /**
  * What "Find a patron" shows under its field (brief 047, part 2, steps 7, 8,
- * 10, and 11). A found patron opens their page and shows nothing.
+ * 10, and 11). After a patron is found, it shows nothing.
  */
 type FindPatronView =
   | { kind: "none" }
@@ -314,13 +316,15 @@ type FindPatronView =
 
 /**
  * "Find a patron" (brief 047, part 2, steps 5 to 11): Enter opens the page
- * of the patron with the typed card number. The card number goes only in
- * the request body, never in the address.
+ * of the patron with the typed card number in a new tab, and the home page
+ * stays open for the next card. The card number goes only in the request
+ * body, never in the address.
  */
 function FindPatronBox() {
   const title = "Find a patron";
   const navigate = useNavigate();
   const messageId = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [view, setView] = useState<FindPatronView>({ kind: "none" });
   // One finder for the page's life: it ignores a press while a search runs (rule 6).
@@ -352,7 +356,15 @@ function FindPatronBox() {
       case "left":
         return;
       case "found":
-        void navigate(`/patrons/${encodeURIComponent(answer.patronId)}`);
+        showFoundPatron(answer.patronId, {
+          openHere: (path) => void navigate(path),
+          makeReady: () => {
+            // `text` is the text of the search; the field may hold more by now.
+            setText((current) => textAfterFound(text, current));
+            setView({ kind: "none" });
+            input.current?.focus();
+          },
+        });
         return;
       case "no-patron":
         setView({ kind: "no-patron" });
@@ -382,6 +394,7 @@ function FindPatronBox() {
         className="flex flex-col gap-1.5"
       >
         <Input
+          ref={input}
           type="text"
           autoFocus
           autoComplete="off"

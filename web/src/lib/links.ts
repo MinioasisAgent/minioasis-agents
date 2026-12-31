@@ -26,7 +26,9 @@ export const recordLinkClassName =
  * What makes a link to the page of a title or a patron open that page in a
  * new browser tab, so that the page staff clicked on stays open as it was
  * (brief 052, part 2, step 10, and decision 9). The menu, the home page cards
- * that open a list, and the buttons do not use it.
+ * that open a list, and the buttons do not use it. "Find a patron" on the home
+ * page is a search and not a link; it opens its new tab itself
+ * (`showFoundPatron`, brief 047, part 3, rules 4 and 7).
  */
 export const newTab = { target: "_blank", rel: "noopener noreferrer" } as const;
 

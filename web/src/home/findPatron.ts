@@ -4,9 +4,9 @@ import type { PatronSearch, PatronSearchResult } from "@/patrons/answers";
 
 /**
  * "Find a patron" on the home page (brief 047, part 2, steps 5 to 11): the
- * patron with the card number that staff type opens at once. Which patron
- * holds the card number is the backend's decision (decision 3); the frontend
- * checks only that the text is digits (FE-002).
+ * patron with the card number that staff type opens at once, in a new tab.
+ * Which patron holds the card number is the backend's decision (decision 3);
+ * the frontend checks only that the text is digits (FE-002).
  */
 
 export const findPatronPlaceholder = "Card number";
@@ -24,7 +24,7 @@ export function cardNumberSearch(cardNumber: string): PatronSearch {
 
 /**
  * What one search answers:
- * - `found`: one patron has the card number; their page opens (rule 4).
+ * - `found`: one patron has the card number; their page opens (rules 4 and 7).
  * - `no-patron`: no patron has it (rule 5).
  * - `failed`: the search failed or was refused (step 11).
  * - `left`: staff left the home page before the answer, which opens
@@ -103,4 +103,38 @@ export function createPatronFinder(
     );
     return { kind: "sent", answer };
   };
+}
+
+/**
+ * Opens the page of the found patron in a new tab, which the browser then
+ * shows, and makes the home page ready for the next card (rule 4). When the
+ * browser blocks the new tab, the page opens in the same tab instead (rule 7).
+ */
+export function showFoundPatron(
+  patronId: string,
+  home: { openHere: (path: string) => void; makeReady: () => void },
+) {
+  const path = `/patrons/${encodeURIComponent(patronId)}`;
+  // With "noopener", window.open always returns null, so a blocked tab would
+  // look the same as an opened one. The opener is removed afterwards instead.
+  const tab = window.open(path, "_blank");
+  if (tab === null) {
+    home.openHere(path);
+    return;
+  }
+  tab.opener = null;
+  home.makeReady();
+}
+
+/**
+ * What stays in the field after the search for `searched` found its patron,
+ * when the field now holds `current`. The searched text goes. Text that staff
+ * typed or scanned after it while the search ran stays, because it belongs to
+ * the next patron. A text that no longer starts with the searched one stays
+ * whole.
+ */
+export function textAfterFound(searched: string, current: string): string {
+  return current.startsWith(searched)
+    ? current.slice(searched.length)
+    : current;
 }

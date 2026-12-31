@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type {
@@ -10,6 +10,8 @@ import {
   createPatronFinder,
   noPatronMessage,
   notDigitsMessage,
+  showFoundPatron,
+  textAfterFound,
   type FindPatronPress,
 } from "./findPatron";
 
@@ -54,6 +56,22 @@ function answerOf(pressed: FindPatronPress) {
 
 const found = (total: number, patrons: PatronSummary[]) =>
   ({ ok: true, data: { total, patrons } }) as const;
+
+/**
+ * Stubs the browser's window.open and returns the stub. As in a real browser,
+ * a call with "noopener" returns null even though the tab opens.
+ */
+function stubOpen(opened: { opener: unknown } | null) {
+  const open = vi.fn((_url: string, _target?: string, features?: string) =>
+    features?.includes("noopener") ? null : opened,
+  );
+  vi.stubGlobal("window", { open });
+  return open;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 test("the texts of steps 7 and 10", () => {
   expect(notDigitsMessage).toBe("Type the card number in digits only.");
@@ -112,7 +130,7 @@ describe("rule 4: a text of digits sends the search by card number", () => {
     expect(signals).toEqual([signal]);
   });
 
-  test("a total of 1 opens the page of the patron in the answer", async () => {
+  test("a total of 1 finds the patron in the answer", async () => {
     const { search, answers } = controlledSearch();
     const find = createPatronFinder(search);
 
@@ -123,6 +141,49 @@ describe("rule 4: a text of digits sends the search by card number", () => {
       kind: "found",
       patronId: "42",
     });
+  });
+});
+
+describe("rule 4: the found patron opens in a new tab, and the field becomes empty", () => {
+  test("the patron's page opens in a new tab, and the home page stays and is made ready", () => {
+    const tab = { opener: "the home page" as unknown };
+    const open = stubOpen(tab);
+    const home = { openHere: vi.fn(), makeReady: vi.fn() };
+
+    showFoundPatron("42", home);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls[0]?.slice(0, 2)).toEqual(["/patrons/42", "_blank"]);
+    expect(home.makeReady).toHaveBeenCalledTimes(1);
+    expect(home.openHere).not.toHaveBeenCalled();
+    // The new tab gets no access to the home page, as with a link's "noopener".
+    expect(tab.opener).toBeNull();
+  });
+
+  test.each([
+    ["the card number that was searched goes", "0012", "0012", ""],
+    [
+      "the next card, scanned while the search ran, stays",
+      "0012",
+      "00120034",
+      "0034",
+    ],
+    ["another text, typed while the search ran, stays", "0012", "34", "34"],
+    ["a field that staff emptied stays empty", "0012", "", ""],
+  ])("%s", (_name, searched, current, left) => {
+    expect(textAfterFound(searched, current)).toBe(left);
+  });
+});
+
+describe("rule 7: when the browser blocks the new tab, the patron opens in the same tab", () => {
+  test("a blocked tab opens the patron's page in place of the home page", () => {
+    stubOpen(null);
+    const home = { openHere: vi.fn(), makeReady: vi.fn() };
+
+    showFoundPatron("42", home);
+
+    expect(home.openHere).toHaveBeenCalledExactlyOnceWith("/patrons/42");
+    expect(home.makeReady).not.toHaveBeenCalled();
   });
 });
 
