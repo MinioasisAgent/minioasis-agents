@@ -12,7 +12,6 @@ import type {
   UpgradeResult,
 } from "./answers";
 import {
-  answerWasLost,
   firstRenewalChoice,
   nextPatronTypeValue,
   renewalAnswerView,
@@ -627,36 +626,28 @@ describe("the answer to Renew and record payment (steps 5 to 7, part 5)", () => 
       line: "The membership was renewed, but the patron is still terminated. Tell the maintainer. The renewal was saved, but the payment could not be recorded. Use Pay on the Fines tab.",
     });
   });
-});
 
-describe("a lost answer, after which the Fines tab hides its buttons for one minute (brief 060, part 5)", () => {
-  const view = (failure: Failure) =>
-    upgradeAnswerView({ ok: false, failure }, yearlyToYearly);
-
-  test("a server failure and no answer are lost answers", () => {
-    expect(answerWasLost(view(internal))).toBe(true);
-    expect(answerWasLost(view(noAnswer))).toBe(true);
-  });
-
-  test("a refusal and an answer that names the step are not", () => {
-    expect(answerWasLost(view(changed))).toBe(false);
-    expect(
-      answerWasLost(
-        renewalAnswerView(
+  test.each([
+    [100, "press Pay and then Collect on the Fines tab."],
+    [0, "press Collect on the Fines tab."],
+  ])(
+    "such a rejoin with a fee of %d and a deposit to collect says what to press after the correction (brief 060, part 5)",
+    (fee, press) => {
+      expect(
+        answer(
           {
-            ok: true,
-            data: {
-              expiryDate: "2028-06-28",
-              nextPatronTypeId: null,
-              nextPatronTypeFrom: null,
-              fee: 100,
-              payment: "not_confirmed",
-              stoppedAt: "payment",
-            },
+            ...result,
+            fee,
+            payment: "not_confirmed",
+            stoppedAt: "termination",
           },
-          { depositDifference: 0 },
+          50,
         ),
-      ),
-    ).toBe(false);
-  });
+      ).toEqual({
+        kind: "stopped",
+        failure: undefined,
+        line: `The membership was renewed, but the patron is still terminated. Tell the maintainer. When the maintainer has corrected this, ${press}`,
+      });
+    },
+  );
 });
