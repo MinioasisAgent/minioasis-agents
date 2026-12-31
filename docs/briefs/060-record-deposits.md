@@ -8,7 +8,7 @@
 - **Changes data in Koha:** yes
 - **Related briefs:** 003 (add patron), 022 and 037 (the Fines tab), 029 (upgrade and renewal), 030 (deposit and termination), and 038 (the bot's notices). This brief replaces brief 030, decision 2, the last sentence of its decision 9, and the last sentence of its rule 9. The build edits the affected sentences of these briefs in place.
 
-- **Changed during the build (2026-12-31):** the check showed that Koha can record an entry after the backend stopped waiting for it. Therefore the buttons of the Fines tab also stay hidden for one minute after an action that stopped half-way (part 2, step 6), and `finishDeposit` gains the refusal `deposits.cannot_finish` (part 3; part 5, "A late write").
+- **Changed during the build (2026-12-31):** the check showed that Koha can record an entry after the backend stopped waiting for it. Therefore the buttons of the Fines tab also stay hidden, and the three membership buttons stay disabled, for one minute after an action that stopped half-way (part 2, step 6), and `finishDeposit` gains the refusal `deposits.cannot_finish` (part 3; part 5, "A late write").
 
 ## 1. Goal
 
@@ -29,7 +29,7 @@ A later brief adds the page "Money", with totals and deposits held across all pa
 3. **"Charges"** shows the new kinds "Deposit collected", "Deposit handed back", "Donation", and "Deposit kept". They have no "Waive" button. It gains the column "Note": the calculation of an upgrade fee, such as "185 days left: 76.03 − 50.68", the broken rule of a kept deposit, and "—" otherwise.
 4. **"Payments and waivers"** shows the new kinds "Taken from the deposit" and "Deposit held at opening".
 5. **Terminate** uses the deposit held in place of the type's deposit in every amount and limit of brief 030, step 8. For "Rules broken", the dialog says "The library keeps the deposit of {held}. The fines stay owed." "Deposit donated" is not offered when the patron owes at least the deposit held. While the patron has an unpaid deposit charge, the dialog says "Take payment of the deposit on the Fines tab first." and the button is disabled.
-6. **Refusals and failures** show as in briefs 022, 029, and 030, with the texts of parts 3 and 5. After a failure of Collect, Hand back, or Finish, all buttons of the tab that write are hidden for one minute, as brief 022, step 7, says. The same holds after an upgrade, a renewal, or a termination that stopped half-way or whose answer was lost, and after Add patron stopped half-way. As in brief 022, loading the page again ends the minute. While the buttons are hidden, the tab says "Koha may still be recording the last entry. The buttons appear again after one minute."
+6. **Refusals and failures** show as in briefs 022, 029, and 030, with the texts of parts 3 and 5. After a failure of Collect, Hand back, or Finish, all buttons of the tab that write are hidden for one minute, as brief 022, step 7, says. The same holds after an upgrade, a renewal, or a termination that stopped half-way or whose answer was lost, and after Add patron stopped half-way. As in brief 022, loading the page again ends the minute. While the buttons are hidden, the tab says "Koha may still be recording the last entry. The buttons appear again after one minute." During that minute, "Upgrade", "Renew membership", and "Terminate" on the summary card are disabled, because they would use a deposit held that Koha may still be changing.
 
 ## 3. The API and the rules
 
@@ -125,7 +125,7 @@ After a stop at the `PAYMENT`, a deposit still to be handed back, or a terminati
 
 **Unapplied credit.** Koha stores a credit and applies it in a second step (brief 022, part 5). If that step fails, the deposit held already counts the credit, so a second one would be wrong. The routes therefore refuse with `fines.unapplied_credit`, and the maintainer applies the credit in Koha.
 
-**A late write.** Koha can record an entry after the 10-second limit of brief 001 has passed. If staff repeated the action before that, Koha would hold the entry twice. The hidden buttons prevent this for a write that Koha finishes within the minute, as in brief 022, part 5. If a later one still leaves a second entry that the deposit held cannot cover, `finishDeposit` answers `deposits.cannot_finish` and writes nothing, and the maintainer corrects the entry in Koha.
+**A late write.** Koha can record an entry after the 10-second limit of brief 001 has passed. If staff repeated the action before that, Koha would hold the entry twice. The hidden and disabled buttons prevent this for a write that Koha finishes within the minute, as in brief 022, part 5, unless staff load the page again. If a later write still leaves a second entry that the deposit held cannot cover, `finishDeposit` answers `deposits.cannot_finish` and writes nothing, and the maintainer corrects the entry in Koha. If the deposit held can cover it, Finish settles it, and the tab then offers "Collect" for money that staff never handed back; staff press it without taking cash.
 
 **Order of deployment:** the six types must exist in a Koha before this brief runs against it, and in the test Koha before the build's checks.
 
