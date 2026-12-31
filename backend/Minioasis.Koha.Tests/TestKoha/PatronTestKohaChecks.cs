@@ -307,8 +307,13 @@ public sealed partial class PatronTestKohaChecks
         Assert.Equal(HttpStatusCode.Created, posts[1].Status);
         var payment = JsonDocument.Parse(posts[1].Body!).RootElement;
         Assert.Equal(
-            ["amount", "credit_type", "library_id"],
+            ["account_lines_ids", "amount", "credit_type", "library_id"],
             payment.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        // Brief 060, rule 2: the payment names the charge that Koha made for the enrolment fee.
+        var charge = Assert.Single(await ListRawAsync(client, $"patrons/{result.Value.Id}/account/debits"));
+        Assert.Equal(
+            [charge.GetProperty("account_line_id").GetInt32()],
+            payment.GetProperty("account_lines_ids").EnumerateArray().Select(line => line.GetInt32()));
         Assert.Equal(paid.Fee, payment.GetProperty("amount").GetDecimal());
         Assert.Equal("PAYMENT", payment.GetProperty("credit_type").GetString());
         Assert.Equal(TestKohaHost.LibraryId, payment.GetProperty("library_id").GetString());
@@ -472,20 +477,21 @@ public sealed partial class PatronTestKohaChecks
     }
 
     /// <summary>
-    /// A patron type with the fee 0 and a membership of 12 months, from Koha's own list (<c>koha-config.md</c>). The
-    /// check fails with a message that names what is missing when the test Koha holds none.
+    /// A patron type with the fee 0, no deposit, and a membership of 12 months, from Koha's own list
+    /// (<c>koha-config.md</c>). The check fails with a message that names what is missing when the test Koha holds
+    /// none.
     /// </summary>
     private static async Task<string> FreeTypeAsync(HttpClient client)
     {
         var free = (await PatronTypesAsync(client)).FirstOrDefault(type => type.Fee == 0m);
         Assert.True(
             free.Code is not null,
-            "koha-config.md: the test Koha holds no patron type (a patron category that is not of the type Staff) with the enrolment fee 0 and the enrolment period 12.");
+            "koha-config.md: the test Koha holds no patron type (a patron category that is not of the type Staff) with the enrolment fee 0, no checkout charge limit, and the enrolment period 12.");
         return free.Code;
     }
 
     /// <summary>
-    /// A patron type with a fee of more than 0 and a membership of 12 months, from Koha's own list
+    /// A patron type with a fee of more than 0, no deposit, and a membership of 12 months, from Koha's own list
     /// (<c>koha-config.md</c>).
     /// </summary>
     private static async Task<(string Code, decimal Fee)> PaidTypeAsync(HttpClient client)
@@ -493,16 +499,20 @@ public sealed partial class PatronTestKohaChecks
         var paid = (await PatronTypesAsync(client)).FirstOrDefault(type => type.Fee > 0m);
         Assert.True(
             paid.Code is not null,
-            "koha-config.md: the test Koha holds no patron type with an enrolment fee of more than 0 and the enrolment period 12.");
+            "koha-config.md: the test Koha holds no patron type with an enrolment fee of more than 0, no checkout charge limit, and the enrolment period 12.");
         return paid;
     }
 
-    /// <summary>The patron types whose membership lasts 12 months, which brief 028 lets Minioasis add patrons to.</summary>
+    /// <summary>
+    /// The patron types whose membership lasts 12 months, which brief 028 lets Minioasis add patrons to, and which have
+    /// no deposit. The checks of brief 060 (<see cref="DepositLedgerTestKohaChecks"/>) cover the deposit.
+    /// </summary>
     private static async Task<IReadOnlyList<(string Code, decimal Fee)>> PatronTypesAsync(HttpClient client) =>
         [
             .. (await ListRawAsync(client, "patron_categories?_per_page=-1"))
                 .Where(category => category.GetProperty("category_type").GetString() != "S")
                 .Where(category => category.TryGetProperty("enrolment_period", out var months) && months.ValueKind == JsonValueKind.Number && months.GetInt32() == 12)
+                .Where(category => category.GetProperty("no_issues_charge") is var limit && (limit.ValueKind != JsonValueKind.Number || limit.GetDecimal() == 0m))
                 .Select(category => (
                     Code: category.GetProperty("patron_category_id").GetString()!,
                     Fee: category.TryGetProperty("enrolment_fee", out var fee) && fee.ValueKind == JsonValueKind.Number ? fee.GetDecimal() : 0m)),
@@ -565,8 +575,8 @@ public sealed partial class PatronTestKohaChecks
             .WaitAsync(CheckLimit, Cancellation);
 
     /// <summary>
-    /// The edit of rule 5: every field changed, and no optional field. The
-    /// ID is <c>MOE</c> followed by <paramref name="unique"/>.
+    /// The edit of rule 5: every field changed, and no optional field. The ID is <c>MOE</c> followed by
+    /// <paramref name="unique"/>.
     /// </summary>
     private static AddPatronRequest EditedRequest(string patronType, string unique) => new()
     {
