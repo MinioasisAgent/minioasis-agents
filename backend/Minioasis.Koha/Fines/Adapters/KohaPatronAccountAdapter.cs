@@ -19,19 +19,20 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Fines.Adapters;
 
 /// <summary>
-/// Reads a patron's account from Koha and records a payment or a waiver in it (brief 022, part 3), and translates
-/// Koha's answers (ER-010).
+/// Reads a patron's account from Koha and records charges, payments, waivers, and deposit entries in it (briefs 022,
+/// 029, and 060, part 3), and translates Koha's answers (ER-010).
 /// </summary>
 /// <remarks>
-/// The requests are built here and not by the generated client, so that each body has exactly the properties of
-/// rules 4 and 5, the date-times keep Koha's offset from UTC, and the list answers can be read with Koha's
-/// <c>X-Total-Count</c> header. A read of every owed charge or of every unreturned fine filters with <c>q</c> and asks
-/// for one page of all lines (<c>_per_page=-1</c>). The filter key of the debit type is <c>type</c>, because Koha
-/// answers 500 to <c>debit_type</c> (test Koha, 26.11, 2026-12-15). The paths, parameters, and bodies come from <c>getPatronAccount</c>,
-/// <c>listPatronDebits</c>, <c>getPatronDebit</c>, <c>listPatronCredits</c>, and <c>addPatronCredit</c> in
-/// <c>contracts/patrons.openapi.json</c>, from <c>listItems</c> in <c>contracts/items.openapi.json</c>, and from
-/// <c>listCheckouts</c> in <c>contracts/checkouts.openapi.json</c> (EX-001).
-/// A write is sent one time and never repeated (EX-010).
+/// The requests are built here and not by the generated client, so that each body has exactly the properties of the
+/// briefs, the date-times keep Koha's offset from UTC, and the list answers can be read with Koha's
+/// <c>X-Total-Count</c> header. A read of every owed charge, every unreturned fine, or every deposit entry filters with
+/// <c>q</c> and asks for one page of all lines (<c>_per_page=-1</c>). The filter key of the debit type is <c>type</c>,
+/// because Koha answers 500 to <c>debit_type</c> (test Koha, 26.11, 2026-12-15); a list of types matches each of them
+/// (test Koha, 26.11, 2026-12-31). The paths, parameters, and bodies come from <c>getPatronAccount</c>,
+/// <c>listPatronDebits</c>, <c>getPatronDebit</c>, <c>addPatronDebit</c>, <c>listPatronCredits</c>, and
+/// <c>addPatronCredit</c> in <c>contracts/patrons.openapi.json</c>, from <c>listItems</c> in
+/// <c>contracts/items.openapi.json</c>, and from <c>listCheckouts</c> in <c>contracts/checkouts.openapi.json</c>
+/// (EX-001). A write is sent one time and never repeated (EX-010).
 /// </remarks>
 internal sealed class KohaPatronAccountAdapter(
     IHttpClientFactory httpClientFactory,
@@ -47,11 +48,21 @@ internal sealed class KohaPatronAccountAdapter(
     /// <summary>Koha's filter of the overdue fines whose book has not been returned (brief 051, rule 4).</summary>
     private const string UnreturnedFineFilter = """{"type":"OVERDUE","status":"UNRETURNED"}""";
 
+    /// <summary>Koha's filter of the deposit charges (brief 060, rules 1 and 6).</summary>
+    private const string DepositFilter =
+        $$"""{"type":["{{DebitTypes.Deposit}}","{{DebitTypes.DepositOut}}","{{DebitTypes.Donation}}","{{DebitTypes.DepositKept}}"]}""";
+
+    /// <summary>Koha's credit type of money taken from the deposit (brief 060, part 3).</summary>
+    private const string FromDeposit = "FROM_DEPOSIT";
+
+    /// <summary>Koha's filter of the credits that took money from the deposit (brief 060, rule 1).</summary>
+    private const string FromDepositFilter = $$"""{"type":"{{FromDeposit}}"}""";
+
     /// <summary>
     /// The two totals, the balance, and the owed amount of each outstanding debit (brief 030, rule 2, and step 7);
     /// Koha writes the unapplied credit as a number of 0 or less. The outstanding debits carry the fields of
-    /// <c>account_line</c>, and each needs a positive <c>account_line_id</c> and an <c>amount_outstanding</c> (brief
-    /// 037, rule 2).
+    /// <c>account_line</c>, whose name of the debit type is <c>debit_type</c>, and each needs a positive
+    /// <c>account_line_id</c> and an <c>amount_outstanding</c> (brief 037, rule 2).
     /// </summary>
     public Task<PatronAccount> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken)
     {
@@ -84,7 +95,12 @@ internal sealed class KohaPatronAccountAdapter(
                         return null;
                     }
 
-                    owedCharges.Add(new OwedCharge(id, owedOnLine, Text(line, "status"), PositiveNumber(line, "checkout_id")));
+                    owedCharges.Add(new OwedCharge(
+                        id,
+                        Text(line, "debit_type"),
+                        owedOnLine,
+                        Text(line, "status"),
+                        PositiveNumber(line, "checkout_id")));
                 }
 
                 return new PatronAccount(owed, Math.Abs(credit), balance, owedCharges);
@@ -165,18 +181,10 @@ internal sealed class KohaPatronAccountAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        // Koha writes a credit's amount as a negative number.
         return ReadAsync(
             "listPatronCredits",
             $"patrons/{patronId}/account/credits?{KohaPaging.Query(page)}&_order_by={CreditOrder}",
-            (response, answer) => ReadPage(
-                response,
-                answer,
-                credit => PositiveNumber(credit, "account_line_id") is { } id
-                    && KohaLoanJson.DateTime(credit, "date") is { } date
-                    && Amount(credit, "amount") is { } amount
-                        ? new AccountCredit(id, date, Text(credit, "type"), Math.Abs(amount), Text(credit, "internal_note"))
-                        : null),
+            (response, answer) => ReadPage(response, answer, ReadCredit),
             cancellationToken);
     }
 
@@ -215,18 +223,65 @@ internal sealed class KohaPatronAccountAdapter(
         return ListAllDebitsAsync(patronId, UnreturnedFineFilter, cancellationToken);
     }
 
-    public Task PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(
+        PatronId patronId,
+        CancellationToken cancellationToken)
     {
-        return AddCreditAsync(
-            patronId,
-            chargeId: null,
-            new JsonObject
-            {
-                ["credit_type"] = "PAYMENT",
-                ["amount"] = amount,
-                ["library_id"] = options.Value.LibraryId,
-            },
+        return ListAllDebitsAsync(patronId, DepositFilter, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(
+        PatronId patronId,
+        CancellationToken cancellationToken)
+    {
+        return await ReadAsync(
+            "listPatronCredits",
+            $"patrons/{patronId}/account/credits?q={Uri.EscapeDataString(FromDepositFilter)}&_per_page=-1",
+            (_, answer) => ReadLines(answer, ReadCredit),
             cancellationToken);
+    }
+
+    public async Task<int> AddChargeAsync(
+        PatronId patronId,
+        string debitType,
+        decimal amount,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        var body = new JsonObject
+        {
+            ["type"] = debitType,
+            ["amount"] = amount,
+            ["library_id"] = options.Value.LibraryId,
+        };
+        if (note is not null)
+        {
+            body["internal_note"] = note;
+        }
+
+        var operation = $"addPatronDebit {debitType} in fines for patron {patronId}";
+        using var request = Post($"patrons/{patronId}/account/debits", body);
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status != 201)
+        {
+            throw KohaFailures.Status(logger, operation, status);
+        }
+
+        // Without its number, no credit could be set against the charge.
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return answer?.RootElement is { ValueKind: JsonValueKind.Object } debit && PositiveNumber(debit, "account_line_id") is { } id
+            ? id
+            : throw KohaFailures.InvalidAnswer(logger, operation, status);
+    }
+
+    public Task TakeFromDepositAsync(
+        PatronId patronId,
+        decimal amount,
+        IReadOnlyList<int> chargeIds,
+        CancellationToken cancellationToken)
+    {
+        return AddCreditAsync(patronId, chargeId: null, NamedCredit(FromDeposit, amount, chargeIds), cancellationToken);
     }
 
     public Task PayChargesAsync(
@@ -238,13 +293,7 @@ internal sealed class KohaPatronAccountAdapter(
         return AddCreditAsync(
             patronId,
             chargeId: null,
-            new JsonObject
-            {
-                ["credit_type"] = "PAYMENT",
-                ["amount"] = amount,
-                ["account_lines_ids"] = new JsonArray([.. chargeIds.Select(id => (JsonNode)id)]),
-                ["library_id"] = options.Value.LibraryId,
-            },
+            NamedCredit("PAYMENT", amount, chargeIds),
             cancellationToken);
     }
 
@@ -343,27 +392,25 @@ internal sealed class KohaPatronAccountAdapter(
         return await ReadAsync(
             "listPatronDebits",
             $"patrons/{patronId}/account/debits?q={Uri.EscapeDataString(filter)}&_per_page=-1",
-            (_, answer) =>
-            {
-                if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } lines)
-                {
-                    return null;
-                }
-
-                var debits = new List<AccountCharge>();
-                foreach (var line in lines.EnumerateArray())
-                {
-                    if (line.ValueKind != JsonValueKind.Object || ReadDebit(line) is not { } debit)
-                    {
-                        return null;
-                    }
-
-                    debits.Add(debit);
-                }
-
-                return debits;
-            },
+            (_, answer) => ReadLines(answer, ReadDebit),
             cancellationToken);
+    }
+
+    /// <summary>The body of a credit that Koha sets against exactly the charges <paramref name="chargeIds"/>.</summary>
+    private JsonObject NamedCredit(string creditType, decimal amount, IReadOnlyList<int> chargeIds) => new()
+    {
+        ["credit_type"] = creditType,
+        ["amount"] = amount,
+        ["account_lines_ids"] = new JsonArray([.. chargeIds.Select(id => (JsonNode)id)]),
+        ["library_id"] = options.Value.LibraryId,
+    };
+
+    private HttpRequestMessage Post(string path, JsonObject body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.Value.ApiBaseAddress, path));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+        return request;
     }
 
     /// <summary>Sends <c>addPatronCredit</c> one time. Koha answers 201 when it stored the credit.</summary>
@@ -373,12 +420,7 @@ internal sealed class KohaPatronAccountAdapter(
         JsonObject body,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(
-            HttpMethod.Post,
-            new Uri(options.Value.ApiBaseAddress, $"patrons/{patronId}/account/credits"));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
-
+        using var request = Post($"patrons/{patronId}/account/credits", body);
         using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
         if (status != 201)
@@ -445,7 +487,19 @@ internal sealed class KohaPatronAccountAdapter(
         Func<JsonElement, TLine?> readLine)
         where TLine : class
     {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } lines || KohaPaging.TotalCount(response) is not { } total)
+        return KohaPaging.TotalCount(response) is { } total && ReadLines(answer, readLine) is { } entries && total >= entries.Count
+            ? new ListedPage<TLine>(total, entries)
+            : null;
+    }
+
+    /// <summary>
+    /// A JSON array of account lines, each read by <paramref name="readLine"/>, or <c>null</c> when one cannot be read:
+    /// no line is left out.
+    /// </summary>
+    private static List<TLine>? ReadLines<TLine>(JsonDocument? answer, Func<JsonElement, TLine?> readLine)
+        where TLine : class
+    {
+        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } lines)
         {
             return null;
         }
@@ -461,7 +515,7 @@ internal sealed class KohaPatronAccountAdapter(
             entries.Add(entry);
         }
 
-        return total >= entries.Count ? new ListedPage<TLine>(total, entries) : null;
+        return entries;
     }
 
     private static AccountCharge? ReadDebit(JsonElement debit) =>
@@ -480,7 +534,16 @@ internal sealed class KohaPatronAccountAdapter(
                 amount,
                 owed,
                 Text(debit, "status"),
-                PositiveNumber(debit, "checkout_id"))
+                PositiveNumber(debit, "checkout_id"),
+                Note: Text(debit, "internal_note"))
+            : null;
+
+    /// <summary>Koha writes a credit's amount as a negative number.</summary>
+    private static AccountCredit? ReadCredit(JsonElement credit) =>
+        PositiveNumber(credit, "account_line_id") is { } id
+        && KohaLoanJson.DateTime(credit, "date") is { } date
+        && Amount(credit, "amount") is { } amount
+            ? new AccountCredit(id, date, Text(credit, "type"), Math.Abs(amount), Text(credit, "internal_note"))
             : null;
 
     /// <summary>The named JSON number as a decimal, or <c>null</c> when it is missing, not a number, or too large.</summary>

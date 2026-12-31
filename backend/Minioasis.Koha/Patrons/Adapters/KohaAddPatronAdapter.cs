@@ -17,7 +17,7 @@ using System.Text.Json;
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Creates a patron in Koha (<c>addPatron</c>) and records the payment of its enrolment fee
+/// Creates a patron in Koha (<c>addPatron</c>) and records the payment of its enrolment fee and its deposit
 /// (<c>addPatronCredit</c>), and translates Koha's answers (brief 003, part 3; ER-010). Each request is sent one
 /// time and is never repeated (EX-010).
 /// </summary>
@@ -108,6 +108,7 @@ internal sealed class KohaAddPatronAdapter(
     public async Task<EnrolmentFeePayment> RecordEnrolmentFeePaymentAsync(
         PatronId patronId,
         decimal amount,
+        IReadOnlyList<int> chargeIds,
         CancellationToken cancellationToken)
     {
         try
@@ -118,6 +119,7 @@ internal sealed class KohaAddPatronAdapter(
                 Amount = (double)amount,
                 Credit_type = PaymentCreditType,
                 Library_id = options.Value.LibraryId,
+                Account_lines_ids = [.. chargeIds],
             };
             await CreateClient().AddPatronCreditAsync(patronId.Value, credit, cancellationToken);
             return EnrolmentFeePayment.Recorded;
@@ -144,7 +146,7 @@ internal sealed class KohaAddPatronAdapter(
             // able to find it (brief 003, part 8).
             logger.LogInformation(
                 "patrons.add stopped after Koha created patron {PatronId}, because the caller cancelled. " +
-                    "The payment of the enrolment fee is not confirmed.",
+                    "The payment of the enrolment fee and the deposit is not confirmed.",
                 patronId.Value);
             throw;
         }
@@ -168,7 +170,7 @@ internal sealed class KohaAddPatronAdapter(
     {
         logger.LogWarning(
             "Koha addPatronCredit failed in patrons.add for patron {PatronId}: {ErrorCode}, Koha status {KohaStatus}, " +
-                "Koha error_code {KohaErrorCode}. The payment of the enrolment fee is not confirmed.",
+                "Koha error_code {KohaErrorCode}. The payment of the enrolment fee and the deposit is not confirmed.",
             patronId.Value,
             failure.Code,
             statusCode,

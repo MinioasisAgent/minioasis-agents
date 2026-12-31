@@ -4,10 +4,12 @@ using Minioasis.Api.Tests.Memberships.TestDoubles;
 using Minioasis.Api.Tests.Patrons.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
+using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
 using System.Net;
 using System.Text;
@@ -88,14 +90,14 @@ public sealed class MembershipEndpointsTests
         var koha = new FakeMembershipGateways();
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token));
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""{ "patronTypeId": "PLAT", "expiryDate": "2027-06-29", "amount": 27.40, "payment": "recorded", "stoppedAt": null }"""),
             body), body?.ToJsonString());
-        Assert.Equal(["read", "charge Upgrade 27.40", "update PLAT ", "pay 458 27.40", "save fee PLAT 150"], koha.Calls);
+        Assert.Equal(["read", "charge UPGRADE 27.40 [200 days left: 82.19 \u2212 54.79]", "update PLAT ", "pay 27.40 for 458", "save fee PLAT 150"], koha.Calls);
     }
 
     [Fact]
@@ -104,7 +106,7 @@ public sealed class MembershipEndpointsTests
         var koha = new FakeMembershipGateways { SaveFeeFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token));
@@ -119,7 +121,7 @@ public sealed class MembershipEndpointsTests
         var koha = new FakeMembershipGateways { UpdateFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
@@ -129,10 +131,11 @@ public sealed class MembershipEndpointsTests
     [Fact]
     public async Task Upgrade_that_stops_at_the_payment_answers_200_with_the_step()
     {
-        var koha = new FakeMembershipGateways { PayFailure = KohaFailure.Unavailable() };
+        var koha = new FakeMembershipGateways();
+        koha.Account.PayFailure = KohaFailure.Unavailable();
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
@@ -174,7 +177,7 @@ public sealed class MembershipEndpointsTests
         var gold = JsonNode.Parse(await options.Content.ReadAsStringAsync(Token))!["options"]!.AsArray()
             .Single(option => option!["patronTypeId"]!.GetValue<string>() == "GOLD")!;
         Assert.Equal("2026-12-12", gold["start"]!.GetValue<string>());
-        const string request = """{"patronTypeId":"GOLD","amount":100,"expiryDate":"2027-06-29"}""";
+        const string request = """{"patronTypeId":"GOLD","amount":100,"depositDifference":0,"expiryDate":"2027-06-29"}""";
 
         using var rejoined = await PostAsync(factory, "renewal", request);
 
@@ -195,7 +198,7 @@ public sealed class MembershipEndpointsTests
         var koha = new FakeMembershipGateways { Membership = new("Tan", "MAIN", "GOLD", new DateOnly(2026, 12, 1), null) };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2026-12-01"}""");
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"depositDifference":0,"expiryDate":"2026-12-01"}""");
 
         await ProblemAssert.HasShapeAsync(
             response, HttpStatusCode.Conflict, "membership.expired", "Membership expired", "The membership has expired. Use Renew membership.");
@@ -208,7 +211,7 @@ public sealed class MembershipEndpointsTests
         var koha = new FakeMembershipGateways { Membership = new("Tan", "MAIN", "PLAT", new DateOnly(2027, 6, 29), null) };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"GOLD","amount":0,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"GOLD","amount":0,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         await ProblemAssert.HasShapeAsync(
             response, HttpStatusCode.Conflict, "membership.not_an_upgrade", "Not an upgrade",
@@ -230,7 +233,7 @@ public sealed class MembershipEndpointsTests
         };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"GOLD","amount":0,"expiryDate":"2027-01-10"}""");
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"GOLD","amount":0,"depositDifference":0,"expiryDate":"2027-01-10"}""");
 
         await ProblemAssert.HasShapeAsync(
             response, HttpStatusCode.Conflict, "membership.credit_exceeds_fee", "Upgrade not possible",
@@ -243,14 +246,15 @@ public sealed class MembershipEndpointsTests
     {
         await using var factory = HostWith(new FakeMembershipGateways());
 
-        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.39,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.39,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         await ProblemAssert.HasShapeAsync(
             response, HttpStatusCode.Conflict, "membership.changed", "The membership has changed", "The membership has changed. Check the new calculation.");
     }
 
     [Theory]
-    [InlineData("""{"patronTypeId":"PLAT","amount":27.40}""", "application/json")]
+    [InlineData("""{"patronTypeId":"PLAT","amount":27.40,"depositDifference":0}""", "application/json")]
+    [InlineData("""{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2027-06-29"}""", "application/json")]
     public async Task Upgrade_with_an_invalid_body_answers_400_without_calling_koha(string json, string contentType)
     {
         var koha = new FakeMembershipGateways();
@@ -287,7 +291,7 @@ public sealed class MembershipEndpointsTests
         var koha = new FakeMembershipGateways();
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"PLAT","amount":150,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"PLAT","amount":150,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token));
@@ -297,7 +301,64 @@ public sealed class MembershipEndpointsTests
                   "payment": "recorded", "stoppedAt": null }
                 """),
             body), body?.ToJsonString());
-        Assert.Equal(["read", "charge Renewal 150", "book PLAT 2027-06-30", "update GOLD 2028-06-28", "pay 458 150", "save fee PLAT 150"], koha.Calls);
+        Assert.Equal(["read", "charge ACCOUNT_RENEW 150", "book PLAT 2027-06-30", "update GOLD 2028-06-28", "pay 150 for 458", "save fee PLAT 150"], koha.Calls);
+    }
+
+    /// <summary>The patron holds 50, and the dearer type has a deposit of 80.</summary>
+    [Fact]
+    public async Task Brief_060_the_deposit_difference_is_shown_sent_back_and_recorded_and_another_one_answers_409_membership_changed()
+    {
+        var koha = WithDeposits(platinum: 80);
+        await using var factory = HostWith(koha);
+
+        using var options = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/membership/upgrade-options", Token);
+        using var changed = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"depositDifference":29.99,"expiryDate":"2027-06-29"}""");
+        using var upgraded = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"depositDifference":30,"expiryDate":"2027-06-29"}""");
+
+        Assert.Equal(30m, JsonNode.Parse(await options.Content.ReadAsStringAsync(Token))!["options"]![0]!["depositDifference"]!.GetValue<decimal>());
+        await ProblemAssert.HasShapeAsync(
+            changed, HttpStatusCode.Conflict, "membership.changed", "The membership has changed", "The membership has changed. Check the new calculation.");
+        Assert.Equal(HttpStatusCode.OK, upgraded.StatusCode);
+        Assert.Equal(["charge DEPOSIT 30", "pay 57.40 for 458,459"], koha.Calls.Where(call => call.StartsWith("charge DEPOSIT", StringComparison.Ordinal) || call.StartsWith("pay", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("upgrade", """{"patronTypeId":"PLAT","amount":27.40,"depositDifference":-20,"expiryDate":"2027-06-29"}""")]
+    [InlineData("renewal", """{"patronTypeId":"PLAT","amount":150,"depositDifference":-20,"expiryDate":"2027-06-29"}""")]
+    public async Task Brief_060_a_change_that_stops_at_the_hand_back_answers_200_with_the_step_deposit(string action, string request)
+    {
+        var koha = WithDeposits(platinum: 30);
+        koha.Account.TakeFailure = KohaFailure.Unavailable();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, action, request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        Assert.Equal(("recorded", "deposit"), (body["payment"]!.GetValue<string>(), body["stoppedAt"]!.GetValue<string>()));
+        Assert.Equal(["charge DEPOSIT_OUT 20", "take 20 from the deposit for 459"], koha.Calls.TakeLast(2));
+    }
+
+    [Theory]
+    [InlineData("upgrade")]
+    [InlineData("renewal")]
+    public async Task Brief_060_an_unfinished_or_unpaid_deposit_answers_409(string action)
+    {
+        var koha = new FakeMembershipGateways();
+        await using var factory = HostWith(koha);
+        const string request = """{"patronTypeId":"PLAT","amount":150,"depositDifference":0,"expiryDate":"2027-06-29"}""";
+
+        koha.Account.UnpaidDeposit = 50m;
+        using var unpaid = await PostAsync(factory, action, request);
+        koha.Account.WaitingHandBack = 20m;
+        using var unfinished = await PostAsync(factory, action, request);
+
+        await ProblemAssert.HasShapeAsync(
+            unpaid, HttpStatusCode.Conflict, "deposits.unpaid", "Deposit not paid", "Take payment of the deposit on the Fines tab first.");
+        await ProblemAssert.HasShapeAsync(
+            unfinished, HttpStatusCode.Conflict, "deposits.unfinished", "Deposit not finished",
+            "A deposit movement was not finished. Press Finish on the Fines tab first.");
+        Assert.All(koha.Calls, call => Assert.Equal("read", call));
     }
 
     [Fact]
@@ -306,7 +367,7 @@ public sealed class MembershipEndpointsTests
         var koha = new FakeMembershipGateways { BookFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"PLAT","amount":150,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"PLAT","amount":150,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
@@ -319,7 +380,7 @@ public sealed class MembershipEndpointsTests
         var koha = new FakeMembershipGateways { UpdateFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
@@ -329,10 +390,11 @@ public sealed class MembershipEndpointsTests
     [Fact]
     public async Task Renewal_that_stops_at_the_payment_answers_200_with_the_step_payment()
     {
-        var koha = new FakeMembershipGateways { PayFailure = KohaFailure.Unavailable() };
+        var koha = new FakeMembershipGateways();
+        koha.Account.PayFailure = KohaFailure.Unavailable();
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"expiryDate":"2027-06-29"}""");
+        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"depositDifference":0,"expiryDate":"2027-06-29"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
@@ -348,7 +410,7 @@ public sealed class MembershipEndpointsTests
         };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"expiryDate":"2028-06-28"}""");
+        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"depositDifference":0,"expiryDate":"2028-06-28"}""");
 
         await ProblemAssert.HasShapeAsync(
             response, HttpStatusCode.Conflict, "membership.type_booked", "Another type is booked", "Platinum is booked from 30/06/2027.");
@@ -382,6 +444,21 @@ public sealed class MembershipEndpointsTests
         Assert.Equal("RenewMembershipUseCase", services.GetRequiredService<RenewMembershipUseCase>().GetType().Name);
     }
 
+    /// <summary>Koha with a patron who holds 50, the deposit of GOLD, and with the deposit of PLAT given.</summary>
+    private static FakeMembershipGateways WithDeposits(int platinum)
+    {
+        var koha = new FakeMembershipGateways
+        {
+            Types =
+            [
+                new PatronCategory("GOLD", "Gold", 100m, IsStaff: false, MembershipMonths: 12, Deposit: 50),
+                new PatronCategory("PLAT", "Platinum", 150m, IsStaff: false, MembershipMonths: 12, Deposit: platinum),
+            ],
+        };
+        koha.Account.Held = 50m;
+        return koha;
+    }
+
     private static ApiTestHostFactory HostWith(FakeMembershipGateways koha) =>
         new(services =>
         {
@@ -389,6 +466,8 @@ public sealed class MembershipEndpointsTests
             services.RemoveAll<IMembershipGateway>();
             services.AddSingleton<IListPatronCategoriesGateway>(koha);
             services.AddSingleton<IMembershipGateway>(koha);
+            services.RemoveAll<IPatronAccountGateway>();
+            services.AddSingleton<IPatronAccountGateway>(koha.Account);
             services.RemoveAll<LibraryCalendar>();
             services.AddSingleton(PatronCalendars.December12);
         });

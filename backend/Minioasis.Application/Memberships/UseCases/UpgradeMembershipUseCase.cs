@@ -1,3 +1,5 @@
+using Minioasis.Application.Deposits.UseCases;
+using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Errors;
@@ -16,15 +18,20 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Memberships.UseCases;
 
 /// <summary>
-/// Upgrades a patron's membership (brief 029, rules 1 to 5), and refuses a terminated patron (brief 030, rule 4). Every check is made before the first write, and the guard
-/// of rule 4 compares the amount and the expiration date that the dialog showed with the calculation. The writes are
-/// a charge of the amount, the new category, and a payment for that charge, in this order; after a write fails, no
-/// further write is made (part 5). Only an upgrade that made these writes is announced to the patron (brief 038, step
-/// 13), and only then is the fee paid saved, whose failure changes neither the notice nor the answer (rule 11).
+/// Upgrades a patron's membership (brief 029, rules 1 to 5), and refuses a patron who is terminated (brief 030, rule 4)
+/// or whose deposit is unfinished or unpaid (brief 060, part 3). Every check is made before the first write, and the
+/// guard of rule 4 compares the amount, the deposit difference, and the expiration date that the dialog showed with the
+/// calculation. The writes are a charge of the amount, the new category, and the entries of
+/// <see cref="MembershipSettlement"/>, in this order (brief 060, rule 4); after a write fails, no further write is made
+/// (part 5). Only an upgrade that made these writes is announced to the patron (brief 038, step 13), and only then is
+/// the fee paid saved, whose failure changes neither the notice nor the answer (rule 11).
 /// </summary>
 public sealed class UpgradeMembershipUseCase(
     MembershipReader reader,
     IMembershipGateway memberships,
+    IPatronAccountGateway accounts,
+    DepositReader deposits,
+    MembershipSettlement settlement,
     PaidFeeSaving paidFees,
     IPatronNoticeGateway notices,
     LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, UpgradeResponse>
@@ -62,9 +69,10 @@ public sealed class UpgradeMembershipUseCase(
 
         var membership = context.Membership;
         var today = calendar.Today();
-        if (membership.IsTerminated)
+        var deposit = await deposits.ReadAsync(patronId, cancellationToken);
+        if (deposit.Refusal(membership.IsTerminated) is { } refusal)
         {
-            return Failure(PatronErrorDefinitions.Terminated);
+            return Failure(refusal);
         }
 
         if (MembershipRules.IsExpired(membership.ExpiryDate, today))
@@ -83,13 +91,13 @@ public sealed class UpgradeMembershipUseCase(
             return Failure(MembershipErrorDefinitions.NotAnUpgrade);
         }
 
-        var quote = MembershipRules.Quote(membership, context.CurrentType, newType, today);
+        var quote = MembershipRules.Quote(membership, context.CurrentType, newType, deposit.Held, today);
         if (quote.Amount < 0m)
         {
             return Failure(MembershipErrorDefinitions.CreditExceedsFee);
         }
 
-        if (change.Amount != quote.Amount || change.ExpiryDate != membership.ExpiryDate)
+        if (change.Amount != quote.Amount || change.DepositDifference != quote.DepositDifference || change.ExpiryDate != membership.ExpiryDate)
         {
             return Failure(MembershipErrorDefinitions.Changed);
         }
@@ -97,7 +105,7 @@ public sealed class UpgradeMembershipUseCase(
         return await WriteAsync(patronId, membership, quote, MembershipRules.PaidToday(newType), cancellationToken);
     }
 
-    /// <summary>Rule 5 and part 5: an amount of 0 skips the charge and the payment.</summary>
+    /// <summary>Rule 5 and part 5: an amount of 0 skips its charge.</summary>
     private async Task<ApplicationResult<UpgradeResponse>> WriteAsync(
         PatronId patronId,
         StoredMembership membership,
@@ -105,10 +113,10 @@ public sealed class UpgradeMembershipUseCase(
         PaidFee paidFee,
         CancellationToken cancellationToken)
     {
-        ChargeId? charge = null;
+        int? charge = null;
         if (quote.Amount > 0m)
         {
-            charge = await memberships.ChargeAsync(patronId, MembershipCharge.Upgrade, quote.Amount, cancellationToken);
+            charge = await accounts.AddChargeAsync(patronId, DebitTypes.Upgrade, quote.Amount, MembershipRules.Note(quote), cancellationToken);
         }
 
         // Part 5: when the first write fails, the failure is the answer; when a later write fails, the answer names the
@@ -123,21 +131,15 @@ public sealed class UpgradeMembershipUseCase(
             return Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.PatronType);
         }
 
-        if (charge is not null)
+        var (payment, stoppedAt) = await settlement.SettleAsync(patronId, charge, quote.Amount, quote.DepositDifference, cancellationToken);
+        if (stoppedAt is { } step)
         {
-            try
-            {
-                await memberships.RecordPaymentAsync(patronId, charge, quote.Amount, cancellationToken);
-            }
-            catch (KohaFailedException)
-            {
-                return Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.Payment);
-            }
+            return Answer(quote, payment, step == MoneyStep.Deposit ? UpgradeStep.Deposit : UpgradeStep.Payment);
         }
 
         notices.Send([new PatronNotice.MembershipUpgraded(patronId, quote.PatronTypeName, quote.Amount, quote.ExpiryDate)]);
         await paidFees.SaveAsync(patronId, membership, paidFee, cancellationToken);
-        return Answer(quote, charge is null ? MembershipPayment.None : MembershipPayment.Recorded, stoppedAt: null);
+        return Answer(quote, payment, stoppedAt: null);
     }
 
     private static ApplicationResult<UpgradeResponse> Answer(UpgradeOptionResponse quote, MembershipPayment payment, UpgradeStep? stoppedAt) =>

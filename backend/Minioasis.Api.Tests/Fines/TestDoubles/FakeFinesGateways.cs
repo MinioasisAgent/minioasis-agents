@@ -18,7 +18,8 @@ namespace Minioasis.Api.Tests.Fines.TestDoubles;
 /// Every gateway of the fines capability, answering with what the test sets and recording what reached it. The patron
 /// 42 is of the category <c>M3</c>; Koha holds no staff category here.
 /// </summary>
-internal sealed class FakeFinesGateways :
+/// <param name="log">The list that the entries written to the account are added to, so that another double can share it.</param>
+internal sealed class FakeFinesGateways(List<string>? log = null) :
     IGetPatronGateway, IListPatronCategoriesGateway, IPatronAccountGateway, IListPatronLoansGateway,
     IListPatronReservationsGateway, IPatronMarkGateway
 {
@@ -38,6 +39,36 @@ internal sealed class FakeFinesGateways :
         get; set;
     }
 
+    /// <summary>
+    /// Each entry written to the account, in order, such as <c>charge DEPOSIT 30</c>, whose number is 458 or counts up
+    /// from it, and <c>take 20 from the deposit for 458</c> or <c>pay 57.40 for 458,459</c>.
+    /// </summary>
+    public List<string> Entries { get; } = log ?? [];
+
+    /// <summary>The deposit that the patron holds, none unless the test sets it (brief 060, rule 1).</summary>
+    public decimal Held
+    {
+        get; set;
+    }
+
+    /// <summary>A charge of the type <c>DEPOSIT_OUT</c> that waits for its credit (brief 060, rule 6), or 0 for none.</summary>
+    public decimal WaitingHandBack
+    {
+        get; set;
+    }
+
+    /// <summary>What the patron owes of a <c>DEPOSIT</c> charge (brief 060, rule 2), or 0 for none.</summary>
+    public decimal UnpaidDeposit
+    {
+        get; set;
+    }
+
+    /// <summary>The failure that each credit taken from the deposit throws, or <c>null</c> when the credits are recorded.</summary>
+    public KohaFailedException? TakeFailure
+    {
+        get; set;
+    }
+
     /// <summary>The failure that each payment throws, or <c>null</c> when the payments are recorded.</summary>
     public KohaFailedException? PayFailure
     {
@@ -50,7 +81,7 @@ internal sealed class FakeFinesGateways :
     /// </summary>
     public IReadOnlyList<string> Marks => marks;
 
-    public PatronAccount Account { get; set; } = new(5m, 0m, 5m, []);
+    public PatronAccount Account { get; set; } = new(5m, 0m, 5m, [new OwedCharge(153, "OVERDUE", 5m, null, null)]);
 
     /// <summary>The deposit of the patron type M3, none unless the test sets it.</summary>
     public int? Deposit
@@ -156,10 +187,28 @@ internal sealed class FakeFinesGateways :
     public Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record<IReadOnlyList<AccountCharge>>(patronId, []);
 
-    public Task PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        Record<IReadOnlyList<AccountCharge>>(
+            patronId,
+            [
+                ChargeOf(90, UnpaidDeposit) with { DebitType = "DEPOSIT", Amount = Held + UnpaidDeposit },
+                ChargeOf(91, WaitingHandBack) with { DebitType = "DEPOSIT_OUT" },
+            ]);
+
+    public Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        Record<IReadOnlyList<AccountCredit>>(patronId, []);
+
+    public async Task<int> AddChargeAsync(PatronId patronId, string debitType, decimal amount, string? note, CancellationToken cancellationToken)
     {
-        PaidAmount = amount;
-        return Write(patronId, PayFailure);
+        Entries.Add(FormattableString.Invariant($"charge {debitType} {amount}{(note is null ? "" : $" [{note}]")}"));
+        await Write(patronId, failure: null);
+        return 457 + Entries.Count(entry => entry.StartsWith("charge", StringComparison.Ordinal));
+    }
+
+    public Task TakeFromDepositAsync(PatronId patronId, decimal amount, IReadOnlyList<int> chargeIds, CancellationToken cancellationToken)
+    {
+        Entries.Add(FormattableString.Invariant($"take {amount} from the deposit for {string.Join(',', chargeIds)}"));
+        return Write(patronId, TakeFailure);
     }
 
     public Task PayChargesAsync(
@@ -170,6 +219,7 @@ internal sealed class FakeFinesGateways :
     {
         PaidAmount = amount;
         PaidChargeIds = chargeIds;
+        Entries.Add(FormattableString.Invariant($"pay {amount} for {string.Join(',', chargeIds)}"));
         return Write(patronId, PayFailure);
     }
 

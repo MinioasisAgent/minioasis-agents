@@ -37,7 +37,7 @@ internal static class MembershipEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        var request = new ChangeMembershipRequest(id, body.PatronTypeId, body.Amount, body.ExpiryDate);
+        var request = new ChangeMembershipRequest(id, body.PatronTypeId, body.Amount, body.DepositDifference, body.ExpiryDate);
         return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, UpgradeResultBody.From);
     }
 
@@ -57,7 +57,7 @@ internal static class MembershipEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        var request = new ChangeMembershipRequest(id, body.PatronTypeId, body.Amount, body.ExpiryDate);
+        var request = new ChangeMembershipRequest(id, body.PatronTypeId, body.Amount, body.DepositDifference, body.ExpiryDate);
         return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, RenewalResultBody.From);
     }
 }

@@ -1,3 +1,5 @@
+using Minioasis.Application.Deposits.Errors;
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
@@ -25,7 +27,7 @@ public sealed class PayFinesUseCaseTests
         var result = await ExecuteAsync(account, "42", 5.00m);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(["account", "owed", "pay charges"], account.Calls);
+        Assert.Equal(["account", "deposits", "taken", "owed", "pay"], account.Calls);
         Assert.Equal(42, account.LastPatronId!.Value);
         Assert.Equal(5m, account.WrittenAmount);
         Assert.Equal([153, 154], account.PaidChargeIds);
@@ -48,6 +50,37 @@ public sealed class PayFinesUseCaseTests
         Assert.True(result.IsSuccess);
         Assert.Equal(4.5m, account.WrittenAmount);
         Assert.Equal([154, 155, 156], account.PaidChargeIds);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_8_the_payment_takes_an_unpaid_deposit_with_the_fines()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            OwedCharges = Owed(Charge(153, 2m), FakePatronAccountGateway.ChargeOf("DEPOSIT", 50m, 50m, id: 154)),
+            DepositCharges = [FakePatronAccountGateway.ChargeOf("DEPOSIT", 50m, 50m, id: 154)],
+        };
+
+        var result = await ExecuteAsync(account, "42", 52m);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(52m, account.WrittenAmount);
+        Assert.Equal([153, 154], account.PaidChargeIds);
+    }
+
+    [Theory]
+    [InlineData("DEPOSIT_OUT")]
+    [InlineData("DONATION")]
+    [InlineData("DEPOSIT_KEPT")]
+    public async Task Brief_060_rules_6_and_8_a_charge_that_waits_for_its_credit_refuses_the_payment_without_a_write(string debitType)
+    {
+        var waiting = FakePatronAccountGateway.ChargeOf(debitType, 20m, 20m, id: 154);
+        var account = new FakePatronAccountGateway { OwedCharges = Owed(Charge(153, 2m), waiting), DepositCharges = [waiting] };
+
+        var result = await ExecuteAsync(account, "42", 2m);
+
+        AssertError(result, DepositErrorDefinitions.Unfinished);
+        Assert.Equal(0, account.Writes);
     }
 
     [Fact]
@@ -188,7 +221,7 @@ public sealed class PayFinesUseCaseTests
 
         await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(account, "42", 5m));
 
-        Assert.Equal(["account", "owed", "pay charges"], account.Calls);
+        Assert.Equal(["account", "deposits", "taken", "owed", "pay"], account.Calls);
     }
 
     private static AccountCharge Charge(int id, decimal owed) => FakePatronAccountGateway.ChargeOf("MANUAL", owed, owed, id);
@@ -213,7 +246,7 @@ public sealed class PayFinesUseCaseTests
     public async Task Brief_038_step_13_a_payment_that_koha_refuses_sends_no_notice()
     {
         var account = new FakePatronAccountGateway { OwedCharges = Owed(Charge(153, 3m)) };
-        account.Failures["pay charges"] = KohaFailure.Unavailable();
+        account.Failures["pay"] = KohaFailure.Unavailable();
         var notices = new RecordingPatronNoticeGateway();
 
         await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(account, "42", 3m, notices: notices));
@@ -236,6 +269,7 @@ public sealed class PayFinesUseCaseTests
         new PayFinesUseCase(
             new FinesPatronReader(patron ?? FinesPatrons.Patron(), FinesPatrons.Categories()),
             account,
+            new DepositReader(account),
             notices ?? new RecordingPatronNoticeGateway())
             .ExecuteAsync(new PayFinesRequest(id, amount), TestContext.Current.CancellationToken);
 }

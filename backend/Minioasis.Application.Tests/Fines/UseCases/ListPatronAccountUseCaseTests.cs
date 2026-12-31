@@ -24,6 +24,10 @@ public sealed class ListPatronAccountUseCaseTests
     [InlineData("PROCESSING", "processing")]
     [InlineData("RENT", "rental")]
     [InlineData("RENT_DAILY_RENEW", "rental")]
+    [InlineData("DEPOSIT", "deposit_collected")]
+    [InlineData("DEPOSIT_OUT", "deposit_handed_back")]
+    [InlineData("DONATION", "donation")]
+    [InlineData("DEPOSIT_KEPT", "deposit_kept")]
     [InlineData("MANUAL", "other")]
     [InlineData(null, "other")]
     public async Task Rule_8_maps_each_debit_type_to_its_kind(string? debitType, string kind)
@@ -68,6 +72,29 @@ public sealed class ListPatronAccountUseCaseTests
         Assert.Equal(stillOnLoan, Assert.Single(result.Value!.Charges).StillOnLoan);
     }
 
+    [Theory]
+    [InlineData("UPGRADE", "185 days left: 76.03 \u2212 50.68", "185 days left: 76.03 \u2212 50.68")]
+    [InlineData("DEPOSIT_KEPT", " Damaged a book\n", "Damaged a book")]
+    [InlineData("UPGRADE", " ", null)]
+    [InlineData("DEPOSIT_KEPT", null, null)]
+    [InlineData("DEPOSIT", "A note typed in Koha", null)]
+    [InlineData("OVERDUE", "A note typed in Koha", null)]
+    [InlineData(null, "A note typed in Koha", null)]
+    public async Task Brief_060_part_3_the_note_is_the_trimmed_note_of_an_upgrade_or_a_kept_deposit_and_null_for_every_other_charge(
+        string? debitType,
+        string? stored,
+        string? note)
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Charges = new ListedPage<AccountCharge>(1, [FakePatronAccountGateway.ChargeOf(debitType, 4m, 4m) with { Note = stored }]),
+        };
+
+        var result = await ListChargesAsync(account, "1", "20");
+
+        Assert.Equal(note, Assert.Single(result.Value!.Charges).Note);
+    }
+
     [Fact]
     public async Task Rule_9_each_charge_carries_the_loan_it_comes_from_or_none()
     {
@@ -94,6 +121,8 @@ public sealed class ListPatronAccountUseCaseTests
     [InlineData("PAYMENT", "payment")]
     [InlineData("WRITEOFF", "waiver")]
     [InlineData("FORGIVEN", "waiver")]
+    [InlineData("FROM_DEPOSIT", "from_deposit")]
+    [InlineData("DEPOSIT_OPENING", "opening_deposit")]
     [InlineData("CREDIT", "other")]
     public async Task Rule_8_maps_each_credit_type_to_its_kind(string creditType, string kind)
     {

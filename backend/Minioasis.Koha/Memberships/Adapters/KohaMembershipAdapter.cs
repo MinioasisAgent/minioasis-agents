@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Patrons.Models;
@@ -18,14 +17,15 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Memberships.Adapters;
 
 /// <summary>
-/// Reads a patron's membership from Koha and makes the writes of brief 029 (rules 5, 7, 9, and 11) and the deletion of the
-/// attribute <c>TERMINATED</c> of brief 030 (rule 8), and translates Koha's
-/// answers (ER-010). An answer that cannot be used is thrown as a <c>KohaFailedException</c>. Each write is sent one time and is never repeated (EX-010).
+/// Reads a patron's membership from Koha and makes the writes of brief 029 to the patron and the patron's attributes
+/// (rules 5, 7, 9, and 11) and the deletion of the attribute <c>TERMINATED</c> of brief 030 (rule 8), and translates
+/// Koha's answers (ER-010). An answer that cannot be used is thrown as a <c>KohaFailedException</c>. Each write is sent
+/// one time and is never repeated (EX-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by the generated client, as in the neighbouring adapters, so that each body
 /// holds exactly the properties that the brief names. The paths, methods, and bodies come from <c>getPatron</c>,
-/// <c>updatePatron</c>, <c>addPatronDebit</c>, <c>addPatronCredit</c>, <c>addPatronAttribute</c>, and
+/// <c>updatePatron</c>, <c>addPatronAttribute</c>, and
 /// <c>deletePatronAttribute</c> in <c>contracts/patrons.openapi.json</c> (EX-001). The change of the patron
 /// sends only the surname, the library, and the category, which Koha requires, and the dates that change: Koha 26.11
 /// keeps every property that a <c>PUT</c> leaves out, the extended attributes included (test Koha, 2026-12-13). No log
@@ -78,39 +78,6 @@ internal sealed class KohaMembershipAdapter(
         }
 
         return new StoredMembership(surname.GetString(), libraryCode, categoryCode, expiryDate, booking, terminationId, ReadPaidFee(patron));
-    }
-
-    public async Task<ChargeId> ChargeAsync(
-        PatronId patronId,
-        MembershipCharge kind,
-        decimal amount,
-        CancellationToken cancellationToken)
-    {
-        var body = new JsonObject
-        {
-            ["amount"] = amount,
-            ["type"] = kind switch
-            {
-                MembershipCharge.Upgrade => "UPGRADE",
-                MembershipCharge.Renewal => "ACCOUNT_RENEW",
-                _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No such kind of charge."),
-            },
-            ["library_id"] = options.Value.LibraryId,
-        };
-        using var exchange = await SendAsync(HttpMethod.Post, $"patrons/{patronId}/account/debits", body, cancellationToken);
-        if (exchange.Status != 201)
-        {
-            throw KohaFailures.Status(logger, Operation("addPatronDebit", patronId), exchange.Status);
-        }
-
-        // Without its number, the payment could not be set against the charge.
-        return exchange.Answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-            && root.TryGetProperty("account_line_id", out var id)
-            && id.ValueKind == JsonValueKind.Number
-            && id.TryGetInt32(out var number)
-            && ChargeId.TryCreate(number.ToString(CultureInfo.InvariantCulture), out var chargeId)
-                ? chargeId
-                : throw KohaFailures.InvalidAnswer(logger, Operation("addPatronDebit", patronId), exchange.Status);
     }
 
     public async Task BookPatronTypeAsync(
@@ -181,26 +148,6 @@ internal sealed class KohaMembershipAdapter(
             ["value"] = KohaTermFeeValue.Format(paidFee),
         };
         await AddAttributeAsync(patronId, body, cancellationToken);
-    }
-
-    public async Task RecordPaymentAsync(
-        PatronId patronId,
-        ChargeId chargeId,
-        decimal amount,
-        CancellationToken cancellationToken)
-    {
-        var body = new JsonObject
-        {
-            ["credit_type"] = "PAYMENT",
-            ["amount"] = amount,
-            ["account_lines_ids"] = new JsonArray(chargeId.Value),
-            ["library_id"] = options.Value.LibraryId,
-        };
-        using var exchange = await SendAsync(HttpMethod.Post, $"patrons/{patronId}/account/credits", body, cancellationToken);
-        if (exchange.Status != 201)
-        {
-            throw KohaFailures.Status(logger, Operation("addPatronCredit", patronId), exchange.Status);
-        }
     }
 
     private async Task AddAttributeAsync(PatronId patronId, JsonObject body, CancellationToken cancellationToken)
