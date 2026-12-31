@@ -100,7 +100,7 @@ An upgrade or a renewal whose `depositDifference` differs answers `membership.ch
 7. **Rejoining still deletes `TERMINATED`.** The donation and the explanation now stay in the account.
 8. **Each present patron starts with the deposit set for their patron type** (tundx, 2026-12-31, decision card). The data migration, not Minioasis, records it as a `DEPOSIT` debit and a `DEPOSIT_OPENING` credit; a patron imported as terminated gets neither. Consequence: the total of deposits is wrong for each patron who really paid another amount.
 
-**Evidence.** Koha's `add_credit` holds no fixed list of credit types (`Koha/Account.pm` and `Koha/REST/V1/Patrons/Account.pm` at `v26.11.00`), and the API accepts the added debit type `UPGRADE`. Not proven: that the API accepts an added credit type, and that it keeps the note of a debit. Both are tested on the test Koha before this brief is accepted.
+**Evidence.** On the test Koha (2026-12-31), the API accepted all six types and kept a debit's note, one of 171 characters with Chinese and accented letters included. Rule 1 gave the right deposit held after each step: an opening deposit, an upgrade with one `PAYMENT` for both debits, a hand-back, a termination with a fine and a donation, a termination that owed 10 more than the deposit, and a deposit kept while a fine of 5 stayed owed. Koha's log held every entry.
 
 **Not included:** corrections, the page "Money", money not linked to a patron, and other ways of payment.
 
