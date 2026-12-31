@@ -135,9 +135,13 @@ export function comparableTitleValues(
   };
 }
 
-/** The bindings of rule 5, with the names that staff see. */
+/**
+ * The bindings of rule 5, with the names that staff see. "Softcover" keeps the
+ * id `paperback`, because that is the API value that Koha stores on existing
+ * titles.
+ */
 export const bindings: readonly { id: Binding; name: string }[] = [
-  { id: "paperback", name: "Paperback" },
+  { id: "paperback", name: "Softcover" },
   { id: "hardcover", name: "Hardcover" },
   { id: "thread-bound", name: "Thread-bound" },
   { id: "spiral", name: "Spiral" },
