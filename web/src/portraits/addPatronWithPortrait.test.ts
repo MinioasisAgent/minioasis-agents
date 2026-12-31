@@ -17,6 +17,7 @@ import {
 const patron = { firstName: "Mei Ling", lastName: "TAN" } as NewPatron;
 const added: AddedPatron = {
   deposit: 0,
+  stoppedAt: null,
   id: "42",
   cardNumber: "1043",
   firstName: "Mei Ling",

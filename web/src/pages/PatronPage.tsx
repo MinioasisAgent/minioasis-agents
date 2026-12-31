@@ -22,7 +22,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { finesTabLabel, payerName } from "@/fines/fines";
+import {
+  finesTabLabel,
+  leaveWhileFinishingQuestion,
+  payerName,
+} from "@/fines/fines";
 import {
   FinesTab,
   finesSummaryRows,
@@ -44,11 +48,7 @@ import {
   type PatronField,
 } from "@/patrons/addPatronForm";
 import type { PatronRecord, PatronType } from "@/patrons/answers";
-import {
-  depositLine,
-  enrolmentFeeLine,
-  paymentNotConfirmedWarning,
-} from "@/patrons/display";
+import { depositLine, enrolmentFeeLine } from "@/patrons/display";
 import {
   editPageState,
   formValuesOfRecord,
@@ -63,6 +63,7 @@ import {
 } from "@/patrons/patronApi";
 import { patronLabels } from "@/patrons/labels";
 import {
+  patronAddedWarning,
   portraitNotSavedTitle,
   readPatronAdded,
   uploadAgainText,
@@ -153,29 +154,27 @@ export function PatronPage() {
 
 /** The panel "Patron added", which shows only when the page was reached from a successful add. */
 function PatronAddedPanel({ added }: { added: PatronAdded }) {
-  const notConfirmed = added.enrolmentFeePayment === "not_confirmed";
+  const warning = patronAddedWarning(added);
   const deposit = depositLine(added.deposit);
 
   return (
     <Alert
       role="status"
-      variant={notConfirmed ? "warning" : "success"}
+      variant={warning === undefined ? "success" : "warning"}
       className="max-w-2xl"
     >
-      {notConfirmed ? (
-        <TriangleAlertIcon aria-hidden="true" />
-      ) : (
+      {warning === undefined ? (
         <CircleCheckIcon aria-hidden="true" />
+      ) : (
+        <TriangleAlertIcon aria-hidden="true" />
       )}
       <AlertTitle>Patron added</AlertTitle>
       <AlertDescription>
         {enrolmentFeeLine(added.enrolmentFee, added.enrolmentFeePayment)}
       </AlertDescription>
       {deposit !== undefined && <AlertDescription>{deposit}</AlertDescription>}
-      {notConfirmed && (
-        <AlertDescription className="text-warning">
-          {paymentNotConfirmedWarning}
-        </AlertDescription>
+      {warning !== undefined && (
+        <AlertDescription className="text-warning">{warning}</AlertDescription>
       )}
     </Alert>
   );
@@ -206,7 +205,7 @@ function PatronView({
   >();
   const [membershipLine, setMembershipLine] = useState<string | undefined>();
   const loans = usePatronLoans(id);
-  // Bumped after a payment or a waiver, so that the patron is read again
+  // Bumped after an action of the Fines tab, so that the patron is read again
   // without clearing the card: the status depends on what the patron owes
   // (brief 030, rule 2).
   const [refresh, setRefresh] = useState(0);
@@ -392,6 +391,9 @@ function PatronView({
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Here and not on the Fines tab, which staff can leave while "Finish"
+          runs (brief 060, part 2, step 2). */}
+      {fines.finishing && <LeaveGuard question={leaveWhileFinishingQuestion} />}
       <PageHeading icon={PatronIcon}>
         {patronTitle(ready ? record.record : undefined)}
       </PageHeading>
@@ -493,6 +495,9 @@ function PatronView({
           ready
             ? payerName(record.record.firstName, record.record.lastName)
             : payerName(undefined, undefined)
+        }
+        terminated={
+          ready ? record.record.status.state === "terminated" : undefined
         }
       >
         <BooksOnLoan
@@ -891,6 +896,7 @@ function PatronActions({
   renewals,
   fines,
   payer,
+  terminated,
   children,
 }: {
   patronId: string;
@@ -900,6 +906,8 @@ function PatronActions({
   renewals: Renewals;
   fines: ReturnType<typeof usePatronFines>;
   payer: string;
+  /** Undefined until the patron's record has arrived. */
+  terminated: boolean | undefined;
   children: ReactNode;
 }) {
   const baseId = useId();
@@ -937,7 +945,14 @@ function PatronActions({
       key: "fines",
       icon: FinesIcon,
       label: finesTabLabel(fines.fines),
-      panel: <FinesTab patronId={patronId} payer={payer} state={fines} />,
+      panel: (
+        <FinesTab
+          patronId={patronId}
+          payer={payer}
+          terminated={terminated}
+          state={fines}
+        />
+      ),
     },
     {
       key: "reservations",

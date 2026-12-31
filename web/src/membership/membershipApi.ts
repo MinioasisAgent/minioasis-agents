@@ -41,7 +41,7 @@ export function loadRenewalOptions(
 }
 
 /**
- * Sends the upgrade, with the amount and the expiration date that the dialog
+ * Sends the upgrade, with the amounts and the expiration date that the dialog
  * showed (brief 029, rule 4). Like every write that handles money, it takes
  * no abort signal, so that a request that Koha may already be working on
  * always runs to its end and the dialog can tell staff where it stopped.
@@ -105,8 +105,8 @@ export async function loadTerminationFacts(
 }
 
 /**
- * Terminates the patron, with the amount owed that the dialog showed (brief
- * 030, rule 7). It takes no abort signal, as `upgradeMembership`.
+ * Terminates the patron, with the amount owed and the deposit held that the
+ * dialog showed (brief 030, rule 7, and brief 060, part 3). It takes no abort signal, as `upgradeMembership`.
  */
 export function terminatePatron(
   id: string,

@@ -33,17 +33,20 @@ import { patronLabels } from "@/patrons/labels";
 import { loadPatron } from "@/patrons/patronApi";
 import type { RenewalOptions, UpgradeOptions } from "./answers";
 import {
+  answerWasLost,
   chooseRenewalLine,
   chooseUpgradeLine,
   firstRenewalChoice,
   leaveWhileRunningQuestion,
   renewalAnswerView,
   renewalLines,
+  renewalRequest,
   renewingLine,
   upgradeAnswerView,
   upgradeCalculationRows,
   upgradeChoiceLabel,
   upgradeCollectLines,
+  upgradeRequest,
   upgradeUnavailableLine,
   upgradingLine,
   type MembershipAnswerView,
@@ -71,8 +74,12 @@ export interface MembershipDialogProps {
    * a 409, or after a stop part-way.
    */
   onRecordRead: (next: EditPageState) => void;
-  /** Called after a write that may have changed what the patron owes. */
-  onFinesChanged: () => void;
+  /**
+   * Called after a write that may have changed the patron's account, with
+   * whether its answer was lost, and after a 409, which can tell staff to act
+   * on the Fines tab.
+   */
+  onFinesChanged: (answerLost: boolean) => void;
   /** After a success: the line above the summary card (step 5), and the patron as read again. */
   onDone: (line: string, next: EditPageState) => void;
 }
@@ -209,11 +216,12 @@ export function useMembershipWrite({
       setAnswer(view);
       if (view.reload) {
         reload();
+        onFinesChanged(false);
       }
       return;
     }
 
-    onFinesChanged();
+    onFinesChanged(answerWasLost(view));
     const patron = await loadPatron(patronId, signal);
     if (gone()) {
       return;
@@ -397,12 +405,8 @@ export function UpgradeDialog(props: MembershipDialogProps) {
     const { record } = choices;
     void write.run(async () =>
       upgradeAnswerView(
-        await upgradeMembership(patronId, {
-          patronTypeId: option.patronTypeId,
-          amount: option.amount,
-          expiryDate: record.expiryDate ?? "",
-        }),
-        option.patronTypeName,
+        await upgradeMembership(patronId, upgradeRequest(option, record)),
+        option,
       ),
     );
   }
@@ -520,11 +524,8 @@ export function RenewDialog(props: MembershipDialogProps) {
     const { record } = choices;
     void write.run(async () =>
       renewalAnswerView(
-        await renewMembership(patronId, {
-          patronTypeId: option.patronTypeId,
-          amount: option.fee,
-          expiryDate: record.expiryDate ?? "",
-        }),
+        await renewMembership(patronId, renewalRequest(option, record)),
+        option,
       ),
     );
   }

@@ -103,6 +103,7 @@ test("after an add whose portrait was not saved, the patron's page shows the pan
       enrolmentFee: 0,
       enrolmentFeePayment: "none",
       deposit: 0,
+      stoppedAt: null,
       portraitNotSaved: true,
     },
   });
@@ -118,6 +119,7 @@ test("after an add whose portrait was saved, or without one, no portrait panel s
       enrolmentFee: 0,
       enrolmentFeePayment: "none",
       deposit: 0,
+      stoppedAt: null,
       portraitNotSaved: false,
     },
   });
@@ -136,6 +138,7 @@ test("after a portrait was saved on the page, a reload shows Patron added withou
         enrolmentFee: 0,
         enrolmentFeePayment: "none",
         deposit: 0,
+        stoppedAt: null,
         portraitNotSaved: true,
       },
     }),

@@ -40,11 +40,11 @@ import { useHolds } from "@/lib/holds";
 import { useLoad, usePagedLoad } from "@/lib/useLoad";
 import { useWindowPageSize } from "@/lib/useWindowPageSize";
 import {
+  finishDeposit,
   loadCharges,
   loadCredits,
   loadPatronFines,
-  payFines,
-  waiveCharge,
+  sendConfirmedAction,
 } from "./fineApi";
 import {
   chargeRows,
@@ -52,18 +52,26 @@ import {
   checkWaiverReason,
   creditRows,
   creditsTotalLine,
+  depositDueLine,
+  depositHeldLine,
   finesAnswerView,
   finesSummary,
+  finishingLine,
+  finishOffered,
   formatAmount,
   notReturnedPart,
   paidAfterReturnLine,
   payableAmount,
   paymentQuestion,
+  settlementDifference,
+  settlementLabel,
+  settlementQuestion,
   unappliedCreditWarning,
+  unfinishedDepositWarning,
   waiverOffered,
   waiverQuestion,
   type ChargeRow,
-  type FinesAction,
+  type ConfirmedAction,
   type FinesAnswerView,
   type FinesState,
 } from "./fines";
@@ -73,14 +81,21 @@ import {
  * page so that the summary card, the tab label, and the tab share them, and
  * so that the minute after a failure (step 7) survives a change of tab.
  *
- * - `answered` takes the answer to a payment or waiver: it shows it, loads
+ * - `answered` takes the answer to an action of the tab: it shows it, loads
  *   the amounts and both tables again (steps 4 to 7), and after a failure
- *   hides "Pay" and "Waive" for one minute, then loads everything again.
+ *   hides every button of the tab that writes for one minute, then loads
+ *   everything again.
  * - `tables` changes each time both tables must start again at page 1.
- * - `changed` loads the amounts and both tables again, after an upgrade or
- *   a renewal of the membership wrote to the patron's account (brief 029).
+ * - `changed` loads the amounts and both tables again, after an action
+ *   elsewhere on the page wrote to the patron's account, such as a renewal of
+ *   the membership (brief 029). When the answer to that action was lost, Koha
+ *   may still be working on it, so the buttons are hidden for one minute as
+ *   after a failure of the tab (brief 060, part 5).
+ * - `finish` finishes a deposit movement (brief 060, part 2, step 2). It asks
+ *   no question, so staff can change the tab while it runs. `finishing`
+ *   therefore lives here, so that one press stays one request.
  *
- * `onAnswered` runs after each payment or waiver, so that the page can read
+ * `onAnswered` runs after each action of the tab, so that the page can read
  * the patron's status again, which depends on what the patron owes (brief
  * 030, rule 2).
  */
@@ -94,7 +109,9 @@ export function usePatronFines(
   held: boolean;
   tables: number;
   answered: (view: FinesAnswerView) => void;
-  changed: () => void;
+  changed: (answerLost?: boolean) => void;
+  finishing: boolean;
+  finish: () => Promise<void>;
 } {
   const load = useCallback(
     (signal: AbortSignal) => loadPatronFines(patronId, signal),
@@ -104,6 +121,9 @@ export function usePatronFines(
   const [answer, setAnswer] = useState<FinesAnswerView | undefined>();
   const holds = useHolds<"fines">();
   const [tables, setTables] = useState(0);
+  const [finishing, setFinishing] = useState(false);
+  // Set at once, so that one press is one request (FE-007).
+  const finishingNow = useRef(false);
 
   function reloadAll() {
     reload();
@@ -119,6 +139,25 @@ export function usePatronFines(
     }
   }
 
+  function changed(answerLost = false) {
+    reloadAll();
+    if (answerLost) {
+      holds.hold("fines", reloadAll);
+    }
+  }
+
+  async function finish() {
+    if (finishingNow.current) {
+      return;
+    }
+    finishingNow.current = true;
+    setFinishing(true);
+    const outcome = await finishDeposit(patronId);
+    finishingNow.current = false;
+    setFinishing(false);
+    answered(finesAnswerView({ kind: "completion" }, outcome));
+  }
+
   return {
     fines,
     reload,
@@ -126,7 +165,9 @@ export function usePatronFines(
     held: holds.held.has("fines"),
     tables,
     answered,
-    changed: reloadAll,
+    changed,
+    finishing,
+    finish,
   };
 }
 
@@ -149,21 +190,25 @@ export function finesSummaryRows(fines: FinesState): [string, ReactNode][] {
 const chargeRowHeight = 32 + 2 * 6 + 1;
 
 /**
- * The Fines tab (brief 022, part 2, steps 3 to 13). `payer` is the name in
- * the dialog "Take payment".
+ * The Fines tab (brief 022, part 2, steps 3 to 13, and brief 060, part 2,
+ * steps 2 to 4). `payer` is the name in the dialogs "Take payment", "Collect
+ * deposit", and "Hand back deposit". `terminated` is undefined until the
+ * patron's record has arrived.
  */
 export function FinesTab({
   patronId,
   payer,
+  terminated,
   state,
 }: {
   patronId: string;
   payer: string;
+  terminated: boolean | undefined;
   state: ReturnType<typeof usePatronFines>;
 }) {
   const { fines, held, answer, tables } = state;
   const [confirming, setConfirming] = useState<
-    { action: FinesAction; title: string; question: string } | undefined
+    { action: ConfirmedAction; title: string; question: string } | undefined
   >();
   const [running, setRunning] = useState(false);
   // Set at once, so that one press is one request (FE-007).
@@ -182,8 +227,11 @@ export function FinesTab({
   const warning = unappliedCreditWarning(fines);
   const summary = finesSummary(fines);
   const afterReturn = paidAfterReturnLine(fines);
+  const unfinished = unfinishedDepositWarning(fines);
+  const depositDue = depositDueLine(fines, terminated);
+  const difference = settlementDifference(fines, held, terminated);
 
-  /** `reason` is the trimmed reason of a waiver; a payment has none. */
+  /** `reason` is the trimmed reason of a waiver; the other actions have none. */
   async function confirm(reason: string) {
     if (runningNow.current || confirming === undefined) {
       return;
@@ -191,10 +239,7 @@ export function FinesTab({
     runningNow.current = true;
     setRunning(true);
     const { action } = confirming;
-    const outcome =
-      action.kind === "payment"
-        ? await payFines(patronId, action.amount)
-        : await waiveCharge(patronId, action.chargeId, reason);
+    const outcome = await sendConfirmedAction(patronId, action, reason);
     runningNow.current = false;
     setRunning(false);
     setConfirming(undefined);
@@ -229,6 +274,29 @@ export function FinesTab({
               <AlertTitle>{warning}</AlertTitle>
             </Alert>
           )}
+          {/* "Finish" stands below the warning, not in it, so that it stays
+              when staff close the warning. */}
+          {unfinished !== undefined && (
+            <div className="flex flex-col items-start gap-2">
+              <Alert
+                role="status"
+                variant="warning"
+                className="max-w-2xl"
+                message={unfinished}
+              >
+                <TriangleAlertIcon aria-hidden="true" />
+                <AlertTitle>{unfinished}</AlertTitle>
+              </Alert>
+              <div className="flex items-center gap-4">
+                {finishOffered(fines, held) && (
+                  <Button onClick={() => void state.finish()}>Finish</Button>
+                )}
+                <p role="status" className="text-small text-muted-foreground">
+                  {state.finishing ? finishingLine : ""}
+                </p>
+              </div>
+            </div>
+          )}
           <div className="flex min-h-9 items-center gap-4">
             <p className="text-card-title tabular-nums">
               Owes: {summary.owes}
@@ -249,6 +317,23 @@ export function FinesTab({
             )}
             {afterReturn !== undefined && (
               <p className="text-body text-muted-foreground">{afterReturn}</p>
+            )}
+          </div>
+          <div className="flex min-h-9 items-center gap-4 text-body tabular-nums">
+            <p>{depositHeldLine(fines)}</p>
+            {depositDue !== undefined && <p>{depositDue}</p>}
+            {difference !== undefined && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setConfirming({
+                    action: { kind: "settlement", difference },
+                    ...settlementQuestion(difference, payer),
+                  });
+                }}
+              >
+                {settlementLabel(difference)}
+              </Button>
             )}
           </div>
         </div>
@@ -289,8 +374,8 @@ export function FinesTab({
 }
 
 /**
- * The line after a payment or waiver (steps 4 to 7). It stays while staff
- * pay or waive again, so each answer is a new message (brief 040, step 5).
+ * The line after an action of the tab (steps 4 to 7). It stays while staff
+ * act again, so each answer is a new message (brief 040, step 5).
  */
 function AnswerPanel({ answer }: { answer: FinesAnswerView }) {
   switch (answer.kind) {
@@ -318,11 +403,13 @@ function AnswerPanel({ answer }: { answer: FinesAnswerView }) {
 }
 
 /**
- * The dialogs "Take payment" and "Waive charge" (steps 3 and 5). Staff give
- * the reason of a waiver and confirm it by typing "confirm" (brief 014, part
- * 2, step 7); a payment keeps the plain question. `onConfirm` gets the
- * trimmed reason, which is empty for a payment. While the request runs, the dialog says what is
- * happening, cannot be closed, and ignores a further press (FE-007).
+ * The dialogs "Take payment" and "Waive charge" (steps 3 and 5), and
+ * "Collect deposit" and "Hand back deposit" (brief 060, part 2, step 2).
+ * Staff give the reason of a waiver and confirm it by typing "confirm" (brief
+ * 014, part 2, step 7); the others keep the plain question. `onConfirm` gets
+ * the trimmed reason, which is empty for the others. While the request runs,
+ * the dialog says what is happening, cannot be closed, and ignores a further
+ * press (FE-007).
  */
 export function ConfirmDialog({
   title,
@@ -334,14 +421,14 @@ export function ConfirmDialog({
 }: {
   title: string;
   question: string;
-  kind: FinesAction["kind"];
+  kind: ConfirmedAction["kind"];
   running: boolean;
   onConfirm: (reason: string) => void;
   onCancel: () => void;
 }) {
   const status = (
     <p role="status" className="text-small text-muted-foreground">
-      {running ? (kind === "payment" ? "Recording…" : "Waiving…") : ""}
+      {running ? (kind === "waiver" ? "Waiving…" : "Recording…") : ""}
     </p>
   );
   return (
@@ -356,7 +443,7 @@ export function ConfirmDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle icon={kind === "payment" ? PaymentIcon : WaiverIcon}>
+          <DialogTitle icon={kind === "waiver" ? WaiverIcon : PaymentIcon}>
             {title}
           </DialogTitle>
           <DialogDescription>{question}</DialogDescription>
@@ -374,7 +461,7 @@ export function ConfirmDialog({
                 onConfirm("");
               }}
             >
-              Record payment
+              {kind === "payment" ? "Record payment" : "Record"}
             </Button>
           </DialogFooter>
         )}
@@ -516,6 +603,7 @@ const chargeColumns: TableColumn[] = [
   { key: "date", header: "Date" },
   { key: "charge", header: "Charge" },
   { key: "book", header: "Book" },
+  { key: "note", header: "Note" },
   { key: "checkedOut", header: "Checked out" },
   { key: "due", header: "Due" },
   { key: "checkedIn", header: "Checked in" },
@@ -525,8 +613,8 @@ const chargeColumns: TableColumn[] = [
 ];
 
 /**
- * "Charges" (steps 5 and 8). The fine of a book still on loan has no "Waive"
- * (brief 037, part 2, step 4).
+ * "Charges" (steps 5 and 8). `waivable` says whether "Waive" shows at all, and
+ * `ChargeRow.waivable` which charges have it.
  */
 function ChargesSection({
   patronId,
@@ -580,6 +668,7 @@ function ChargesSection({
                 <TableCell>
                   <LinkedText cell={row.book} />
                 </TableCell>
+                <TableCell>{row.note}</TableCell>
                 <TableCell className="tabular-nums">{row.checkedOut}</TableCell>
                 <TableCell className="tabular-nums">{row.due}</TableCell>
                 <TableCell className="tabular-nums">{row.checkedIn}</TableCell>
@@ -590,7 +679,7 @@ function ChargesSection({
                   {row.owed}
                 </TableCell>
                 <TableCell>
-                  {row.owing && waivable && !row.stillOnLoan && (
+                  {waivable && row.waivable && (
                     <Button
                       variant="outline"
                       size="sm"

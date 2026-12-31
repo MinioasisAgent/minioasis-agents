@@ -11,6 +11,7 @@ import {
 } from "@/components/ColourIcons";
 import type { PatronDetailsValues, PatronField } from "@/patrons/addPatronForm";
 import type { PatronRecord } from "@/patrons/answers";
+import { depositNotCollectedWarning } from "@/patrons/display";
 import { formValuesOfRecord } from "@/patrons/editPatron";
 import { PatronDetailsFields } from "@/patrons/PatronDetails";
 import { PatronPage } from "./PatronPage";
@@ -57,11 +58,11 @@ const record: PatronRecord = {
   lastModified: "2026-12-12T09:41:27+08:00",
 };
 
-function firstRender() {
+function firstRender(state?: unknown) {
   return renderToStaticMarkup(
     createElement(
       MemoryRouter,
-      { initialEntries: ["/patrons/42"] },
+      { initialEntries: [{ pathname: "/patrons/42", state }] },
       createElement(
         Routes,
         null,
@@ -145,6 +146,24 @@ test("before the record arrives, the summary card shows its labels without value
   expect(
     openingTags(html, "input").filter((tag) => !tag.includes("hidden")),
   ).toHaveLength(1);
+});
+
+test("after an add whose deposit could not be recorded, the panel shows only the text of brief 060, part 5, as its warning", () => {
+  const html = firstRender({
+    patronAdded: {
+      enrolmentFee: 30,
+      enrolmentFeePayment: "not_confirmed",
+      deposit: 50,
+      stoppedAt: "deposit",
+      portraitNotSaved: false,
+    },
+  });
+
+  expect(html).toContain(">Patron added<");
+  expect(html).toContain(">Enrolment fee: 30.00<");
+  expect(html).toContain(">Deposit: 50.00, collected.<");
+  expect(html).toContain(`>${depositNotCollectedWarning}<`);
+  expect(html).not.toContain("could not be confirmed");
 });
 
 test("the page has no Edit link, and only the barcode is a form (brief 017, steps 3 and 12)", () => {

@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import {
   dash,
   depositLine,
+  depositNotCollectedWarning,
+  depositNotHandedBackWarning,
   enrolmentFeeLine,
   formatCardNumber,
   formatFee,
@@ -81,6 +83,10 @@ describe("the enrolment fee", () => {
     expect(enrolmentFeeLine(0, "none")).toBe("Enrolment fee: 0.00");
   });
 
+  test("a fee of 0 is not recorded as paid when the payment was for the deposit alone (brief 060, rule 2)", () => {
+    expect(enrolmentFeeLine(0, "recorded")).toBe("Enrolment fee: 0.00");
+  });
+
   test("a payment that was not confirmed shows the fee alone", () => {
     expect(enrolmentFeeLine(30, "not_confirmed")).toBe("Enrolment fee: 30.00");
   });
@@ -92,6 +98,15 @@ describe("sumOfAmounts", () => {
     expect(sumOfAmounts(50, -12.35)).toBe(37.65);
     expect(sumOfAmounts(0.1, 0.2, 0.3)).toBe(0.6);
   });
+});
+
+test("the two texts of brief 060, part 5, for a deposit that could not be recorded", () => {
+  expect(depositNotCollectedWarning).toBe(
+    "The deposit could not be recorded. On the Fines tab, press Pay for what is owed, then Collect if the tab still shows it.",
+  );
+  expect(depositNotHandedBackWarning).toBe(
+    "The deposit could not be recorded. Open the Fines tab. If it shows Finish, press Finish; if it shows Hand back, press Hand back.",
+  );
 });
 
 describe("depositLine (brief 030, part 2, step 2)", () => {
