@@ -3,7 +3,7 @@
 
 # 060 — Record every deposit movement
 
-- **Status:** approved
+- **Status:** built
 - **Size:** risky. The feature records money in Koha, and most actions make several writes that can stop half-way.
 - **Changes data in Koha:** yes
 - **Related briefs:** 003 (add patron), 022 and 037 (the Fines tab), 029 (upgrade and renewal), 030 (deposit and termination), and 038 (the bot's notices). This brief replaces brief 030, decision 2, the last sentence of its decision 9, and the last sentence of its rule 9. The build edits the affected sentences of these briefs in place.
