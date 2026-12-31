@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-31
+- **Last Updated:** 2026-12-28
 
 # Koha configuration
 
@@ -63,12 +63,6 @@ Search for each name at `/cgi-bin/koha/admin/preferences.pl`.
 - `CataloguingLog`, `IssueLog`, and `ReturnLog` → Log (default). The page "History" shows these logs.
 - `RenewalLog` → Log. The page "History" shows renewals.
 
-**Money records (brief 060)**
-
-- `FinesLog` and `BorrowersLog` → Log. Koha's log then keeps a second copy of every money entry and of every change to a patron.
-- Payments and charges → never void, cancel, or edit them in Koha, and never schedule `cleanup_database.pl` with `--fees` or `--logs`. The entries are the library's permanent record.
-- A patron who has money entries → terminate them in Minioasis, and do not delete them in Koha. A deletion separates the entries from the patron.
-
 ## 3. Circulation and fine rules
 
 Go to `/cgi-bin/koha/admin/smart-rules.pl`. Leave every field blank, apart from these:
@@ -96,8 +90,6 @@ Optional: a fine grace period and a hard due date in the default rule apply to e
 
 - The library, at `/cgi-bin/koha/admin/branches.pl` → the library that `MINIOASIS_KOHA_LIBRARY_ID` names, which is also the service account's library, with "Pickup location" set to "Yes". New patrons, copies, payments, and pickups all belong to it.
 - Debit types, at `/cgi-bin/koha/admin/debit_types.pl` → add the code `UPGRADE` with the description "Membership upgrade fee". Minioasis charges an upgrade with it.
-- Debit types for the deposit (brief 060), on the same page → add `DEPOSIT` "Deposit collected", `DEPOSIT_OUT` "Deposit handed back", `DONATION` "Donation from the deposit", and `DEPOSIT_KEPT` "Deposit kept". Create them before brief 060 runs against this Koha.
-- Credit types for the deposit (brief 060), at `/cgi-bin/koha/admin/credit_types.pl` → add `FROM_DEPOSIT` "Taken from the deposit" and `DEPOSIT_OPENING` "Deposit held at opening", also before brief 060 runs.
 - Item types, at `/cgi-bin/koha/admin/itemtypes.pl` → one for each material type, such as Book and Magazine. Include the code `JOURNAL` with the description "Journal". Staff choose a title's material type from them, and Minioasis cannot add one.
 - Koha to MARC mapping, at `/cgi-bin/koha/admin/koha2marclinks.pl`, default framework:
   - `biblioitems.collectiontitle` → `690 $a`. Without it, the search by tag finds nothing.
