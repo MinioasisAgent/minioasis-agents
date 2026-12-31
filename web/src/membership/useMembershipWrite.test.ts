@@ -26,7 +26,7 @@ vi.mock("@/patrons/patronApi", () => ({
     Promise.resolve({ ok: false, failure: { kind: "no-answer" } }),
 }));
 
-const onFinesChanged = vi.fn();
+const changed = vi.fn();
 const reload = vi.fn();
 
 beforeEach(() => {
@@ -41,7 +41,7 @@ async function write(view: MembershipAnswerView) {
         patronId: "42",
         patronTypes: [],
         onRecordRead: () => undefined,
-        onFinesChanged,
+        fines: { changed },
         onDone: () => undefined,
         reload,
       }),
@@ -111,13 +111,13 @@ test.each<[string, MembershipAnswerView]>([
 ])("%s hides the buttons of the Fines tab", async (_, view) => {
   await write(view);
 
-  expect(onFinesChanged.mock.calls).toEqual([[true]]);
+  expect(changed.mock.calls).toEqual([[true]]);
 });
 
 test("an action that finished only loads the amounts again", async () => {
   await write(upgrade(null));
 
-  expect(onFinesChanged.mock.calls).toEqual([[false]]);
+  expect(changed.mock.calls).toEqual([[false]]);
 });
 
 test("a 409 reads the dialog's data and the amounts again, because it can tell staff to act on the Fines tab", async () => {
@@ -130,5 +130,5 @@ test("a 409 reads the dialog's data and the amounts again, because it can tell s
   await write(upgradeAnswerView({ ok: false, failure }, gold));
 
   expect(reload).toHaveBeenCalledTimes(1);
-  expect(onFinesChanged.mock.calls).toEqual([[false]]);
+  expect(changed.mock.calls).toEqual([[false]]);
 });

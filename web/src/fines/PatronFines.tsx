@@ -115,7 +115,7 @@ export function usePatronFines(
   held: boolean;
   tables: number;
   answered: (view: FinesAnswerView) => void;
-  changed: (stopped?: boolean) => void;
+  changed: (stopped: boolean) => void;
   finishing: boolean;
   finish: () => Promise<void>;
 } {
@@ -145,7 +145,7 @@ export function usePatronFines(
     }
   }
 
-  function changed(stopped = false) {
+  function changed(stopped: boolean) {
     reloadAll();
     if (stopped) {
       setAnswer(undefined);

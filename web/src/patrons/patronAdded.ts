@@ -30,7 +30,6 @@ interface PatronAddedState {
 export function patronAddedState(
   patron: AddedPatron,
   portraitNotSaved: boolean,
-  addedAt: number,
 ): PatronAddedState {
   return {
     patronAdded: {
@@ -38,7 +37,7 @@ export function patronAddedState(
       enrolmentFeePayment: patron.enrolmentFeePayment,
       deposit: patron.deposit,
       stoppedAt: patron.stoppedAt,
-      addedAt,
+      addedAt: Date.now(),
       portraitNotSaved,
     },
   };
