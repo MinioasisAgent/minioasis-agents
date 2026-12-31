@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-28
+- **Last Updated:** 2026-12-31
 
 # 029 — Upgrade and renew a membership
 
@@ -7,7 +7,7 @@
 - **Size:** risky. Each action handles money and makes up to three writes to Koha, and it can stop between them.
 - **Changes data in Koha:** yes
 - **Changed on 2026-12-28:** the credit of an upgrade uses the fee that the patron paid, which Minioasis keeps in the patron attribute `TERM_FEE` (part 3, rules 3 and 11; decision 8; part 5). Built on 2026-12-28.
-- **Related:** brief 028 (membership lengths, `MINIOASIS_TIME_ZONE`, and the edit that keeps patron attributes), brief 022 (the Fines tab, whose Pay and Waive repair a half-finished action), brief 003 (how the enrolment fee is recorded as paid), briefs 017, 020, and 024 (the summary card, which gains two buttons and a row), and brief 030 (the deposit, which this brief does not handle).
+- **Related:** brief 028 (membership lengths, `MINIOASIS_TIME_ZONE`, and the edit that keeps patron attributes), brief 022 (the Fines tab, whose Pay and Waive repair a half-finished action), brief 003 (how the enrolment fee is recorded as paid), briefs 017, 020, and 024 (the summary card, which gains two buttons and a row), brief 030 (the deposit), and brief 060 (how the deposit difference of an upgrade or a renewal is recorded).
 
 ## 1. Goal
 
@@ -44,14 +44,14 @@ Staff can upgrade a patron's membership during its term, paying only the differe
 | GET | `/api/v1/patrons/{id}/membership/renewal-options` | `listRenewalOptions` | 200 with the type of the last booked term, and for each usable type: start, end, fee, and whether the type changes at once or on the start date |
 | POST | `/api/v1/patrons/{id}/membership/renewal` | `renewMembership` | 200 with the new expiration date, the booked type and date if any, the fee, the payment state, and the step at which it stopped |
 
-Both POST requests hold `patronTypeId`, `amount`, and `expiryDate`: the amount and the current expiration date that the dialog showed. The payment state is `none` (the amount is 0), `recorded`, or `not_confirmed`, as in brief 003. `PatronRecord` gains `nextPatronTypeId` and `nextPatronTypeFrom`, both `null` when no change is booked.
+Both POST requests hold `patronTypeId`, `amount`, `depositDifference`, and `expiryDate`: the amount, the deposit difference (brief 060), and the current expiration date that the dialog showed. The payment state is `none` (the amount is 0), `recorded`, or `not_confirmed`, as in brief 003. `PatronRecord` gains `nextPatronTypeId` and `nextPatronTypeFrom`, both `null` when no change is booked.
 
 | Case | Status | Code | Title / detail |
 | --- | --- | --- | --- |
 | The type is not an upgrade for this patron | 409 | `membership.not_an_upgrade` | "Not an upgrade" / "Choose a dearer type of the same length, or a yearly type for a monthly membership." |
 | The membership has expired (upgrade only) | 409 | `membership.expired` | "Membership expired" / "The membership has expired. Use Renew membership." |
 | Another type is booked (rule 8) | 409 | `membership.type_booked` | "Another type is booked" / "{type} is booked from {date}." |
-| The amount or the expiration date differs (rule 4) | 409 | `membership.changed` | "The membership has changed" / "The membership has changed. Check the new calculation." |
+| The amount, the deposit difference, or the expiration date differs (rule 4) | 409 | `membership.changed` | "The membership has changed" / "The membership has changed. Check the new calculation." |
 | The body is not valid | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | The credit is larger than the new fee | 409 | `membership.credit_exceeds_fee` | "Upgrade not possible" / "The credit is larger than the fee of the new type." |
 | An unknown type, or one that is not usable | 400 | `patrons.invalid_patron_type`, `patrons.unusable_membership_length` | As in briefs 003 and 028 |
@@ -63,10 +63,10 @@ Both POST requests hold `patronTypeId`, `amount`, and `expiryDate`: the amount a
 1. **What counts as an upgrade.** The new type has the same length as the current one and a higher enrolment fee today, or the current type is 1 month and the new type is 1 year. No other change is possible during a term.
 2. **Days left** are the days from today to the expiration date, both included. Today is the date of brief 028.
 3. **The credit** is the fee paid (rule 11) × days left ÷ the current length in days (30 or 365). For the same length, the amount is the new fee × days left ÷ the length, minus the credit, and the expiration date is unchanged. From 1 month to 1 year, the amount is the new fee minus the credit, and the expiration date becomes today plus 364 days. Each line is rounded to two decimal places, half away from zero, and the amount is the difference of the rounded lines.
-4. **The guard.** A POST whose `amount` differs from the calculation in cents, or whose `expiryDate` differs from Koha's, answers `membership.changed` and writes nothing. The date also stops a renewal that is repeated after a lost answer, because the first renewal changed it.
-5. **The upgrade writes in this order:** a debit of the amount with the debit type `UPGRADE`; `PUT /patrons/{id}` with the new `category_id` and, from 1 month to 1 year, the new `expiry_date`; then a `PAYMENT` credit for that debit. An amount of 0 skips the debit and the payment.
+4. **The guard.** A POST whose `amount` or `depositDifference` differs from the calculation in cents, or whose `expiryDate` differs from Koha's, answers `membership.changed` and writes nothing. The date also stops a renewal that is repeated after a lost answer, because the first renewal changed it.
+5. **The upgrade writes in this order:** a debit of the amount with the debit type `UPGRADE`; `PUT /patrons/{id}` with the new `category_id` and, from 1 month to 1 year, the new `expiry_date`; for a higher deposit, the `DEPOSIT` debit; then one `PAYMENT` credit for these debits; and last, for a lower deposit, the two writes that hand back the difference (brief 060, rules 2 to 4). An amount of 0 skips its debit, and the payment is skipped when there is no debit to pay.
 6. **A renewal's term** starts on the day after the expiration date, or today when the membership has expired. It lasts the chosen type's length, with both ends included (brief 028). The fee is the chosen type's whole enrolment fee.
-7. **The renewal writes in this order:** a debit of the fee with Koha's debit type `ACCOUNT_RENEW`; when a booked type is needed (rule 8), the attribute `NEXT_TYPE` with the value "{type code} {start date as YYYY-MM-DD}"; `PUT /patrons/{id}` with the new `expiry_date`, `date_renewed` set to today, and, for an expired membership, the new `category_id`; then a `PAYMENT` credit for the debit. A fee of 0 skips the debit and the payment.
+7. **The renewal writes in this order:** a debit of the fee with Koha's debit type `ACCOUNT_RENEW`; when a booked type is needed (rule 8), the attribute `NEXT_TYPE` with the value "{type code} {start date as YYYY-MM-DD}"; `PUT /patrons/{id}` with the new `expiry_date`, `date_renewed` set to today, and, for an expired membership, the new `category_id`; for a higher deposit, the `DEPOSIT` debit; then one `PAYMENT` credit for these debits; and last, for a lower deposit, the two writes that hand back the difference (brief 060, rules 2 to 4). A fee of 0 skips its debit, and the payment is skipped when there is no debit to pay.
 8. **Booked types.** A renewal of an unexpired membership with a different type books that type from the start of the new term, and the current type stays until then. Only one booked type can exist. While one is booked, a renewal must use the booked type (`membership.type_booked`), and an upgrade is refused (`membership.type_booked`).
 9. **Switching to a booked type.** `getPatron` checks `NEXT_TYPE`. When its date is today or earlier, it writes the new `category_id` with `PUT /patrons/{id}` and then deletes the attribute. `getPatron` therefore writes to Koha. If either write fails, it still answers with the record as Koha holds it, logs the failure, and tries again on the next read.
 10. A POST for a patron whose record cannot be read answers as `getPatron` does (`patrons.not_found`, or the Koha error of brief 001).
@@ -93,6 +93,7 @@ Each Koha write has the deadline of brief 001. After a write fails or times out,
 | The first write | The error text of brief 001, and "Reload the page and look at the Fines tab before you try again. If the charge "{kind}" is there, Koha recorded it: waive it first." | Check, then try again. |
 | The type or the expiration date, or `NEXT_TYPE` | "The fee was charged, but the {upgrade or renewal} was not saved. Waive the charge "{kind}" on the Fines tab, then try again." | Waive, then try again. If Koha saved the change despite the failure, the patron's page shows it after a reload, and staff only waive. |
 | The payment | "The {upgrade or renewal} was saved, but the payment could not be recorded. Use Pay on the Fines tab." | Pay on the Fines tab. |
+| The deposit | The texts of brief 060, part 5 | As brief 060, part 5, says. |
 
 A renewal that stopped after `NEXT_TYPE` was written has booked the type without extending the membership. A repeated renewal with the same type is allowed by rule 8, and it extends the membership. A failed save of `TERM_FEE` (rule 11) is not shown to staff, because the charge, the change, and the payment are complete; the next upgrade then credits today's fee or the fee of the earlier term (decision 8). The notice of brief 038 is still sent. **Order of deployment:** the attribute type `TERM_FEE` must exist in a Koha before this change runs against it, and in the test Koha before the build's checks run. Without it, Koha refuses every `addPatron` with 400 `invalid_attribute_type`, and nothing is written. Staff never see the Koha error itself, as brief 001 requires.
 

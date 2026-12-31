@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Add a library patron
-         * @description Brief 003. Creates one patron record in Koha, with a card number that Koha generates, and records the payment of the enrolment fee when the patron type has one. Each of the two requests is sent to Koha one time and is never repeated (brief 003, part 8).
+         * @description Brief 003. Creates one patron record in Koha, with a card number that Koha generates, and records the enrolment fee and the deposit of the patron type (brief 060, rule 2): a DEPOSIT debit when the type has a deposit, and then one PAYMENT for that debit and for the enrolment fee's debit, which Koha creates. Each write is sent to Koha one time and is never repeated (brief 003, part 8).
          */
         post: operations["addPatron"];
         delete?: never;
@@ -913,7 +913,7 @@ export interface paths {
         };
         /**
          * Show what a patron owes
-         * @description Briefs 022 and 037. Reads the patron and the patron's account from Koha. Minioasis calculates no fine (brief 037, rule 1). Writes nothing.
+         * @description Briefs 022 and 037. Reads the patron and the patron's account from Koha, with the entries that give the deposit held (brief 060, rule 1). Minioasis calculates no fine (brief 037, rule 1). Writes nothing.
          */
         get: operations["getPatronFines"];
         put?: never;
@@ -975,7 +975,7 @@ export interface paths {
         put?: never;
         /**
          * Record payment of every charge that can be paid now
-         * @description Brief 022, rules 3 and 6, and brief 037, rule 5. Reads the patron's owed debits immediately before the write, keeps those that are not still on loan (brief 037, rule 2), and compares their total with the amount sent, in cents. Then sends exactly one PAYMENT credit for that total, whose account_lines_ids list exactly those debits, so that Koha sets it against them only. The fine of a book still on loan stays owed. Repeating the request after a lost answer is safe: the amount no longer matches, so the backend answers 409 and writes nothing.
+         * @description Brief 022, rules 3 and 6, and brief 037, rule 5. Reads the patron's owed debits immediately before the write, keeps those that are not still on loan (brief 037, rule 2) and are not DEPOSIT_OUT, DONATION, or DEPOSIT_KEPT (brief 060, rule 8), and compares their total with the amount sent, in cents. Then sends exactly one PAYMENT credit for that total, whose account_lines_ids list exactly those debits, so that Koha sets it against them only. The fine of a book still on loan stays owed. Repeating the request after a lost answer is safe: the amount no longer matches, so the backend answers 409 and writes nothing.
          */
         post: operations["payFines"];
         delete?: never;
@@ -998,6 +998,46 @@ export interface paths {
          * @description Brief 022, rules 3, 5, and 6, and brief 037, rule 3. Reads the account and the charge, refuses the charge when it is still on loan (brief 037, rule 2), then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only, with the reason as Koha's note of the credit. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.
          */
         post: operations["waiveCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/deposit/settlement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Collect or hand back the deposit difference
+         * @description Brief 060, rules 1 to 3. Compares difference with the deposit due minus the deposit held, in cents, both read from Koha immediately before the write. Above 0, it records a DEPOSIT debit and then a PAYMENT credit for it. Below 0, it records a DEPOSIT_OUT debit and then a FROM_DEPOSIT credit for it. After a write fails, no further write is made, and the answer is the Koha error of brief 001. Sends no notice.
+         */
+        post: operations["settleDeposit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/deposit/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a deposit movement that stopped half-way
+         * @description Brief 060, rule 7. Takes no body. Adds only the entries that are missing: for a terminated patron the debits of rule 5 that are not outstanding and the FROM_DEPOSIT credit, and for another patron the FROM_DEPOSIT credit for the outstanding DEPOSIT_OUT debit. It never records a PAYMENT. After a write fails, no further write is made, and the answer is the Koha error of brief 001. Sends no notice.
+         */
+        post: operations["finishDeposit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1139,7 +1179,7 @@ export interface paths {
         put?: never;
         /**
          * Upgrade a patron's membership
-         * @description Brief 029, rules 1 to 5. Writes a debit of type UPGRADE, the new category, and a PAYMENT credit, in this order. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
+         * @description Brief 029, rules 1 to 5, and brief 060, rule 4. Writes a debit of type UPGRADE with its calculation as the note, the new category, a DEPOSIT debit for a higher deposit, a PAYMENT credit for both debits, and, for a lower deposit, a DEPOSIT_OUT debit with its FROM_DEPOSIT credit, in this order. An amount of 0 skips its debit. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
          */
         post: operations["upgradeMembership"];
         delete?: never;
@@ -1179,7 +1219,7 @@ export interface paths {
         put?: never;
         /**
          * Renew a patron's membership
-         * @description Brief 029, rules 6 to 8. Writes a debit of type ACCOUNT_RENEW, NEXT_TYPE when a type is booked, the patron record, and a PAYMENT credit, in this order. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
+         * @description Brief 029, rules 6 to 8, and brief 060, rule 4. Writes a debit of type ACCOUNT_RENEW, NEXT_TYPE when a type is booked, the patron record, the deletion of TERMINATED for a rejoining patron, a DEPOSIT debit for a higher deposit, a PAYMENT credit for both debits, and, for a lower deposit, a DEPOSIT_OUT debit with its FROM_DEPOSIT credit, in this order. An amount of 0 skips its debit. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
          */
         post: operations["renewMembership"];
         delete?: never;
@@ -1199,7 +1239,7 @@ export interface paths {
         put?: never;
         /**
          * Terminate a patron
-         * @description Brief 030, rules 6 and 7. Refused while the patron has a loan or a reservation. Adds the attribute TERMINATED, then, for deposit_withdrawn or deposit_donated and an amount owed above 0, records a PAYMENT credit of the whole amount owed. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
+         * @description Brief 030, rules 6 and 7. Refused while the patron has a loan or a reservation. Adds the attribute TERMINATED, and then moves the whole deposit held as brief 060, rule 5, says: the DONATION, DEPOSIT_OUT, or DEPOSIT_KEPT debits, a FROM_DEPOSIT credit, and, for deposit_withdrawn or deposit_donated, a PAYMENT credit of what the patron owes above the deposit held. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
          */
         post: operations["terminatePatron"];
         delete?: never;
@@ -1296,12 +1336,17 @@ export interface components {
             /** @description The enrolment fee of the patron type, which Koha charges to the new patron. 0 when the type has none. */
             enrolmentFee: number;
             /**
-             * @description The state of the payment of the enrolment fee (brief 003, part 3). none: the fee is 0, and no payment was sent. recorded: Koha confirmed the payment. not_confirmed: the payment failed or its outcome is unknown, and Koha may hold the fee as owed.
+             * @description The state of the one payment of the enrolment fee and the deposit (brief 003, part 3; brief 060, rule 2). none: the fee and the deposit are both 0, and no payment was sent. recorded: Koha confirmed the payment. not_confirmed: the payment was not sent because an earlier write failed, or it failed, or its outcome is unknown, and Koha may hold the fee and the deposit as owed.
              * @enum {string}
              */
             enrolmentFeePayment: "none" | "recorded" | "not_confirmed";
-            /** @description The deposit of the patron type, which staff collect (brief 030, step 2). Minioasis does not record it in Koha. */
+            /** @description The deposit of the patron type, which staff collect (brief 030, step 2). Minioasis records it in Koha (brief 060, rule 2). */
             deposit: number;
+            /**
+             * @description The step at which the recording of the money stopped after Koha created the patron (brief 060, part 5), or null when it finished. deposit: the DEPOSIT debit failed, and no payment was sent. payment: the payment failed, or could not be sent.
+             * @enum {unknown}
+             */
+            stoppedAt: "deposit" | "payment" | null;
         };
         /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each value after enrolmentFee, except fineStopsAtPrice and fineStopsAtPriceToSet, is null when Koha holds no usable value for it. */
         PatronType: {
@@ -2064,14 +2109,31 @@ export interface components {
             /** @description true when the record holds the number of an entry of the place's own list. */
             inList: boolean;
         };
-        /** @description What a patron owes now, what can be paid now, and unapplied credit (briefs 022 and 037). */
+        /** @description What a patron owes now, what can be paid now, unapplied credit, and the deposit (briefs 022, 037, and 060). */
         PatronFines: {
             /** @description What the patron owes now: Koha's outstanding_debits.total. It includes the fine so far of each late book still on loan, which Koha's nightly job raises (brief 037, step 1). Rounded to two decimal places. */
             owed: number;
-            /** @description The sum of the owed amounts of the charges that are not still on loan (Charge.stillOnLoan, brief 037, rule 2): the amount that payFines takes. Rounded to two decimal places. */
+            /** @description The sum of the owed amounts of the charges that are not still on loan (Charge.stillOnLoan, brief 037, rule 2) and are not of the kind deposit_handed_back, donation, or deposit_kept (brief 060, rule 8): the amount that payFines takes. Rounded to two decimal places. */
             payable: number;
-            /** @description Credit that Koha has not set against a charge: Koha's outstanding_credits.total as a positive number. While it is above 0, payFines and waiveCharge are refused. Rounded to two decimal places. */
+            /** @description Credit that Koha has not set against a charge: Koha's outstanding_credits.total as a positive number. While it is above 0, payFines, waiveCharge, settleDeposit, and finishDeposit are refused. Rounded to two decimal places. */
             unappliedCredit: number;
+            deposit: components["schemas"]["PatronDeposit"];
+        };
+        /** @description The patron's deposit as the ledger in Koha holds it (brief 060). */
+        PatronDeposit: {
+            /** @description The deposit held (brief 060, rule 1). Rounded to two decimal places. */
+            held: number;
+            /** @description The deposit of the patron's type, or of the booked type when one is booked (brief 029, rule 8); 0 for a terminated patron. */
+            due: number;
+            /** @description The owed amount of the DEPOSIT charges. Rounded to two decimal places. */
+            unpaid: number;
+            /** @description True when a deposit movement stopped half-way (brief 060, rule 6), so that finishDeposit is needed. */
+            unfinished: boolean;
+        };
+        /** @description The deposit difference that staff saw on the button (brief 060, part 3). */
+        DepositSettlement: {
+            /** @description PatronFines.deposit.due minus held as the screen showed it, with at most two decimal places. Above 0 collects; below 0 hands back. */
+            difference: number;
         };
         /** @description One charge on the patron's account: a Koha debit. */
         Charge: {
@@ -2083,10 +2145,10 @@ export interface components {
              */
             date: string;
             /**
-             * @description Koha's debit type, as brief 022, rule 8, maps it. membership_upgrade is Koha's debit type UPGRADE (brief 029, decision 4).
+             * @description Koha's debit type, as brief 022, rule 8, maps it. membership_upgrade is Koha's debit type UPGRADE (brief 029, decision 4). deposit_collected is DEPOSIT, deposit_handed_back is DEPOSIT_OUT, donation is DONATION, and deposit_kept is DEPOSIT_KEPT (brief 060, part 3).
              * @enum {string}
              */
-            kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "membership_upgrade" | "processing" | "rental" | "other";
+            kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "membership_upgrade" | "processing" | "rental" | "deposit_collected" | "deposit_handed_back" | "donation" | "deposit_kept" | "other";
             /** @description The Koha item number that the charge names, or null. */
             itemId: string | null;
             /** @description Koha's biblio_id of that item's title, as a decimal string, or null as for title (brief 052, rule 1). */
@@ -2103,6 +2165,8 @@ export interface components {
             stillOnLoan: boolean;
             /** @description The loan that the charge comes from, as brief 022, rule 9, finds it, or null when the charge names no item or no such loan exists. */
             loan: components["schemas"]["ChargeLoan"] | null;
+            /** @description Koha's internal_note of an UPGRADE or DEPOSIT_KEPT debit, trimmed: the calculation of an upgrade fee, such as "185 days left: 76.03 − 50.68", or the broken rule of a kept deposit. Null when it is empty and for every other kind (brief 060, part 3). */
+            note: string | null;
         };
         /** @description The dates of the loan that a charge comes from (brief 022, step 8). */
         ChargeLoan: {
@@ -2138,10 +2202,10 @@ export interface components {
              */
             date: string;
             /**
-             * @description Koha's credit type, as brief 022, rule 8, maps it.
+             * @description Koha's credit type, as brief 022, rule 8, maps it. from_deposit is FROM_DEPOSIT, and opening_deposit is DEPOSIT_OPENING (brief 060, part 3).
              * @enum {string}
              */
-            kind: "payment" | "waiver" | "other";
+            kind: "payment" | "waiver" | "from_deposit" | "opening_deposit" | "other";
             /** @description The amount of the credit, as a positive number. Rounded to two decimal places. */
             amount: number;
             /** @description The reason of a waiver: Koha's note of the credit, trimmed, or null when it is empty. Always null for a credit that is not a waiver (brief 022, rule 8). */
@@ -2360,7 +2424,7 @@ export interface components {
             expiryDate: string;
             /** @description True from 1 month to 1 year, when a new year starts today. */
             expiryChanges: boolean;
-            /** @description The new type's deposit minus the current one; staff collect it when it is above 0 (brief 030, rule 9). */
+            /** @description The new type's deposit minus the deposit held. Above 0: staff collect it; below 0: they hand it back (brief 060, part 2, step 1). */
             depositDifference: number;
         };
         UpgradeOptions: {
@@ -2395,7 +2459,7 @@ export interface components {
              * @description null when the type is the current one; today when it changes at once; otherwise start, when it is booked.
              */
             typeChangesOn: string | null;
-            /** @description The new type's deposit minus the current one, or the whole deposit for a terminated patron. Above 0: collect it; below 0: hand it back (brief 030, rule 9). */
+            /** @description The new type's deposit minus the deposit held, which is 0 for a terminated patron. Above 0: staff collect it; below 0: they hand it back (brief 060, part 2, step 1). */
             depositDifference: number;
         };
         RenewalOptions: {
@@ -2404,11 +2468,13 @@ export interface components {
             /** @description One entry for each usable patron type, in the order of listPatronTypes. */
             options: components["schemas"]["RenewalOption"][];
         };
-        /** @description The type that staff chose, and the amount and current expiration date that the dialog showed (brief 029, rule 4). */
+        /** @description The type that staff chose, and the amount, the deposit difference, and the current expiration date that the dialog showed (brief 029, rule 4; brief 060, part 3). */
         MembershipChange: {
             patronTypeId: string;
             /** @description With at most two decimal places. */
             amount: number;
+            /** @description The option's depositDifference as the dialog showed it, with at most two decimal places. Another value than Koha gives answers membership.changed. */
+            depositDifference: number;
             /**
              * Format: date
              * @description The patron's expiration date as the dialog showed it.
@@ -2421,15 +2487,15 @@ export interface components {
             expiryDate: string;
             amount: number;
             /**
-             * @description As in brief 003.
+             * @description As in brief 003, for the one PAYMENT of the fee and the deposit (brief 060, rule 2). none: neither a fee nor a deposit is collected.
              * @enum {unknown}
              */
             payment: "none" | "recorded" | "not_confirmed";
             /**
-             * @description The step at which the upgrade stopped after the debit was recorded (brief 029, part 5), or null when it finished.
+             * @description The step at which the upgrade stopped after the first write succeeded (brief 029, part 5), or null when it finished. deposit: a write of the deposit failed, either the DEPOSIT debit of a higher deposit, before the payment, or one of the two writes that hand back a lower deposit, after the payment (brief 060, part 5).
              * @enum {unknown}
              */
-            stoppedAt: "patron_type" | "payment" | null;
+            stoppedAt: "patron_type" | "deposit" | "payment" | null;
         };
         RenewalResult: {
             /** Format: date */
@@ -2439,15 +2505,15 @@ export interface components {
             nextPatronTypeFrom: string | null;
             fee: number;
             /**
-             * @description As in brief 003.
+             * @description As in brief 003, for the one PAYMENT of the fee and the deposit (brief 060, rule 2). none: neither a fee nor a deposit is collected.
              * @enum {unknown}
              */
             payment: "none" | "recorded" | "not_confirmed";
             /**
-             * @description The step at which the renewal stopped after the debit was recorded (brief 029, part 5), or null when it finished. termination: the membership was renewed but TERMINATED could not be deleted (brief 030, part 5).
+             * @description The step at which the renewal stopped after the first write succeeded (brief 029, part 5), or null when it finished. deposit: a write of the deposit failed, either the DEPOSIT debit of a higher deposit, before the payment, or one of the two writes that hand back a lower deposit, after the payment (brief 060, part 5). termination: the membership was renewed but TERMINATED could not be deleted (brief 030, part 5).
              * @enum {unknown}
              */
-            stoppedAt: "next_type" | "membership" | "termination" | "payment" | null;
+            stoppedAt: "next_type" | "membership" | "termination" | "deposit" | "payment" | null;
         };
         /** @description The patron's status (brief 030, rule 2). */
         PatronStatus: {
@@ -2460,7 +2526,7 @@ export interface components {
             suspendedBecause: "expired" | "owes" | null;
             /** @description The patron's balance in Koha (account_balance, or balance of the account), rounded to two decimal places, and 0 when it is not above 0. */
             owed: number;
-            /** @description The deposit of the patron's type. */
+            /** @description The deposit of the patron's type, which decides the suspension (brief 060, rule 9). PatronFines.deposit.held is the deposit held. */
             deposit: number;
             /**
              * Format: date
@@ -2474,28 +2540,30 @@ export interface components {
             /** @description The amount of the deposit that the patron donated; null unless terminationReason is deposit_donated. */
             donated: number | null;
         };
-        /** @description The reason, the amount owed that the dialog showed (brief 030, rule 7), and the donated amount or the explanation that the reason needs (brief 030, rule 6). */
+        /** @description The reason, the amount owed (brief 030, rule 7) and the deposit held (brief 060, part 3) that the dialog showed, and the donated amount or the explanation that the reason needs (brief 030, rule 6). */
         Termination: {
             /** @enum {unknown} */
             reason: "deposit_withdrawn" | "deposit_donated" | "rules_broken";
-            /** @description With at most two decimal places. */
+            /** @description The amount owed without the DEPOSIT_OUT, DONATION, and DEPOSIT_KEPT debits (brief 060, rule 8), with at most two decimal places. */
             owed: number;
-            /** @description Required for deposit_donated, with at most two decimal places and at most the deposit minus owed. Missing or null for the other reasons. */
+            /** @description PatronFines.deposit.held as the dialog showed it, with at most two decimal places. Another value than Koha gives answers deposits.changed. */
+            held: number;
+            /** @description Required for deposit_donated, with at most two decimal places and at most held minus owed. Missing or null for the other reasons. */
             donated?: number | null;
             /** @description Required for rules_broken: 1 to 200 characters after trimming. Missing or null for the other reasons. */
             explanation?: string | null;
         };
         TerminationResult: {
             /**
-             * @description As in brief 003.
+             * @description As in brief 003, for the PAYMENT of what the patron owes above the deposit held. none: no payment was due.
              * @enum {unknown}
              */
             payment: "none" | "recorded" | "not_confirmed";
             /**
-             * @description payment when the patron is terminated but the payment of the fines failed (brief 030, part 5); otherwise null.
+             * @description The step at which the termination stopped after TERMINATED was stored, or null when it finished. deposit: a write of the deposit failed (brief 060, part 5). payment: the payment of what the patron owes above the deposit held failed (brief 030, part 5).
              * @enum {unknown}
              */
-            stoppedAt: "payment" | null;
+            stoppedAt: "deposit" | "payment" | null;
         };
     };
     responses: {
@@ -2711,7 +2779,9 @@ export interface operations {
                      *       "firstName": "Mei Ling",
                      *       "lastName": "Tan",
                      *       "enrolmentFee": 10,
-                     *       "enrolmentFeePayment": "recorded"
+                     *       "enrolmentFeePayment": "recorded",
+                     *       "deposit": 60,
+                     *       "stoppedAt": null
                      *     }
                      */
                     "application/json": components["schemas"]["Patron"];
@@ -7977,7 +8047,13 @@ export interface operations {
                      * @example {
                      *       "owed": 7,
                      *       "payable": 5,
-                     *       "unappliedCredit": 0
+                     *       "unappliedCredit": 0,
+                     *       "deposit": {
+                     *         "held": 60,
+                     *         "due": 60,
+                     *         "unpaid": 0,
+                     *         "unfinished": false
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["PatronFines"];
@@ -8318,7 +8394,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.nothing_owed: payable is 0, with the detail "This patron has nothing to pay now. Fines of books not yet checked in are paid after they are checked in." fines.amount_changed: payable, in cents, is not the amount sent, with the detail "The amount to pay is now {payable}. Check the charges and pay again." fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            /** @description Nothing is recorded. fines.nothing_owed: payable is 0, with the detail "This patron has nothing to pay now. Fines of books not yet checked in are paid after they are checked in." fines.amount_changed: payable, in cents, is not the amount sent, with the detail "The amount to pay is now {payable}. Check the charges and pay again." fines.unapplied_credit: the patron has credit that Koha has not set against a charge. deposits.unfinished: a deposit movement was not finished (brief 060, rule 6), with the title "Deposit not finished" and the detail "A deposit movement was not finished. Press Finish on the Fines tab first." */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8337,7 +8413,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "fines.nothing_owed" | "fines.amount_changed" | "fines.unapplied_credit";
+                        code: "fines.nothing_owed" | "fines.amount_changed" | "fines.unapplied_credit" | "deposits.unfinished";
                     };
                 };
             };
@@ -8433,7 +8509,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. fines.book_not_returned: the charge is the fine of a book still on loan (brief 037, rule 3), with the title "Book not checked in" and the detail "This fine is still growing, because the book has not been checked in. Waive it after it is checked in." */
+            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. fines.book_not_returned: the charge is the fine of a book still on loan (brief 037, rule 3), with the title "Book not checked in" and the detail "This fine is still growing, because the book has not been checked in. Waive it after it is checked in." fines.not_waivable: the charge is of the kind deposit_collected, deposit_handed_back, donation, or deposit_kept, with the title "Cannot be waived" and the detail "A deposit entry cannot be waived." deposits.unfinished: a deposit movement was not finished (brief 060, rule 6), with the title "Deposit not finished" and the detail "A deposit movement was not finished. Press Finish on the Fines tab first." */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8452,7 +8528,218 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "fines.already_settled" | "fines.unapplied_credit" | "fines.book_not_returned";
+                        code: "fines.already_settled" | "fines.unapplied_credit" | "fines.book_not_returned" | "fines.not_waivable" | "deposits.unfinished";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    settleDeposit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "difference": -20
+                 *     }
+                 */
+                "application/json": components["schemas"]["DepositSettlement"];
+            };
+        };
+        responses: {
+            /** @description Koha recorded both entries, and the deposit held is the deposit due. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. invalid_request: the content type is not application/json, the body is not a JSON object, or difference is missing, not a number, or has more than two decimal places. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request is not in the form that Minioasis expects.",
+                     *       "code": "invalid_request",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "invalid_request";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            /** @description Nothing is recorded. The codes are checked in this order. fines.unapplied_credit: as for payFines. deposits.unfinished: a deposit movement was not finished (brief 060, rule 6), with the title "Deposit not finished" and the detail "A deposit movement was not finished. Press Finish on the Fines tab first." patrons.terminated: as in brief 030. deposits.unpaid: a DEPOSIT charge is unpaid, with the title "Deposit not paid" and the detail "Take payment of the deposit on the Fines tab first." deposits.changed: the difference that Koha gives is not the one sent, or is 0, with the title "The deposit has changed" and the detail "Check the new amounts." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "The deposit has changed",
+                     *       "detail": "Check the new amounts.",
+                     *       "code": "deposits.changed",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "fines.unapplied_credit" | "deposits.unfinished" | "patrons.terminated" | "deposits.unpaid" | "deposits.changed";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    finishDeposit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every deposit movement of the patron is complete. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid patron identifier",
+                     *       "detail": "The patron identifier must be a valid positive identifier.",
+                     *       "code": "patrons.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "patrons.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            /** @description Nothing is recorded. fines.unapplied_credit: as for payFines, checked first. deposits.nothing_to_finish: nothing is unfinished, with the title "Nothing to finish" and the detail "Every deposit movement is complete." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Nothing to finish",
+                     *       "detail": "Every deposit movement is complete.",
+                     *       "code": "deposits.nothing_to_finish",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "fines.unapplied_credit" | "deposits.nothing_to_finish";
                     };
                 };
             };
@@ -9160,7 +9447,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The upgrade finished, or stopped after the debit; stoppedAt says which. */
+            /** @description The upgrade finished, or stopped after the first write; stoppedAt says which. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9217,7 +9504,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is written. The titles and details are in brief 029, part 3. */
+            /** @description Nothing is written. The titles and details are in brief 029, part 3. membership.changed also covers another depositDifference. deposits.unfinished: a deposit movement was not finished (brief 060, rule 6), with the title "Deposit not finished" and the detail "A deposit movement was not finished. Press Finish on the Fines tab first." deposits.unpaid: a DEPOSIT charge is unpaid, with the title "Deposit not paid" and the detail "Take payment of the deposit on the Fines tab first." */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9236,7 +9523,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "membership.not_an_upgrade" | "membership.expired" | "membership.type_booked" | "membership.changed" | "membership.credit_exceeds_fee" | "patrons.terminated";
+                        code: "membership.not_an_upgrade" | "membership.expired" | "membership.type_booked" | "membership.changed" | "membership.credit_exceeds_fee" | "patrons.terminated" | "deposits.unfinished" | "deposits.unpaid";
                     };
                 };
             };
@@ -9404,7 +9691,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is written. The titles and details are in brief 029, part 3. */
+            /** @description Nothing is written. The titles and details are in brief 029, part 3. membership.changed also covers another depositDifference. deposits.unfinished: a deposit movement was not finished (brief 060, rule 6), with the title "Deposit not finished" and the detail "A deposit movement was not finished. Press Finish on the Fines tab first." deposits.unpaid: a DEPOSIT charge is unpaid, with the title "Deposit not paid" and the detail "Take payment of the deposit on the Fines tab first." */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9423,7 +9710,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "membership.type_booked" | "membership.changed";
+                        code: "membership.type_booked" | "membership.changed" | "deposits.unfinished" | "deposits.unpaid";
                     };
                 };
             };
@@ -9454,7 +9741,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The patron is terminated; stoppedAt says whether the payment failed. */
+            /** @description The patron is terminated; stoppedAt says whether a later write failed. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9511,7 +9798,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is written. The titles and details are in brief 030, part 3. */
+            /** @description Nothing is written. The titles and details are in brief 030, part 3. deposits.changed: held differs from the deposit held, with the title "The deposit has changed" and the detail "Check the new amounts." deposits.unfinished: a deposit movement was not finished (brief 060, rule 6), with the title "Deposit not finished" and the detail "A deposit movement was not finished. Press Finish on the Fines tab first." deposits.unpaid: a DEPOSIT charge is unpaid, with the title "Deposit not paid" and the detail "Take payment of the deposit on the Fines tab first." */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9530,7 +9817,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "patrons.terminated" | "patrons.loans_or_reservations" | "patrons.owed_changed" | "fines.unapplied_credit";
+                        code: "patrons.terminated" | "patrons.loans_or_reservations" | "patrons.owed_changed" | "fines.unapplied_credit" | "deposits.unfinished" | "deposits.unpaid" | "deposits.changed";
                     };
                 };
             };

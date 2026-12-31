@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-31
 
 # 037 — Nightly fines from Koha
 
@@ -27,7 +27,7 @@ Koha updates the fine of every late book once a night, a few minutes after midni
 
 No route is added. `contracts/minioasis.openapi.json` changes as follows, in the first commit of the build, because the change breaks the frontend's type check until the frontend follows it (brief 015, decision 6):
 
-- `PatronFines` loses `lateBooks` and `lateBooksEstimate`, and the schema `LateBook` is removed. `PatronFines` gains `payable`: the amount owed of every charge that is not still on loan (rule 2), which is the amount that "Pay" takes.
+- `PatronFines` loses `lateBooks` and `lateBooksEstimate`, and the schema `LateBook` is removed. `PatronFines` gains `payable`: the amount owed of every charge that is not still on loan (rule 2) and is not a `DEPOSIT_OUT`, `DONATION`, or `DEPOSIT_KEPT` debit (brief 060, rule 8), which is the amount that "Pay" takes.
 - `Charge` gains `stillOnLoan`, a boolean: true when Koha's status of the debit is `UNRETURNED` and its `checkout_id` is not null.
 - `payFines` compares the amount sent with `payable`, not with the whole amount owed. Its 409 `fines.nothing_owed` now means that `payable` is 0, with the detail "This patron has nothing to pay now. Fines of books not yet returned are paid after the return." Its 409 `fines.amount_changed` gets the detail "The amount to pay is now {payable}. Check the charges and pay again."
 - `waiveCharge` gains the 409 code `fines.book_not_returned`, with the title "Book not returned" and the detail "This fine is still growing, because the book has not been returned. Waive it after the return."
@@ -40,7 +40,7 @@ No route is added. `contracts/minioasis.openapi.json` changes as follows, in the
 2. `Charge.stillOnLoan` is true exactly when Koha's `status` of the debit is `UNRETURNED` and its `checkout_id` is not null. An `OVERDUE` debit without a loan, such as one added by hand or by the data migration, is not still on loan and can be waived.
 3. `waiveCharge` refuses a debit that is still on loan (rule 2) with `fines.book_not_returned`, before it writes to Koha, after the checks of brief 022, rule 2.
 4. A copy on loan **counts as lost** when its price is above 0 and the `amount` (not the amount outstanding, which a payment lowers) of Koha's `UNRETURNED` overdue debit whose `checkout_id` is that loan's is equal to or above the price. This replaces brief 031, rule 5. Otherwise it does not count as lost. Nothing is written to Koha.
-5. `payFines` reads the patron's owed debits through `GET /patrons/{id}/account/debits` immediately before the write, keeps those that are not still on loan (rule 2), and compares their total with the amount sent, in cents. It then sends one `POST .../account/credits` with `credit_type` `PAYMENT`, `amount`, `library_id`, and `account_lines_ids` listing exactly those debits, so that Koha applies the payment to them only. This replaces brief 022, rule 4. When a book is returned after staff opened the Fines tab, the total changes, and `payFines` answers `fines.amount_changed` and writes nothing.
+5. `payFines` reads the patron's owed debits through `GET /patrons/{id}/account/debits` immediately before the write, keeps those that count in `payable` (not still on loan, rule 2, and not one of the three debit types of brief 060, rule 8), and compares their total with the amount sent, in cents. It then sends one `POST .../account/credits` with `credit_type` `PAYMENT`, `amount`, `library_id`, and `account_lines_ids` listing exactly those debits, so that Koha applies the payment to them only. This replaces brief 022, rule 4. When a book is returned after staff opened the Fines tab, the total changes, and `payFines` answers `fines.amount_changed` and writes nothing.
 
 ## 4. Decisions
 
