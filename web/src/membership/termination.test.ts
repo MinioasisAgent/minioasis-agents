@@ -1,19 +1,37 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
+import type { PatronFines } from "@/fines/answers";
+import { depositNotHandedBackWarning } from "@/patrons/display";
 import type { TerminationResult } from "./answers";
 import {
   checkTermination,
   offeredReasons,
   terminationAnswerView,
+  terminationBlockedLine,
   terminationLines,
   type TerminationInput,
 } from "./termination";
 
-/** The dialog "Terminate" (brief 030, part 2, step 8, and part 5). */
+/** The dialog "Terminate" (brief 030, part 2, step 8, and part 5, and brief 060, part 2, step 5). */
+
+/**
+ * The amounts of a patron who owes `owed` and whose deposit held is 50. The
+ * deposit due is another amount, so that a test fails if the dialog uses the
+ * deposit of the patron type.
+ */
+const fines = (
+  owed: number,
+  deposit: Partial<PatronFines["deposit"]> = {},
+): PatronFines => ({
+  owed,
+  payable: owed,
+  unappliedCredit: 0,
+  deposit: { held: 50, due: 80, unpaid: 0, unfinished: false, ...deposit },
+});
 
 describe("the lines of the dialog (step 8)", () => {
   test("Deposit withdrawn hands back what the fines leave of the deposit", () => {
-    expect(terminationLines("deposit_withdrawn", 50, 12.35)).toEqual([
+    expect(terminationLines("deposit_withdrawn", fines(12.35))).toEqual([
       "Deposit: 50.00",
       "Owes: 12.35",
       "Hand back 37.65. The fines are paid from the deposit.",
@@ -21,19 +39,19 @@ describe("the lines of the dialog (step 8)", () => {
   });
 
   test("Deposit withdrawn hands back the whole deposit when nothing is owed", () => {
-    expect(terminationLines("deposit_withdrawn", 50, 0)[2]).toBe(
+    expect(terminationLines("deposit_withdrawn", fines(0))[2]).toBe(
       "Hand back 50.00. The fines are paid from the deposit.",
     );
   });
 
   test("Deposit withdrawn collects what the deposit does not cover", () => {
-    expect(terminationLines("deposit_withdrawn", 50, 62.1)[2]).toBe(
+    expect(terminationLines("deposit_withdrawn", fines(62.1))[2]).toBe(
       "Collect 12.10. The deposit pays the rest.",
     );
   });
 
   test("Deposit donated shows the amounts and pays the fines from the deposit", () => {
-    expect(terminationLines("deposit_donated", 50, 12.35)).toEqual([
+    expect(terminationLines("deposit_donated", fines(12.35))).toEqual([
       "Deposit: 50.00",
       "Owes: 12.35",
       "The fines are paid from the deposit.",
@@ -41,18 +59,45 @@ describe("the lines of the dialog (step 8)", () => {
   });
 
   test("Rules broken keeps the deposit and the fines", () => {
-    expect(terminationLines("rules_broken", 50, 12.35)).toEqual([
-      "The library keeps the deposit. The fines stay owed.",
+    expect(terminationLines("rules_broken", fines(12.35))).toEqual([
+      "The library keeps the deposit of 50.00. The fines stay owed.",
     ]);
+  });
+
+  test.each(["deposit_withdrawn", "deposit_donated", "rules_broken"] as const)(
+    "%s names no amount while a deposit charge is unpaid (brief 060, step 5)",
+    (reason) => {
+      expect(terminationLines(reason, fines(20, { unpaid: 20 }))).toEqual([]);
+    },
+  );
+});
+
+describe("what stands in the way of a termination (step 8, and brief 060, step 5)", () => {
+  const loans =
+    "Check in the patron's books and cancel the reservations first.";
+  const unpaid = "Take payment of the deposit on the Fines tab first.";
+
+  test.each([
+    ["nothing", false, 0, undefined],
+    ["a loan or a reservation", true, 0, loans],
+    ["an unpaid deposit charge", false, 20, unpaid],
+    ["both", true, 20, `${loans} ${unpaid}`],
+  ])("%s", (_, loansOrReservations, owedDeposit, line) => {
+    expect(
+      terminationBlockedLine({
+        fines: fines(20, { unpaid: owedDeposit }),
+        loansOrReservations,
+      }),
+    ).toBe(line);
   });
 });
 
 describe("the reasons that the dialog offers (step 8)", () => {
-  const values = (deposit: number, owed: number) =>
-    offeredReasons(deposit, owed).map((entry) => entry.label);
+  const values = (owed: number) =>
+    offeredReasons(fines(owed)).map((entry) => entry.label);
 
   test("all three reasons while the patron owes less than the deposit", () => {
-    expect(values(50, 49.99)).toEqual([
+    expect(values(49.99)).toEqual([
       "Deposit withdrawn",
       "Deposit donated",
       "Rules broken",
@@ -62,7 +107,7 @@ describe("the reasons that the dialog offers (step 8)", () => {
   test.each([50, 62.1])(
     "no donation when the patron owes %d of a deposit of 50",
     (owed) => {
-      expect(values(50, owed)).toEqual(["Deposit withdrawn", "Rules broken"]);
+      expect(values(owed)).toEqual(["Deposit withdrawn", "Rules broken"]);
     },
   );
 });
@@ -76,11 +121,11 @@ describe("the fields of the dialog (step 8)", () => {
   const check = (
     reason: Parameters<typeof checkTermination>[0],
     values: Partial<TerminationInput> = {},
-  ) => checkTermination(reason, 50, 12.35, input(values));
+  ) => checkTermination(reason, fines(12.35), input(values));
 
-  test("Deposit withdrawn sends only the reason and the amount owed", () => {
+  test("Deposit withdrawn sends only the reason and the two amounts that the dialog shows", () => {
     expect(check("deposit_withdrawn")).toEqual({
-      request: { reason: "deposit_withdrawn", owed: 12.35 },
+      request: { reason: "deposit_withdrawn", owed: 12.35, held: 50 },
       message: undefined,
       blockedLine: undefined,
       handBack: undefined,
@@ -96,7 +141,7 @@ describe("the fields of the dialog (step 8)", () => {
     "Deposit donated sends %s and says what to hand back",
     (text, donated, handBack) => {
       expect(check("deposit_donated", { donated: text })).toEqual({
-        request: { reason: "deposit_donated", owed: 12.35, donated },
+        request: { reason: "deposit_donated", owed: 12.35, held: 50, donated },
         message: undefined,
         blockedLine: undefined,
         handBack,
@@ -128,7 +173,12 @@ describe("the fields of the dialog (step 8)", () => {
   test("Rules broken sends the trimmed text of up to 200 characters", () => {
     const text = "é".repeat(200);
     expect(check("rules_broken", { explanation: ` ${text}\n` })).toEqual({
-      request: { reason: "rules_broken", owed: 12.35, explanation: text },
+      request: {
+        reason: "rules_broken",
+        owed: 12.35,
+        held: 50,
+        explanation: text,
+      },
       message: undefined,
       blockedLine: undefined,
       handBack: undefined,
@@ -146,14 +196,16 @@ describe("the fields of the dialog (step 8)", () => {
 });
 
 const result: TerminationResult = { payment: "recorded", stoppedAt: null };
+/** The amounts that the request sent: the patron owes more than the deposit held. */
+const sent = { owed: 62.1, held: 50 };
 const answer = (data: TerminationResult) =>
-  terminationAnswerView({ ok: true, data }, 12.35);
+  terminationAnswerView({ ok: true, data }, sent);
 
 describe("the answer to Terminate (part 5)", () => {
-  test("a finished termination with a payment gives the line above the card", () => {
+  test("a finished termination names the payment of what the deposit did not cover (brief 060, rule 5)", () => {
     expect(answer(result)).toEqual({
       kind: "done",
-      line: "Patron terminated. 12.35 recorded as paid.",
+      line: "Patron terminated. 12.10 recorded as paid.",
     });
   });
 
@@ -163,6 +215,17 @@ describe("the answer to Terminate (part 5)", () => {
       line: "Patron terminated.",
     });
   });
+
+  test.each(["none", "not_confirmed"] as const)(
+    "a stop at the deposit, with the payment %s, tells staff to use Finish or Hand back (brief 060, part 5)",
+    (payment) => {
+      expect(answer({ payment, stoppedAt: "deposit" })).toEqual({
+        kind: "stopped",
+        failure: undefined,
+        line: depositNotHandedBackWarning,
+      });
+    },
+  );
 
   test.each<TerminationResult>([
     { payment: "not_confirmed", stoppedAt: "payment" },
@@ -184,10 +247,10 @@ describe("the answer to Terminate (part 5)", () => {
   ])(
     "a failure at the attribute tells staff to check the status (%o)",
     (failure) => {
-      expect(terminationAnswerView({ ok: false, failure }, 12.35)).toEqual({
+      expect(terminationAnswerView({ ok: false, failure }, sent)).toEqual({
         kind: "stopped",
         failure,
-        line: "Reload the page and check the status before you try again. If it shows Terminated, use Pay on the Fines tab before you hand back money.",
+        line: "Reload the page and check the status. If it shows Terminated, open the Fines tab and press Finish before you hand back money.",
       });
     },
   );
@@ -200,7 +263,7 @@ describe("the answer to Terminate (part 5)", () => {
       detail: "Check the new amounts.",
       code: "patrons.owed_changed",
     };
-    expect(terminationAnswerView({ ok: false, failure }, 12.35)).toEqual({
+    expect(terminationAnswerView({ ok: false, failure }, sent)).toEqual({
       kind: "refused",
       failure,
       reload: true,
@@ -214,7 +277,7 @@ describe("the answer to Terminate (part 5)", () => {
       title: "Invalid request",
       code: "patrons.invalid_request",
     };
-    expect(terminationAnswerView({ ok: false, failure }, 12.35)).toEqual({
+    expect(terminationAnswerView({ ok: false, failure }, sent)).toEqual({
       kind: "refused",
       failure,
       reload: false,

@@ -18,14 +18,19 @@ const ok = (data: unknown) => ({
   response: new Response(null, { status: 200 }),
 });
 
-const change = { patronTypeId: "GOLD", amount: 27.4, expiryDate: "2027-06-29" };
+const change = {
+  patronTypeId: "GOLD",
+  amount: 27.4,
+  depositDifference: -20,
+  expiryDate: "2027-06-29",
+};
 
 beforeEach(() => {
   client.GET.mockReset();
   client.POST.mockReset();
 });
 
-test("an upgrade sends the type, the amount, and the expiration date that the dialog showed (rule 4)", async () => {
+test("an upgrade sends the type, the amounts, and the expiration date that the dialog showed (rule 4)", async () => {
   const result = {
     patronTypeId: "GOLD",
     expiryDate: "2027-06-29",
@@ -109,10 +114,14 @@ test("the choices are read from their routes", async () => {
   );
 });
 
-test("a termination sends the reason and the amount owed that the dialog showed (brief 030, rule 7)", async () => {
+test("a termination sends the reason, the amount owed, and the deposit held that the dialog showed (brief 030, rule 7, and brief 060, part 3)", async () => {
   const result = { payment: "recorded", stoppedAt: null };
   client.POST.mockResolvedValue(ok(result));
-  const body = { reason: "deposit_withdrawn" as const, owed: 12.35 };
+  const body = {
+    reason: "deposit_withdrawn" as const,
+    owed: 12.35,
+    held: 60,
+  };
 
   expect(await terminatePatron("42", body)).toEqual({ ok: true, data: result });
   expect(client.POST).toHaveBeenCalledWith("/api/v1/patrons/{id}/termination", {
@@ -127,6 +136,7 @@ describe("the facts of the dialog Terminate (brief 030, step 8)", () => {
     owed: 12.35,
     payable: 12.35,
     unappliedCredit: 0,
+    deposit: { held: 60, due: 60, unpaid: 0, unfinished: false },
   };
   const loan = {
     itemId: "1",

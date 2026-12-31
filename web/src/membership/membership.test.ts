@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { PatronRecord, PatronType } from "@/patrons/answers";
+import {
+  depositNotCollectedWarning,
+  depositNotHandedBackWarning,
+} from "@/patrons/display";
 import type {
   RenewalOption,
   RenewalResult,
@@ -8,14 +12,17 @@ import type {
   UpgradeResult,
 } from "./answers";
 import {
+  answerWasLost,
   firstRenewalChoice,
   nextPatronTypeValue,
   renewalAnswerView,
   renewalLines,
+  renewalRequest,
   upgradeAnswerView,
   upgradeCalculationRows,
   upgradeChoiceLabel,
   upgradeCollectLines,
+  upgradeRequest,
   upgradeUnavailableLine,
 } from "./membership";
 
@@ -223,10 +230,27 @@ describe("the dialog Upgrade (steps 2 and 3)", () => {
     ).toEqual(["Extra deposit: 20.00", "Collect 47.40 from the patron."]);
   });
 
-  test("says nothing of a lower deposit at an upgrade", () => {
+  test("hands back the difference of a lower deposit (brief 060, step 1)", () => {
+    const lower = { ...yearlyToYearly, depositDifference: -20 };
+
+    expect(upgradeCollectLines(lower)).toEqual([
+      "Collect 27.40 from the patron. Upgrade records it as paid.",
+      "Hand back 20.00 of the deposit.",
+    ]);
+    expect(upgradeCollectLines({ ...lower, amount: 0 })).toEqual([
+      "Hand back 20.00 of the deposit.",
+    ]);
+  });
+
+  test("sends the amount and the deposit difference that it showed (brief 060, part 3)", () => {
     expect(
-      upgradeCollectLines({ ...yearlyToYearly, depositDifference: -20 }),
-    ).toEqual(["Collect 27.40 from the patron. Upgrade records it as paid."]);
+      upgradeRequest({ ...yearlyToYearly, depositDifference: -20.5 }, record),
+    ).toEqual({
+      patronTypeId: "GOLD",
+      amount: 27.4,
+      depositDifference: -20.5,
+      expiryDate: "2027-06-29",
+    });
   });
 });
 
@@ -247,6 +271,17 @@ describe("the dialog Renew membership (step 4)", () => {
     fee: 150,
     typeChangesOn: "2027-06-30",
   };
+
+  test("sends the fee and the deposit difference that it showed (brief 060, part 3)", () => {
+    expect(
+      renewalRequest({ ...otherType, depositDifference: 25.5 }, record),
+    ).toEqual({
+      patronTypeId: "GOLD",
+      amount: 150,
+      depositDifference: 25.5,
+      expiryDate: "2027-06-29",
+    });
+  });
 
   test("starts with the type of the last booked term", () => {
     expect(
@@ -389,8 +424,11 @@ describe("the answer to Upgrade and record payment (steps 5 to 7, part 5)", () =
     payment: "recorded",
     stoppedAt: null,
   };
-  const answer = (data: UpgradeResult) =>
-    upgradeAnswerView({ ok: true, data }, "Gold");
+  const answer = (data: UpgradeResult, depositDifference = 0) =>
+    upgradeAnswerView(
+      { ok: true, data },
+      { ...yearlyToYearly, depositDifference },
+    );
 
   test("a finished upgrade gives the line above the card", () => {
     expect(answer(result)).toEqual({
@@ -406,13 +444,58 @@ describe("the answer to Upgrade and record payment (steps 5 to 7, part 5)", () =
     });
   });
 
+  test("the payment covers the fee and the extra deposit, as the dialog said to collect (brief 060, rule 2)", () => {
+    expect(answer({ ...result, amount: 10.1 }, 20.2)).toEqual({
+      kind: "done",
+      line: "Upgraded to Gold. 30.30 recorded as paid.",
+    });
+    expect(answer({ ...result, amount: 0 }, 20)).toEqual({
+      kind: "done",
+      line: "Upgraded to Gold. 20.00 recorded as paid.",
+    });
+  });
+
+  test("a deposit that was handed back is not part of the payment", () => {
+    expect(answer(result, -20)).toEqual({
+      kind: "done",
+      line: "Upgraded to Gold. 27.40 recorded as paid.",
+    });
+  });
+
+  test("a stop at the deposit to collect, before the payment, tells staff to use Pay and then Collect (brief 060, part 5)", () => {
+    expect(
+      answer({ ...result, payment: "not_confirmed", stoppedAt: "deposit" }, 20),
+    ).toEqual({
+      kind: "stopped",
+      failure: undefined,
+      line: depositNotCollectedWarning,
+    });
+  });
+
+  test.each(["recorded", "none"] as const)(
+    "a stop at the deposit to hand back, with the payment %s, tells staff to use Finish or Hand back (brief 060, part 5)",
+    (payment) => {
+      expect(answer({ ...result, payment, stoppedAt: "deposit" }, -20)).toEqual(
+        {
+          kind: "stopped",
+          failure: undefined,
+          line: depositNotHandedBackWarning,
+        },
+      );
+    },
+  );
+
   test("a refusal shows in the dialog, and a 409 reads the calculation again", () => {
-    expect(upgradeAnswerView({ ok: false, failure: changed }, "Gold")).toEqual({
+    expect(
+      upgradeAnswerView({ ok: false, failure: changed }, yearlyToYearly),
+    ).toEqual({
       kind: "refused",
       failure: changed,
       reload: true,
     });
-    expect(upgradeAnswerView({ ok: false, failure: invalid }, "Gold")).toEqual({
+    expect(
+      upgradeAnswerView({ ok: false, failure: invalid }, yearlyToYearly),
+    ).toEqual({
       kind: "refused",
       failure: invalid,
       reload: false,
@@ -422,11 +505,13 @@ describe("the answer to Upgrade and record payment (steps 5 to 7, part 5)", () =
   test.each([internal, noAnswer])(
     "a failure of the first write, or no answer, tells staff to check the Fines tab",
     (failure) => {
-      expect(upgradeAnswerView({ ok: false, failure }, "Gold")).toEqual({
-        kind: "stopped",
-        failure,
-        line: 'Reload the page and look at the Fines tab before you try again. If the charge "Membership upgrade fee" is there, it was recorded: waive it first.',
-      });
+      expect(upgradeAnswerView({ ok: false, failure }, yearlyToYearly)).toEqual(
+        {
+          kind: "stopped",
+          failure,
+          line: 'Reload the page and look at the Fines tab before you try again. If the charge "Membership upgrade fee" is there, it was recorded: waive it first.',
+        },
+      );
     },
   );
 
@@ -460,7 +545,8 @@ describe("the answer to Renew and record payment (steps 5 to 7, part 5)", () => 
     payment: "recorded",
     stoppedAt: null,
   };
-  const answer = (data: RenewalResult) => renewalAnswerView({ ok: true, data });
+  const answer = (data: RenewalResult, depositDifference = 0) =>
+    renewalAnswerView({ ok: true, data }, { depositDifference });
 
   test("a finished renewal gives the line above the card", () => {
     expect(answer(result)).toEqual({
@@ -470,7 +556,12 @@ describe("the answer to Renew and record payment (steps 5 to 7, part 5)", () => 
   });
 
   test("a failure of the first write tells staff to check the Fines tab", () => {
-    expect(renewalAnswerView({ ok: false, failure: internal })).toEqual({
+    expect(
+      renewalAnswerView(
+        { ok: false, failure: internal },
+        { depositDifference: 0 },
+      ),
+    ).toEqual({
       kind: "stopped",
       failure: internal,
       line: 'Reload the page and look at the Fines tab before you try again. If the charge "Membership renewal fee" is there, it was recorded: waive it first.',
@@ -500,6 +591,25 @@ describe("the answer to Renew and record payment (steps 5 to 7, part 5)", () => 
     });
   });
 
+  test("the payment covers the fee and the deposit, also of a patron who rejoins (brief 060, rule 2)", () => {
+    expect(answer(result, 50)).toEqual({
+      kind: "done",
+      line: "Membership renewed to 2028-06-28. 150.00 recorded as paid.",
+    });
+  });
+
+  test.each([
+    [50, "not_confirmed", depositNotCollectedWarning],
+    [-15, "recorded", depositNotHandedBackWarning],
+  ] as const)(
+    "a stop at the deposit with a difference of %d (brief 060, part 5)",
+    (difference, payment, line) => {
+      expect(
+        answer({ ...result, payment, stoppedAt: "deposit" }, difference),
+      ).toEqual({ kind: "stopped", failure: undefined, line });
+    },
+  );
+
   test("a rejoin that could not delete TERMINATED tells staff to tell the maintainer (brief 030, part 5)", () => {
     expect(answer({ ...result, stoppedAt: "termination" })).toEqual({
       kind: "stopped",
@@ -516,5 +626,37 @@ describe("the answer to Renew and record payment (steps 5 to 7, part 5)", () => 
       failure: undefined,
       line: "The membership was renewed, but the patron is still terminated. Tell the maintainer. The renewal was saved, but the payment could not be recorded. Use Pay on the Fines tab.",
     });
+  });
+});
+
+describe("a lost answer, after which the Fines tab hides its buttons for one minute (brief 060, part 5)", () => {
+  const view = (failure: Failure) =>
+    upgradeAnswerView({ ok: false, failure }, yearlyToYearly);
+
+  test("a server failure and no answer are lost answers", () => {
+    expect(answerWasLost(view(internal))).toBe(true);
+    expect(answerWasLost(view(noAnswer))).toBe(true);
+  });
+
+  test("a refusal and an answer that names the step are not", () => {
+    expect(answerWasLost(view(changed))).toBe(false);
+    expect(
+      answerWasLost(
+        renewalAnswerView(
+          {
+            ok: true,
+            data: {
+              expiryDate: "2028-06-28",
+              nextPatronTypeId: null,
+              nextPatronTypeFrom: null,
+              fee: 100,
+              payment: "not_confirmed",
+              stoppedAt: "payment",
+            },
+          },
+          { depositDifference: 0 },
+        ),
+      ),
+    ).toBe(false);
   });
 });
