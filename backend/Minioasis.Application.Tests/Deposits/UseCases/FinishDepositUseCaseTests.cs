@@ -103,6 +103,17 @@ public sealed class FinishDepositUseCaseTests
         Assert.Equal(0, account.Writes);
     }
 
+    [Fact]
+    public async Task Part_3_waiting_charges_one_cent_above_the_deposit_held_cannot_be_finished_and_nothing_is_written()
+    {
+        var account = Waiting(50.00m, ("DEPOSIT_OUT", 50.01m));
+
+        var result = await ExecuteAsync(account, termination: null);
+
+        Assert.Equal("deposits.cannot_finish", result.Error?.Definition.Code);
+        Assert.Equal(0, account.Writes);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
