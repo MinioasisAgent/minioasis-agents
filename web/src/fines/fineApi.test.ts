@@ -1,5 +1,11 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { loadCharges, payFines, waiveCharge } from "./fineApi";
+import {
+  finishDeposit,
+  loadCharges,
+  payFines,
+  sendConfirmedAction,
+  waiveCharge,
+} from "./fineApi";
 
 // The API client is replaced, so that each test gives the answer that the
 // backend would give.
@@ -42,6 +48,52 @@ test("a waiver names the charge and sends the reason (rule 5)", async () => {
       params: { path: { id: "42", chargeId: "71" } },
       body: { reason: "Checked in on time." },
     },
+  );
+});
+
+test.each([
+  [
+    { kind: "payment", amount: 5.5 },
+    "/api/v1/patrons/{id}/fines/payment",
+    { params: { path: { id: "42" } }, body: { amount: 5.5 } },
+  ],
+  [
+    { kind: "waiver", amount: 2.5, chargeId: "71" },
+    "/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver",
+    {
+      params: { path: { id: "42", chargeId: "71" } },
+      body: { reason: "Checked in on time." },
+    },
+  ],
+  [
+    { kind: "settlement", difference: 20 },
+    "/api/v1/patrons/{id}/deposit/settlement",
+    { params: { path: { id: "42" } }, body: { difference: 20 } },
+  ],
+  [
+    { kind: "settlement", difference: -20.5 },
+    "/api/v1/patrons/{id}/deposit/settlement",
+    { params: { path: { id: "42" } }, body: { difference: -20.5 } },
+  ],
+] as const)(
+  "what staff confirm goes to its own route with the amount of the dialog: %j (brief 060, part 3)",
+  async (action, path, request) => {
+    client.POST.mockResolvedValue(noContent());
+
+    expect(
+      await sendConfirmedAction("42", action, "Checked in on time."),
+    ).toEqual({ ok: true, data: undefined });
+    expect(client.POST).toHaveBeenCalledExactlyOnceWith(path, request);
+  },
+);
+
+test("Finish sends no body (brief 060, part 3)", async () => {
+  client.POST.mockResolvedValue(noContent());
+
+  expect(await finishDeposit("42")).toEqual({ ok: true, data: undefined });
+  expect(client.POST).toHaveBeenCalledExactlyOnceWith(
+    "/api/v1/patrons/{id}/deposit/completion",
+    { params: { path: { id: "42" } } },
   );
 });
 
