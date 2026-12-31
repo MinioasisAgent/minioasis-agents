@@ -24,7 +24,7 @@ public sealed class NewTitle
     private const int MaximumClassMarkDecimals = 8;
 
     /// <summary>The four bindings that a title may have (brief 013, rule 5), written as the library system stores them.</summary>
-    private static readonly string[] Bindings = ["paperback", "hardcover", "thread-bound", "spiral"];
+    private static readonly string[] Bindings = ["softcover", "hardcover", "thread-bound", "spiral"];
 
     private NewTitle()
     {

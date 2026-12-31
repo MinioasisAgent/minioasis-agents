@@ -1736,7 +1736,7 @@ export interface components {
             languageIds: string[];
             /** @description 0 to 20 ids of entries of the tag list, with no id twice (brief 032, rule 3). updateTitle also accepts a value that one of the title's 690 $a subfields holds now. Written in this order, one 690 field for each. Missing or null means no tag. Otherwise, including an empty string in the array, the backend returns 400 with the code titles.invalid_tag. */
             tagIds?: string[] | null;
-            /** @description The binding, written to MARC 020 $q. addTitle accepts paperback, hardcover, thread-bound, or spiral. updateTitle also accepts the binding that the record holds now (brief 014, rule 2). */
+            /** @description The binding, written to MARC 020 $q. addTitle accepts softcover, hardcover, thread-bound, or spiral. updateTitle also accepts the binding that the record holds now (brief 014, rule 2). */
             binding?: string | null;
         };
         /** @description The title that Koha created. */
@@ -5865,7 +5865,7 @@ export interface operations {
                  *         "40",
                  *         "41"
                  *       ],
-                 *       "binding": "paperback"
+                 *       "binding": "softcover"
                  *     }
                  */
                 "application/json": components["schemas"]["NewTitle"];
@@ -6216,7 +6216,7 @@ export interface operations {
                      *           "inList": false
                      *         }
                      *       ],
-                     *       "binding": "paperback",
+                     *       "binding": "softcover",
                      *       "dateAdded": "2026-12-01",
                      *       "lastModified": "2026-12-10T14:05:31+08:00",
                      *       "checkoutCount": 7,

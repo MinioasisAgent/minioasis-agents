@@ -17,7 +17,7 @@ public sealed class KohaUpdateTitleAdapterTests
         {"leader":"00301nam a22001457a 4500","fields":[
           {"001":"42"},
           {"005":"20261209161721.0"},
-          {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"paperback"},{"c":"NT$300"}]}},
+          {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"softcover"},{"c":"NT$300"}]}},
           {"041":{"ind1":"0","ind2":" ","subfields":[{"a":"chi"}]}},
           {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"851.486"},{"2":"ncsclt"}]}},
           {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"羅智成"},{"d":"1955-"}]}},
@@ -122,7 +122,7 @@ public sealed class KohaUpdateTitleAdapterTests
         const string Repeated = """
             {"leader":"00301nam a22001457a 4500","fields":[
               {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"111"}]}},
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"222"},{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"222"},{"q":"softcover"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"2":"ddc"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
@@ -155,7 +155,7 @@ public sealed class KohaUpdateTitleAdapterTests
         using var host = new KohaTestHost(api: Answer(Saved));
         const string WithExtras = """
             {"leader":"00301nam a22001457a 4500","fields":[
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"softcover"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"851.486"},{"b":"8563"},{"2":"ncsclt"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
@@ -213,19 +213,19 @@ public sealed class KohaUpdateTitleAdapterTests
         using var host = new KohaTestHost(api: Answer(Saved));
         var withIssn = """
             {"leader":"00301nam a22001457a 4500","fields":[
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"softcover"}]}},
               {"022":{"ind1":" ","ind2":" ","subfields":SUBFIELDS}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
             ]}
             """.Replace("SUBFIELDS", subfields, StringComparison.Ordinal);
 
-        await UpdateAsync(host, withIssn, KohaTitles.Title(title: "Old", binding: "paperback"));
+        await UpdateAsync(host, withIssn, KohaTitles.Title(title: "Old", binding: "softcover"));
 
         AssertRecord(
             """
             {"leader":"00301nam a22001457a 4500","fields":[
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"softcover"}]}},
               KEPT
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
@@ -282,7 +282,7 @@ public sealed class KohaUpdateTitleAdapterTests
         using var host = new KohaTestHost(api: Answer(Saved));
         const string WithLists = """
             {"leader":"00301nam a22001457a 4500","fields":[
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"softcover"}]}},
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"羅智成"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
@@ -293,12 +293,12 @@ public sealed class KohaUpdateTitleAdapterTests
             ]}
             """;
 
-        await UpdateAsync(host, WithLists, KohaTitles.Title(title: "Old", binding: "paperback"));
+        await UpdateAsync(host, WithLists, KohaTitles.Title(title: "Old", binding: "softcover"));
 
         AssertRecord(
             """
             {"leader":"00301nam a22001457a 4500","fields":[
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"softcover"}]}},
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
@@ -317,7 +317,7 @@ public sealed class KohaUpdateTitleAdapterTests
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
-        Assert.Equal(("光之書", "BK", "paperback"), (result.Fields.Title, result.Fields.MaterialTypeId, result.Fields.Binding));
+        Assert.Equal(("光之書", "BK", "softcover"), (result.Fields.Title, result.Fields.MaterialTypeId, result.Fields.Binding));
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(KohaTitles.CompleteRecord), JsonNode.Parse(result.Source)));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42"), request.Uri);

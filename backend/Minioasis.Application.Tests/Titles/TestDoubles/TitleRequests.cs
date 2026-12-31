@@ -33,7 +33,7 @@ internal static class TitleRequests
         Subject = "現代詩",
         LanguageIds = ["chi", "eng"],
         TagIds = ["41", "40"],
-        Binding = "paperback",
+        Binding = "softcover",
     };
 
     public static AddCopyRequest Copy(string? id, string? barcode, string? shelfMark = null, string? sourceId = null) =>

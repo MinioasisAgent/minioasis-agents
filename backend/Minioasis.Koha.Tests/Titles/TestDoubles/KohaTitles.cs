@@ -19,7 +19,7 @@ internal static class KohaTitles
     /// <c>Accept: application/marc-in-json</c> on 2026-12-09, Koha's own fields 005 and 999 included.
     /// </summary>
     public const string CompleteRecord = """
-        {"fields":[{"005":"20261209161721.0"},{"020":{"subfields":[{"a":"9789570812345"},{"q":"paperback"}],"ind1":" ","ind2":" "}},{"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},{"084":{"subfields":[{"a":"851.486"},{"2":"ncsclt"}],"ind1":" ","ind2":" "}},{"100":{"ind2":" ","ind1":"1","subfields":[{"a":"羅智成"}]}},{"245":{"subfields":[{"a":"光之書"}],"ind2":"0","ind1":"1"}},{"264":{"subfields":[{"b":"聯經"}],"ind2":"1","ind1":" "}},{"653":{"subfields":[{"a":"現代詩"}],"ind2":" ","ind1":" "}},{"942":{"ind2":" ","ind1":" ","subfields":[{"c":"BK"}]}},{"999":{"subfields":[{"c":"42"},{"d":"42"}],"ind2":" ","ind1":" "}}],"leader":"00301nam a22001457a 4500"}
+        {"fields":[{"005":"20261209161721.0"},{"020":{"subfields":[{"a":"9789570812345"},{"q":"softcover"}],"ind1":" ","ind2":" "}},{"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},{"084":{"subfields":[{"a":"851.486"},{"2":"ncsclt"}],"ind1":" ","ind2":" "}},{"100":{"ind2":" ","ind1":"1","subfields":[{"a":"羅智成"}]}},{"245":{"subfields":[{"a":"光之書"}],"ind2":"0","ind1":"1"}},{"264":{"subfields":[{"b":"聯經"}],"ind2":"1","ind1":" "}},{"653":{"subfields":[{"a":"現代詩"}],"ind2":" ","ind1":" "}},{"942":{"ind2":" ","ind1":" ","subfields":[{"c":"BK"}]}},{"999":{"subfields":[{"c":"42"},{"d":"42"}],"ind2":" ","ind1":" "}}],"leader":"00301nam a22001457a 4500"}
         """;
 
     /// <summary>A checked title. Without an author it is marked as having none, and its language is Chinese unless given.</summary>

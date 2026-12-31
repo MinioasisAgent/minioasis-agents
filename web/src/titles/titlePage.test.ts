@@ -84,7 +84,7 @@ test("shows the fields with names, and a dash where Koha holds no value", () => 
   expect(titleRows({ ...record, binding: "Leather" })[11]?.value).toBe(
     "Leather",
   );
-  expect(titleRows({ ...record, binding: "paperback" })[11]?.value).toBe(
+  expect(titleRows({ ...record, binding: "softcover" })[11]?.value).toBe(
     "Softcover",
   );
   expect(

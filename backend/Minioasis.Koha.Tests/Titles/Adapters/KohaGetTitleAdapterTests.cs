@@ -63,7 +63,7 @@ public sealed class KohaGetTitleAdapterTests
                 Publisher = "聯經",
                 Subject = "現代詩",
                 LanguageIds = ["chi"],
-                Binding = "paperback",
+                Binding = "softcover",
             },
             result!.Title);
     }
@@ -120,7 +120,7 @@ public sealed class KohaGetTitleAdapterTests
             [
               {"001":"42"},
               {"020":{"ind1":" ","ind2":" ","subfields":[{"z":"9780000000000"},{"q":"hardcover"}]}},
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"softcover"}]}},
               {"022":{"ind1":" ","ind2":" ","subfields":[{"l":"1111-1111"}]}},
               {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"0376458x"},{"a":"2222-2222"}]}},
               {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"3333-3333"}]}},

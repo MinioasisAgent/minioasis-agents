@@ -40,7 +40,7 @@ public sealed class GetTitleUseCaseTests
         Subject = "現代詩",
         LanguageIds = ["chi", "eng"],
         Tags = ["41", "40"],
-        Binding = "paperback",
+        Binding = "softcover",
     };
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class GetTitleUseCaseTests
 
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Equal(
-            ("42", "光之書", new MaterialTypeResponse("BK", "Book"), "9789570812343", "0376-4583", "851.486", "羅智成", "現代詩", "paperback"),
+            ("42", "光之書", new MaterialTypeResponse("BK", "Book"), "9789570812343", "0376-4583", "851.486", "羅智成", "現代詩", "softcover"),
             (title.Id, title.Title, title.MaterialType, title.Isbn, title.Issn, title.ClassMark, title.Author, title.Subject, title.Binding));
         Assert.Equal(new ListValueResponse("6", "聯經", InList: true), title.Publisher);
         Assert.Equal(new ListValueResponse("31", "現代詩叢", InList: true), title.Series);

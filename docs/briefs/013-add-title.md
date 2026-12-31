@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-25
+- **Last Updated:** 2026-12-31
 
 # 013 — Add a title and its copies
 
@@ -90,7 +90,7 @@ No patron data is involved. Logs may contain a title's id and a barcode.
    3. Its check digit is correct. For 13 digits, multiply the digits by 1, 3, 1, 3, and so on, from the left; the sum must be divisible by 10. For 10 characters, multiply them by 10, 9, 8, and so on down to 1, from the left, where `X` counts as 10; the sum must be divisible by 11.
    4. It is not `0000000000` or its 13-digit form `9780000000002`. Both pass check 3 but are only placeholders. Another repeated digit, such as `7777777777`, is accepted, because it can belong to a real book.
 4. Class mark is optional. When given, it is three ASCII digits, optionally followed by a point and 1 to 8 ASCII digits, such as `857` or `851.486`. This is the syntax of the New Classification Scheme for Chinese Libraries. The backend does not check that the class exists.
-5. Material type is required and must be a code in `GET /item_types`. The backend checks this, because test Koha accepted a copy with the unknown item type `NOPE`. Brief 032, rule 2, gives the rule for the languages, of which at least one is required. Binding is optional and is one of `paperback`, `hardcover`, `thread-bound`, and `spiral`.
+5. Material type is required and must be a code in `GET /item_types`. The backend checks this, because test Koha accepted a copy with the unknown item type `NOPE`. Brief 032, rule 2, gives the rule for the languages, of which at least one is required. Binding is optional and is one of `softcover`, `hardcover`, `thread-bound`, and `spiral`.
 6. A barcode has 1 to 32 characters after trimming. A shelf mark is optional, with at most 255 characters. The backend leaves the letter case of a barcode to Koha, as brief 008 does.
 7. `addTitle` sends a MARC 21 record with the leader `00000nam a22000007a 4500` and only these fields, each present only when it has a value: `020 __ $a` ISBN and `$q` binding, in one field; `041 __ $a` language; `084 __ $a` class mark and `$2 ncsclt`; `100 1_ $a` author; `245 10 $a` title; `264 _1 $b` publisher; `653 __ $a` subject; `942 __ $c` material type. A test asserts the exact record.
 8. `getTitle` reads each field from the first occurrence of the place where rule 7 writes it, and returns `null` where the record has no value. A record catalogued elsewhere, for example with the publisher in `260 $b`, therefore shows no value for that field. It returns the copies in the order of their Koha number, oldest first.
@@ -108,6 +108,8 @@ No patron data is involved. Logs may contain a title's id and a barcode.
 ## 4. Decisions
 
 tundx decided on 2026-12-09: the fields of part 2, step 2, with a barcode and a shelf mark for each copy; pre-printed barcode labels; material types from Koha's item types; languages from a list kept in Koha; a fixed list of four bindings; no lookup by ISBN; and editing and removing in brief 014, because one brief would be twice the size limit.
+
+tundx decided on 2026-12-31: the binding `softcover` replaces `paperback`, both in what staff see and in the value that Koha stores. `addTitle` therefore refuses `paperback` with 400. Minioasis does not convert a title that already holds `paperback`: its page shows `paperback`, and its edit form shows "paperback (not in the list)" until staff choose Softcover (brief 014, rule 2). On that day, none of the 35 titles in the test Koha held a binding.
 
 Evidence marked "test Koha" is from Koha 26.11 on 2026-12-09. Source references are to Koha `v26.11.00`.
 
