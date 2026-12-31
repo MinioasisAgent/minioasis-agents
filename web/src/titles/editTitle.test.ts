@@ -249,7 +249,7 @@ test("the page loads until all three arrive; a missing title shows without Try a
     materialTypes: [book, { id: "MAP", name: "MAP (not in the list)" }],
     languages: [chinese, { id: "tib", name: "tib (not in the list)" }],
     bindings: [
-      { id: "paperback", name: "Softcover" },
+      { id: "softcover", name: "Softcover" },
       { id: "hardcover", name: "Hardcover" },
       { id: "thread-bound", name: "Thread-bound" },
       { id: "spiral", name: "Spiral" },

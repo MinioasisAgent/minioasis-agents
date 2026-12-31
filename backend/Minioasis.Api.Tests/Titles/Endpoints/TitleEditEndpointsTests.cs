@@ -25,7 +25,7 @@ public sealed class TitleEditEndpointsTests
 {
     private const string Title = """
         { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-3", "noIsbn": false, "issn": "03764583",
-          "noAuthor": false, "author": "羅智成", "languageIds": ["chi"], "binding": "paperback" }
+          "noAuthor": false, "author": "羅智成", "languageIds": ["chi"], "binding": "softcover" }
         """;
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class TitleEditEndpointsTests
             ["readTitleRecord 42", "updateTitle 42", "listCopyMaterialTypes 42", "setCopyMaterialType 42 17 BK"],
             host.Edit.Calls);
         Assert.Equal(
-            ("光之書", "9789570812343", "0376-4583", "羅智成", "paperback"),
+            ("光之書", "9789570812343", "0376-4583", "羅智成", "softcover"),
             (host.Edit.SentTitle!.Title, host.Edit.SentTitle.Isbn, host.Edit.SentTitle.Issn, host.Edit.SentTitle.Author, host.Edit.SentTitle.Binding));
     }
 

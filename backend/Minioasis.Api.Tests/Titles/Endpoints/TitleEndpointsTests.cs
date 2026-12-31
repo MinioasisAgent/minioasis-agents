@@ -28,7 +28,7 @@ public sealed class TitleEndpointsTests
     private const string CompleteTitle = """
         { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-3", "noIsbn": false, "issn": "0376 463x",
           "classMark": "851.486", "noAuthor": false, "author": "羅智成", "publisherId": "5", "seriesId": "31", "subject": "現代詩",
-          "languageIds": ["chi", "eng"], "tagIds": ["41", "40"], "binding": "paperback" }
+          "languageIds": ["chi", "eng"], "tagIds": ["41", "40"], "binding": "softcover" }
         """;
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class TitleEndpointsTests
         Assert.Equal(["listMaterialTypes", "readEntries 5,31,41,40", "addTitle"], koha.Calls);
         var sent = koha.SentTitle!;
         Assert.Equal(
-            ("光之書", "BK", "9789570812343", "0376-463X", "851.486", "羅智成", "5", "31", "現代詩", "paperback"),
+            ("光之書", "BK", "9789570812343", "0376-463X", "851.486", "羅智成", "5", "31", "現代詩", "softcover"),
             (sent.Title, sent.MaterialTypeId, sent.Isbn, sent.Issn, sent.ClassMark, sent.Author, sent.PublisherId, sent.SeriesId, sent.Subject, sent.Binding));
         Assert.Equal(["chi", "eng"], sent.LanguageIds);
         Assert.Equal(["41", "40"], sent.TagIds);
@@ -213,7 +213,7 @@ public sealed class TitleEndpointsTests
                     Series = "Old Series",
                     LanguageIds = ["chi", "eng"],
                     Tags = ["41", "Poetry"],
-                    Binding = "paperback",
+                    Binding = "softcover",
                 },
                 new DateTimeOffset(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8)),
                 [
@@ -245,7 +245,7 @@ public sealed class TitleEndpointsTests
               "series": { "id": "Old Series", "name": "Old Series", "inList": false }, "subject": null,
               "languages": [ { "id": "chi", "name": "Chinese" }, { "id": "eng", "name": "English" } ],
               "tags": [ { "id": "41", "name": "Poetry", "inList": true }, { "id": "Poetry", "name": "Poetry", "inList": false } ],
-              "binding": "paperback", "dateAdded": "2026-12-01",
+              "binding": "softcover", "dateAdded": "2026-12-01",
               "lastModified": "2026-12-10T14:05:31+08:00", "checkoutCount": 7, "lastCheckout": "2026-12-11",
               "copies": [ { "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2",
                             "source": { "id": "8", "name": "Book Fair", "inList": true }, "price": 45.9,
