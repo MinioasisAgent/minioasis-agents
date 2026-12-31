@@ -124,7 +124,7 @@ test("an action elsewhere on the page that stopped half-way hides the buttons", 
 });
 
 test("an action elsewhere on the page that finished only loads everything again", () => {
-  patronFines().changed();
+  patronFines().changed(false);
 
   expect(spies.reload).toHaveBeenCalledTimes(1);
   expect(spies.hold).not.toHaveBeenCalled();

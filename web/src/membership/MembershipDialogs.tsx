@@ -74,11 +74,12 @@ export interface MembershipDialogProps {
    */
   onRecordRead: (next: EditPageState) => void;
   /**
-   * Called after a write that may have changed the patron's account, with
-   * whether it stopped half-way or its answer was lost, and after a 409, which
-   * can tell staff to act on the Fines tab.
+   * The patron's amounts on the page. `changed` is called after a write that
+   * may have changed the patron's account, with whether it stopped half-way or
+   * its answer was lost, and after a 409, which can tell staff to act on the
+   * Fines tab.
    */
-  onFinesChanged: (stopped: boolean) => void;
+  fines: { changed: (stopped: boolean) => void };
   /** After a success: the line above the summary card (step 5), and the patron as read again. */
   onDone: (line: string, next: EditPageState) => void;
 }
@@ -173,12 +174,12 @@ export function useMembershipWrite({
   patronId,
   patronTypes,
   onRecordRead,
-  onFinesChanged,
+  fines,
   onDone,
   reload,
 }: Pick<
   MembershipDialogProps,
-  "patronId" | "patronTypes" | "onRecordRead" | "onFinesChanged" | "onDone"
+  "patronId" | "patronTypes" | "onRecordRead" | "fines" | "onDone"
 > & { reload: () => void }) {
   const [running, setRunning] = useState(false);
   const [answer, setAnswer] = useState<MembershipAnswerView | undefined>();
@@ -215,12 +216,12 @@ export function useMembershipWrite({
       setAnswer(view);
       if (view.reload) {
         reload();
-        onFinesChanged(false);
+        fines.changed(false);
       }
       return;
     }
 
-    onFinesChanged(view.kind === "stopped");
+    fines.changed(view.kind === "stopped");
     const patron = await loadPatron(patronId, signal);
     if (gone()) {
       return;

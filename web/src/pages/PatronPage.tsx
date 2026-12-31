@@ -227,7 +227,7 @@ function PatronView({
   // the status load again, with "Books on loan": the patron may owe a fine or
   // be suspended now (brief 030).
   function reloadOwed() {
-    fines.changed();
+    fines.changed(false);
     setRefresh((count) => count + 1);
   }
   const lost = useLostLoans(id, loans.reload, reloadOwed);
@@ -308,6 +308,13 @@ function PatronView({
   }
 
   const ready = record.kind === "ready";
+  // "Upgrade", "Renew membership", and "Terminate" are disabled while Koha may
+  // still be changing the deposit held that their dialogs would show: for the
+  // minute that hides the buttons of the Fines tab, and while "Finish" runs
+  // (brief 060, part 2, step 6). So no dialog is open with older amounts when
+  // "Finish" fails, and the dialog that starts the minute itself no longer
+  // offers its action.
+  const depositMayChange = fines.held || fines.finishing;
   const summary = ready
     ? patronSummary(record.record, record.patronTypes)
     : undefined;
@@ -336,6 +343,7 @@ function PatronView({
             <Button
               variant="outline"
               size="sm"
+              disabled={depositMayChange}
               onClick={() => {
                 openMembershipDialog("terminate");
               }}
@@ -349,7 +357,7 @@ function PatronView({
             <Button
               variant="outline"
               size="sm"
-              disabled={!ready}
+              disabled={!ready || depositMayChange}
               onClick={() => {
                 openMembershipDialog("upgrade");
               }}
@@ -359,7 +367,7 @@ function PatronView({
             <Button
               variant="outline"
               size="sm"
-              disabled={!ready}
+              disabled={!ready || depositMayChange}
               onClick={() => {
                 openMembershipDialog("renew");
               }}
@@ -389,7 +397,7 @@ function PatronView({
               setRecord(next);
             }
           },
-          onFinesChanged: fines.changed,
+          fines,
           onDone: (line: string, next: EditPageState) => {
             setMembershipDialog(undefined);
             setMembershipLine(line);
