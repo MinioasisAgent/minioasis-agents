@@ -33,7 +33,6 @@ import { patronLabels } from "@/patrons/labels";
 import { loadPatron } from "@/patrons/patronApi";
 import type { RenewalOptions, UpgradeOptions } from "./answers";
 import {
-  answerWasLost,
   chooseRenewalLine,
   chooseUpgradeLine,
   firstRenewalChoice,
@@ -76,10 +75,10 @@ export interface MembershipDialogProps {
   onRecordRead: (next: EditPageState) => void;
   /**
    * Called after a write that may have changed the patron's account, with
-   * whether its answer was lost, and after a 409, which can tell staff to act
-   * on the Fines tab.
+   * whether it stopped half-way or its answer was lost, and after a 409, which
+   * can tell staff to act on the Fines tab.
    */
-  onFinesChanged: (answerLost: boolean) => void;
+  onFinesChanged: (stopped: boolean) => void;
   /** After a success: the line above the summary card (step 5), and the patron as read again. */
   onDone: (line: string, next: EditPageState) => void;
 }
@@ -221,7 +220,7 @@ export function useMembershipWrite({
       return;
     }
 
-    onFinesChanged(answerWasLost(view));
+    onFinesChanged(view.kind === "stopped");
     const patron = await loadPatron(patronId, signal);
     if (gone()) {
       return;

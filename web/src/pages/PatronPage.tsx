@@ -63,6 +63,7 @@ import {
 } from "@/patrons/patronApi";
 import { patronLabels } from "@/patrons/labels";
 import {
+  holdAfterAddMs,
   patronAddedWarning,
   portraitNotSavedTitle,
   readPatronAdded,
@@ -146,6 +147,7 @@ export function PatronPage() {
     <PatronView
       key={id}
       id={id}
+      added={added}
       panels={panels}
       onPortraitSaved={portraitSaved}
     />
@@ -182,10 +184,13 @@ function PatronAddedPanel({ added }: { added: PatronAdded }) {
 
 function PatronView({
   id,
+  added,
   panels,
   onPortraitSaved,
 }: {
   id: string;
+  /** The add that led to the page, or undefined when it was reached another way. */
+  added: PatronAdded | undefined;
   panels: ReactNode;
   onPortraitSaved: () => void;
 }) {
@@ -209,9 +214,13 @@ function PatronView({
   // without clearing the card: the status depends on what the patron owes
   // (brief 030, rule 2).
   const [refresh, setRefresh] = useState(0);
-  const fines = usePatronFines(id, () => {
-    setRefresh((count) => count + 1);
-  });
+  const fines = usePatronFines(
+    id,
+    () => {
+      setRefresh((count) => count + 1);
+    },
+    () => holdAfterAddMs(added, Date.now()),
+  );
   const renewals = useRenewals(id, loans.reload);
   // After "Lost" (brief 039, part 2, steps 3 and 6) and after a check-in
   // (brief 017, part 2, step 13), "Owes", the label of the tab "Fines", and

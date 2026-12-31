@@ -380,6 +380,20 @@ export function finesAnswerView(
   };
 }
 
+/**
+ * The line while the buttons that write are hidden for one minute (brief 060,
+ * part 2, step 6), or undefined otherwise. After a failure of the tab itself,
+ * the panel already says to wait one minute.
+ */
+export function buttonsHiddenLine(
+  held: boolean,
+  answer: FinesAnswerView | undefined,
+): string | undefined {
+  return held && answer?.kind !== "failed"
+    ? "Koha may still be recording the last entry. The buttons appear again after one minute."
+    : undefined;
+}
+
 function shown(value: string | null): string {
   return value === null || value === "" ? dash : value;
 }

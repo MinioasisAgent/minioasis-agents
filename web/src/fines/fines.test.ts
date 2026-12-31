@@ -399,6 +399,8 @@ describe("the answer to a payment or a waiver (steps 4 to 7)", () => {
     problem(409, "fines.nothing_owed"),
     problem(409, "fines.unapplied_credit"),
     problem(409, "fines.book_not_returned"),
+    problem(409, "deposits.unfinished"),
+    problem(409, "deposits.cannot_finish"),
   ])("a refusal shows the backend's answer only (step 6): %j", (failure) => {
     expect(finesAnswerView(payment, { ok: false, failure })).toEqual({
       kind: "refused",

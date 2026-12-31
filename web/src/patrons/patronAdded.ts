@@ -1,3 +1,4 @@
+import { holdAfterFailureMs } from "@/lib/holds";
 import type { AddedPatron, EnrolmentFeePayment } from "./answers";
 import {
   depositNotCollectedWarning,
@@ -17,6 +18,8 @@ export interface PatronAdded {
   deposit: number;
   /** Where the recording of the money stopped, or null when it finished (brief 060, part 5). */
   stoppedAt: AddedPatron["stoppedAt"];
+  /** When the answer to the add arrived, in milliseconds since 1970 (see `holdAfterAddMs`). */
+  addedAt: number;
   portraitNotSaved: boolean;
 }
 
@@ -27,6 +30,7 @@ interface PatronAddedState {
 export function patronAddedState(
   patron: AddedPatron,
   portraitNotSaved: boolean,
+  addedAt: number,
 ): PatronAddedState {
   return {
     patronAdded: {
@@ -34,6 +38,7 @@ export function patronAddedState(
       enrolmentFeePayment: patron.enrolmentFeePayment,
       deposit: patron.deposit,
       stoppedAt: patron.stoppedAt,
+      addedAt,
       portraitNotSaved,
     },
   };
@@ -88,6 +93,7 @@ export function readPatronAdded(state: unknown): PatronAdded | undefined {
     enrolmentFeePayment,
     deposit,
     stoppedAt,
+    addedAt,
     portraitNotSaved,
   } = patronAdded as Partial<Record<string, unknown>>;
   if (
@@ -97,6 +103,8 @@ export function readPatronAdded(state: unknown): PatronAdded | undefined {
     typeof deposit !== "number" ||
     !Number.isFinite(deposit) ||
     !isStoppedAt(stoppedAt) ||
+    typeof addedAt !== "number" ||
+    !Number.isFinite(addedAt) ||
     typeof portraitNotSaved !== "boolean"
   ) {
     return undefined;
@@ -106,8 +114,26 @@ export function readPatronAdded(state: unknown): PatronAdded | undefined {
     enrolmentFeePayment,
     deposit,
     stoppedAt,
+    addedAt,
     portraitNotSaved,
   };
+}
+
+/**
+ * How much longer the Fines tab hides its buttons after an add that stopped
+ * half-way, because Koha may still be recording an entry (brief 060, part 2,
+ * step 6). The browser keeps the state of the add for the page, so the time
+ * counts from the add: a page that opens again later hides nothing.
+ */
+export function holdAfterAddMs(
+  added: PatronAdded | undefined,
+  now: number,
+): number {
+  if (added === undefined || added.stoppedAt === null) {
+    return 0;
+  }
+  const left = added.addedAt + holdAfterFailureMs - now;
+  return Math.min(Math.max(left, 0), holdAfterFailureMs);
 }
 
 /** The panel after an add whose portrait was not saved (brief 018, part 2, step 5). */

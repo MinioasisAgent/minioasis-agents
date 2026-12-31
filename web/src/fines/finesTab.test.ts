@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
 import type { PatronFines } from "./answers";
+import { noAnswer } from "@/api/failure";
+import type { FinesAnswerView } from "./fines";
 import { FinesTab } from "./PatronFines";
 
 /**
@@ -18,11 +20,13 @@ function tab(
   {
     amounts = { owed: 25, payable: 25 },
     held = false,
+    answer,
     finishing = false,
     terminated = false,
   }: {
     amounts?: Pick<PatronFines, "owed" | "payable">;
     held?: boolean;
+    answer?: FinesAnswerView;
     finishing?: boolean;
     terminated?: boolean;
   } = {},
@@ -45,7 +49,7 @@ function tab(
             },
           },
           reload: () => undefined,
-          answer: undefined,
+          answer,
           held,
           tables: 0,
           answered: () => undefined,
@@ -109,6 +113,47 @@ test("for the minute after a failure, no button that writes shows (step 6)", () 
   expect(buttons(tab({ held: 70 }, { held: true }))).toEqual([]);
   expect(buttons(tab({ held: 70, unfinished: true }, { held: true }))).toEqual(
     [],
+  );
+});
+
+test("while the buttons are hidden, the tab says why, but not beside a failure that says to wait one minute (step 6)", () => {
+  const line =
+    ">Koha may still be recording the last entry. The buttons appear again after one minute.<";
+  const failed: FinesAnswerView = {
+    kind: "failed",
+    failure: noAnswer,
+    line: "Wait one minute.",
+  };
+
+  expect(tab({}, { held: true })).toContain(line);
+  expect(
+    tab({}, { held: true, answer: { kind: "done", line: "Done." } }),
+  ).toContain(line);
+  expect(tab({}, { held: true, answer: failed })).not.toContain(line);
+  expect(tab({})).not.toContain(line);
+});
+
+test("a refusal shows the backend's title and detail, such as deposits.cannot_finish (part 3)", () => {
+  const html = tab(
+    { unfinished: true },
+    {
+      answer: {
+        kind: "refused",
+        failure: {
+          kind: "problem",
+          status: 409,
+          title: "Cannot be finished",
+          detail:
+            "The unfinished deposit entries are more than the deposit held. Tell the maintainer.",
+          code: "deposits.cannot_finish",
+        },
+      },
+    },
+  );
+
+  expect(html).toContain(">Cannot be finished<");
+  expect(html).toContain(
+    ">The unfinished deposit entries are more than the deposit held. Tell the maintainer.<",
   );
 });
 
