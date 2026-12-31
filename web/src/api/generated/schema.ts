@@ -8720,7 +8720,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.unapplied_credit: as for payFines, checked first. deposits.nothing_to_finish: nothing is unfinished, with the title "Nothing to finish" and the detail "Every deposit movement is complete." */
+            /** @description Nothing is recorded. fines.unapplied_credit: as for payFines, checked first. deposits.nothing_to_finish: nothing is unfinished, with the title "Nothing to finish" and the detail "Every deposit movement is complete." deposits.cannot_finish: the outstanding DEPOSIT_OUT, DONATION, and DEPOSIT_KEPT debits together exceed the deposit held, with the title "Cannot be finished" and the detail "The unfinished deposit entries are more than the deposit held. Tell the maintainer." */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8739,7 +8739,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "fines.unapplied_credit" | "deposits.nothing_to_finish";
+                        code: "fines.unapplied_credit" | "deposits.nothing_to_finish" | "deposits.cannot_finish";
                     };
                 };
             };
