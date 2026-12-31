@@ -36,7 +36,7 @@ public sealed class UpdateTitleUseCaseTests
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Same(record, koha.UpdatedRecord);
         Assert.Equal(
-            ("光之書", "9789570812343", "0376-4583", "paperback"),
+            ("光之書", "9789570812343", "0376-4583", "softcover"),
             (koha.SentTitle!.Title, koha.SentTitle.Isbn, koha.SentTitle.Issn, koha.SentTitle.Binding));
     }
 
@@ -232,12 +232,12 @@ public sealed class UpdateTitleUseCaseTests
     [Fact]
     public async Task Rule_2_a_binding_not_in_the_list_is_accepted_only_when_the_record_holds_it()
     {
-        var kept = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Binding = "softcover" }) };
-        var other = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Binding = "softcover" }) };
+        var kept = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Binding = "paperback" }) };
+        var other = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Binding = "paperback" }) };
 
         var accepted = await UpdateAsync(kept, "42", TitleRequests.Minimal with
         {
-            Binding = " softcover "
+            Binding = " paperback "
         });
         var refused = await UpdateAsync(other, "42", TitleRequests.Minimal with
         {
@@ -245,7 +245,7 @@ public sealed class UpdateTitleUseCaseTests
         });
 
         Assert.True(accepted.IsSuccess, accepted.Error?.Definition.Code);
-        Assert.Equal("softcover", kept.SentTitle!.Binding);
+        Assert.Equal("paperback", kept.SentTitle!.Binding);
         AssertError(refused, "titles.invalid_binding");
         Assert.DoesNotContain("updateTitle", other.Calls);
     }

@@ -24,7 +24,7 @@ public sealed class KohaAddTitleAdapterTests
         subject: "現代詩",
         languageIds: ["chi", "eng"],
         tagIds: ["41", "40"],
-        binding: "paperback");
+        binding: "softcover");
 
     [Fact]
     public async Task Rules_013_7_032_and_048_2_send_exactly_the_record_with_every_field_the_issn_in_022_the_languages_in_one_041_and_each_tag_in_its_own_690()
@@ -39,7 +39,7 @@ public sealed class KohaAddTitleAdapterTests
             {
               "leader": "00000nam a22000007a 4500",
               "fields": [
-                { "020": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "9789570812343" }, { "q": "paperback" } ] } },
+                { "020": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "9789570812343" }, { "q": "softcover" } ] } },
                 { "022": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "0376-4583" } ] } },
                 { "041": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "chi" }, { "a": "eng" } ] } },
                 { "084": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "851.486" }, { "2": "ncsclt" } ] } },

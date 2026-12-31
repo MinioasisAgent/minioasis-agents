@@ -179,7 +179,8 @@ public sealed class NewTitleTests
         { "a tag null", TitleRequests.Minimal with { TagIds = ["40", null] }, TitleErrorDefinitions.InvalidTag },
         { "an empty tag", TitleRequests.Minimal with { TagIds = [""] }, TitleErrorDefinitions.InvalidTag },
         { "binding unknown", TitleRequests.Minimal with { Binding = "leather" }, TitleErrorDefinitions.InvalidBinding },
-        { "binding in other letter case", TitleRequests.Minimal with { Binding = "Paperback" }, TitleErrorDefinitions.InvalidBinding },
+        { "the former binding paperback", TitleRequests.Minimal with { Binding = "paperback" }, TitleErrorDefinitions.InvalidBinding },
+        { "binding in other letter case", TitleRequests.Minimal with { Binding = "Softcover" }, TitleErrorDefinitions.InvalidBinding },
     };
 
     [Theory]
@@ -427,7 +428,7 @@ public sealed class NewTitleTests
     }
 
     [Theory]
-    [InlineData("paperback")]
+    [InlineData("softcover")]
     [InlineData("hardcover")]
     [InlineData("thread-bound")]
     [InlineData("spiral")]

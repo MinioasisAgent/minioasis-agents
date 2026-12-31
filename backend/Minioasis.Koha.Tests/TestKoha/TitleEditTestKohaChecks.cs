@@ -45,7 +45,7 @@ public sealed class TitleEditTestKohaChecks
         var unique = TestKohaTitles.UniqueBarcode();
         var titleId = await titles.CreateRecordAsync($$$"""
             [
-              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"paperback"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812343"},{"q":"softcover"}]}},
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"851.486"},{"2":"ncsclt"}]}},
               {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"羅智成"}]}},
