@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-31
 
 # 052 — Links on every title, barcode, and patron, and a version label
 
@@ -43,7 +43,7 @@ Staff open the page of any title, copy, or patron that a page shows with one cli
 
 **Opening a link**
 
-10. **A new tab.** Every link to the page of a title or a patron, on every page of Minioasis, opens that page in a new browser tab, and the page that staff clicked on stays open as it was. This covers every link of step 4, the column "Borrower" of a title's "Copies" (brief 027), and the link "Open the title's page" on "Add title" (brief 013). The left menu, the cards of the home page that open a list, and every button, such as "Add patron", "Edit", and "Cancel", still open their page in the same tab.
+10. **A new tab.** Every link to the page of a title or a patron, on every page of Minioasis, opens that page in a new browser tab, and the page that staff clicked on stays open as it was. This covers every link of step 4, the column "Borrower" of a title's "Copies" (brief 027), and the link "Open the title's page" on "Add title" (brief 013). The left menu, the cards of the home page that open a list, and every button, such as "Add patron", "Edit", and "Cancel", still open their page in the same tab. "Find a patron" on the home page is a search and not a link; it opens the patron it finds in a new tab, as brief 047, step 9, says (tundx, 2026-12-31).
 
 **Version label**
 
