@@ -15,8 +15,9 @@ namespace Minioasis.Application.Deposits.UseCases;
 /// <summary>
 /// Finishes a deposit movement that stopped half-way, and repeats only what is missing (brief 060, rule 7). For a
 /// terminated patron, it works out the entries of rule 5 again from the stored termination. For another patron, it adds
-/// the credit for the <c>DEPOSIT_OUT</c> charge that waits for it. It never records a payment, and the patron is not
-/// told (rule 10).
+/// the credit for the <c>DEPOSIT_OUT</c> charge that waits for it. It refuses, without a write, when the charges that
+/// wait for their credit exceed the deposit held (part 3). It never records a payment, and the patron is not told
+/// (rule 10).
 /// </summary>
 public sealed class FinishDepositUseCase(
     FinesPatronReader patrons,
@@ -55,11 +56,18 @@ public sealed class FinishDepositUseCase(
             return Failure(DepositErrorDefinitions.NothingToFinish);
         }
 
+        // Koha can record a charge a second time after the backend stopped waiting for it (part 5, "A late write").
+        var waiting = FinesRules.Round(deposit.Unsettled.Sum(charge => charge.Owed));
+        if (waiting > deposit.Held)
+        {
+            return Failure(DepositErrorDefinitions.CannotFinish);
+        }
+
         if (termination is null)
         {
             await accounts.TakeFromDepositAsync(
                 patronId,
-                FinesRules.Round(deposit.Unsettled.Sum(charge => charge.Owed)),
+                waiting,
                 [.. deposit.Unsettled.Select(charge => charge.Id)],
                 cancellationToken);
         }

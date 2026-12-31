@@ -21,4 +21,8 @@ public static class DepositErrorDefinitions
 
     public static readonly ApplicationErrorDefinition NothingToFinish =
         new("deposits.nothing_to_finish", ApplicationErrorCategory.Conflict);
+
+    /// <summary>The charges that wait for their credit exceed the deposit held, so only the maintainer can correct them.</summary>
+    public static readonly ApplicationErrorDefinition CannotFinish =
+        new("deposits.cannot_finish", ApplicationErrorCategory.Conflict);
 }
