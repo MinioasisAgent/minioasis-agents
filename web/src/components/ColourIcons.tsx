@@ -83,6 +83,17 @@ export function AddPatronIcon({ className }: ColourIconProps) {
   );
 }
 
+/** A white paper plane on a blue circle. */
+export function TelegramIcon({ className }: ColourIconProps) {
+  return (
+    <Drawing className={className}>
+      <circle cx="16" cy="16" r="13" fill="#0EA5E9" />
+      <path d="M6.5 15.5 25 8.5l-3.4 15-5.6-4-3.2 3.3-.9-5.2z" fill="#fff" />
+      <path d="M11.9 17.6 25 8.5 16 19.5l-3.2 3.3z" fill="#BAE6FD" />
+    </Drawing>
+  );
+}
+
 /** A blue book with an arrow down. */
 export function CheckInIcon({ className }: ColourIconProps) {
   return (

@@ -18,6 +18,7 @@ import { PatronTypesPage } from "@/pages/PatronTypesPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { ReadyForPickupPage } from "@/pages/ReadyForPickupPage";
 import { ReturnBooksPage } from "@/pages/ReturnBooksPage";
+import { TelegramPage } from "@/pages/TelegramPage";
 import { TitlePage } from "@/pages/TitlePage";
 import { TitlesPage } from "@/pages/TitlesPage";
 
@@ -32,6 +33,7 @@ export const pageRoutes = (
     <Route path="patrons" element={<PatronsPage />} />
     <Route path="patrons/new" element={<AddPatronPage />} />
     <Route path="patrons/:id" element={<PatronPage />} />
+    <Route path="telegram" element={<TelegramPage />} />
     <Route path="returns" element={<ReturnBooksPage />} />
     <Route path="ready-for-pickup" element={<ReadyForPickupPage />} />
     <Route path="history" element={<HistoryPage />} />
