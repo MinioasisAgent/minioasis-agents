@@ -207,18 +207,13 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
             : null;
         var title = TitleNumberOf(entry, copies) is { } titleNumber ? titles.GetValueOrDefault(titleNumber) : null;
         var patron = entry.PatronNumber is { } patronNumber ? patrons.GetValueOrDefault(patronNumber) : null;
-
-        // "{first name} {last name}", or the one of them that the library system holds, or null when it holds neither
-        // (brief 049, rule 4). A part that holds only white space is not held.
-        var parts = new[] { patron?.FirstName, patron?.LastName }.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
-        var name = parts.Count == 0 ? null : string.Join(' ', parts);
         return new HistoryEventResponse(
             entry.At,
             entry.Kind,
             title?.Number.ToString(CultureInfo.InvariantCulture),
             entry.Kind == HistoryEventKind.TitleRemoved ? entry.RemovedTitle : title?.Title,
             entry.Kind == HistoryEventKind.CopyRemoved ? entry.RemovedBarcode : copy?.Barcode,
-            patron is null ? null : new HistoryPatronResponse(patron.Number.ToString(CultureInfo.InvariantCulture), patron.CardNumber, name));
+            patron is null ? null : new HistoryPatronResponse(patron.Number.ToString(CultureInfo.InvariantCulture), patron.CardNumber, patron.Name));
     }
 
     /// <summary>

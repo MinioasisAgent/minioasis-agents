@@ -645,5 +645,21 @@
   "catalogue_lists.in_use": {
     "title": "Entry in use",
     "detail": "Titles or copies still use {name}. Change them first."
+  },
+  "telegram_links.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "telegram_links.invalid_search": {
+    "title": "Invalid search",
+    "detail": "Type a card number or a chat ID in digits only."
+  },
+  "telegram_links.invalid_identifier": {
+    "title": "Invalid chat ID",
+    "detail": "The chat ID must be a whole number."
+  },
+  "telegram_links.not_found": {
+    "title": "Chat not found",
+    "detail": "This chat was already removed."
   }
 }

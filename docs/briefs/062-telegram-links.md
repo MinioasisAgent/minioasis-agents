@@ -3,7 +3,7 @@
 
 # 062 — Telegram links in MariaDB, and the page "Telegram"
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature adds a database and changes where the patrons' Telegram bot keeps its links, so it is not small. It is not risky, because it writes nothing to Koha and a patron whose link is lost can register again in a minute.
 - **Changes data in Koha:** no
 - **Related briefs:** This brief replaces the SQLite file of brief 038 and builds the staff page that brief 038 left out. Brief 038 is changed in the same pull request. The typed confirmation is that of brief 014, part 2, step 7.

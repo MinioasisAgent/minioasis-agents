@@ -10436,6 +10436,226 @@
           }
         }
       }
+    },
+    "/api/v1/telegram-links/search": {
+      "post": {
+        "operationId": "searchTelegramLinks",
+        "summary": "List the Telegram chats that are linked to patrons, newest registration first",
+        "description": "Brief 062. Reads one page of links from the bot's MariaDB. With a text of digits, it first finds the patron with that card number with GET /patrons and q on me.cardnumber. Then it reads the patrons of the page with one GET /patrons and q on patron_id. The backend logs no name and not the text.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramLinkSearch"
+              },
+              "example": {
+                "text": "0415",
+                "page": 1,
+                "pageSize": 20
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The search ran. links is empty when no link matches, and also for a page past the end.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramLinkPage"
+                },
+                "example": {
+                  "total": 1,
+                  "links": [
+                    {
+                      "chatId": "123456789",
+                      "patron": {
+                        "id": "51",
+                        "cardNumber": "415",
+                        "name": "Mei Ling Tan"
+                      },
+                      "reminder": true,
+                      "registeredAt": "2026-12-20T15:02:11+08:00"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha or MariaDB. invalid_request: the body is not in the form of TelegramLinkSearch, page or pageSize is missing or null, or text is longer than 30 characters; a missing text is treated as null. telegram_links.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\" telegram_links.invalid_search: text, without the white space around it, is neither empty nor digits with an optional minus sign in front (brief 062, rule 2); title \"Invalid search\", detail \"Type a card number or a chat ID in digits only.\"",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "invalid_request",
+                            "telegram_links.invalid_page",
+                            "telegram_links.invalid_search"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid search",
+                  "detail": "Type a card number or a chat ID in digits only.",
+                  "code": "telegram_links.invalid_search",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/telegram-links/{chatId}": {
+      "delete": {
+        "operationId": "deleteTelegramLink",
+        "summary": "Remove the link of one Telegram chat",
+        "description": "Brief 062. Deletes the link of this chat only. It changes nothing in Koha, and the bot sends the patron nothing. The backend reads the patron's card number from Koha for its log line; when that read fails, the link is removed all the same.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "chatId",
+            "in": "path",
+            "required": true,
+            "description": "The chat's number, a 64-bit whole number that is negative for a group chat. Otherwise the backend returns 400 with the code telegram_links.invalid_identifier.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "123456789"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The chat is no longer linked."
+          },
+          "400": {
+            "description": "The chatId is not a 64-bit whole number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "const": "telegram_links.invalid_identifier"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid chat ID",
+                  "detail": "The chat ID must be a whole number.",
+                  "code": "telegram_links.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "No link has this chat ID. Nothing was deleted.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "telegram_links.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Chat not found",
+                  "detail": "This chat was already removed.",
+                  "code": "telegram_links.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10529,7 +10749,7 @@
         }
       },
       "ServerFailure": {
-        "description": "A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. On every route that calls the file storage (brief 012): 500 when the storage rejects the backend's credentials, and 503 when the storage returns an error, times out, or cannot be reached.",
+        "description": "A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. On every route that calls the file storage (brief 012): 500 when the storage rejects the backend's credentials, and 503 when the storage returns an error, times out, or cannot be reached. On the routes of the Telegram links (brief 062): 503 when their MariaDB returns an error, times out, cannot be reached, or is not configured.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -13930,6 +14150,123 @@
           "stoppedAt": {
             "enum": ["deposit", "payment", null],
             "description": "The step at which the termination stopped after TERMINATED was stored, or null when it finished. deposit: a write of the deposit failed (brief 060, part 5). payment: the payment of what the patron owes above the deposit held failed (brief 030, part 5)."
+          }
+        }
+      },
+      "TelegramLinkSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A search of the Telegram links for one page (brief 062).",
+        "required": [
+          "text",
+          "page",
+          "pageSize"
+        ],
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 30,
+            "description": "A card number or a chat ID, or null or an empty text for every link. White space around it is ignored, and so are the leading zeros of a card number (brief 062, rules 2 and 3)."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The page number, counted from 1."
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "The number of links on one page, from 1 to 100."
+          }
+        }
+      },
+      "TelegramLinkPage": {
+        "type": "object",
+        "description": "One page of Telegram links.",
+        "required": [
+          "total",
+          "links"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The number of links that match, on all pages."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TelegramLink"
+            }
+          }
+        }
+      },
+      "TelegramLink": {
+        "type": "object",
+        "description": "One Telegram chat and the patron it acts for.",
+        "required": [
+          "chatId",
+          "patron",
+          "reminder",
+          "registeredAt"
+        ],
+        "properties": {
+          "chatId": {
+            "type": "string",
+            "description": "The chat's number, as a decimal string."
+          },
+          "patron": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TelegramLinkPatron"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The patron, or null when Koha holds no patron with the link's number (brief 062, rule 5)."
+          },
+          "reminder": {
+            "type": "boolean",
+            "description": "Whether the daily loan reminder is on."
+          },
+          "registeredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the chat was registered, with the offset of the library's time zone."
+          }
+        }
+      },
+      "TelegramLinkPatron": {
+        "type": "object",
+        "description": "The patron of a Telegram link.",
+        "required": [
+          "id",
+          "cardNumber",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's patron_id, as a decimal string."
+          },
+          "cardNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The card number as Koha holds it. The frontend shows it with at least four digits."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"{first name} {last name}\", or the one of them that Koha holds, or null when Koha holds neither (brief 049, rule 4)."
           }
         }
       }

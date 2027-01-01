@@ -436,5 +436,9 @@ internal sealed class KohaHistoryAdapter(
         return true;
     }
 
-    private static string Operation(string kohaOperation) => $"{kohaOperation} in history.search";
+    /// <summary>
+    /// How a log line names a call of this class. It names no route, because the Telegram links also read patrons here
+    /// (brief 062, part 3).
+    /// </summary>
+    private static string Operation(string kohaOperation) => $"{kohaOperation} in the history adapter";
 }

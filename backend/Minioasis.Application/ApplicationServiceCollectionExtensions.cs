@@ -17,6 +17,7 @@ using Minioasis.Application.Renewals.UseCases;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.TelegramLinks.UseCases;
 using Minioasis.Application.Titles.UseCases;
 
 namespace Minioasis.Application;
@@ -105,6 +106,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<UpgradeMembershipUseCase>();
         services.AddScoped<ListRenewalOptionsUseCase>();
         services.AddScoped<RenewMembershipUseCase>();
+        services.AddScoped<SearchTelegramLinksUseCase>();
+        services.AddScoped<DeleteTelegramLinkUseCase>();
         return services;
     }
 }

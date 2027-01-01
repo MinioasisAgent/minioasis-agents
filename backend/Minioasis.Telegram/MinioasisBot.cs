@@ -43,6 +43,7 @@ namespace Minioasis.Telegram;
 internal sealed class MinioasisBot(
     ITelegramBotClient bot,
     TelegramChatStore chats,
+    TelegramDatabaseSetup database,
     TelegramNoticeQueue notices,
     IServiceScopeFactory scopes,
     LibraryCalendar calendar,
@@ -130,16 +131,7 @@ internal sealed class MinioasisBot(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        try
-        {
-            await chats.CreateAsync(stoppingToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogError(exception, "The Telegram bot cannot open its SQLite file and does not start.");
-            return;
-        }
-
+        await database.Completed.WaitAsync(stoppingToken);
         logger.LogInformation("The Telegram bot started.");
         await Task.WhenAll(
             PollAsync(stoppingToken),

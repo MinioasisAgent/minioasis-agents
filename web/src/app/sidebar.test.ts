@@ -13,6 +13,7 @@ import {
   PatronsIcon,
   PatronTypesIcon,
   ReadyForPickupIcon,
+  TelegramIcon,
   TitlesIcon,
 } from "@/components/ColourIcons";
 import { Sidebar } from "./Sidebar";
@@ -28,6 +29,7 @@ test("each entry shows its own icon before its words", () => {
     [HomeIcon, "Home"],
     [PatronsIcon, "Patrons"],
     [AddPatronIcon, "Add patron"],
+    [TelegramIcon, "Telegram"],
     [CheckInIcon, "Check in"],
     [ReadyForPickupIcon, "Ready for pickup"],
     [HistoryIcon, "History"],
@@ -52,6 +54,6 @@ test("each entry shows its own icon before its words", () => {
 test("a screen reader announces no icon", () => {
   const icons = html.match(/<svg\b[^>]*>/g) ?? [];
 
-  expect(icons).toHaveLength(12);
+  expect(icons).toHaveLength(13);
   expect(icons.every((icon) => icon.includes('aria-hidden="true"'))).toBe(true);
 });
