@@ -1633,13 +1633,13 @@
                     "type": "string",
                     "format": "binary",
                     "contentMediaType": "image/webp",
-                    "description": "The standard image: a WebP file of 1 to 102,400 bytes whose bytes 0 to 3 are \"RIFF\" and whose bytes 8 to 11 are \"WEBP\". The browser cuts the photo to the shape 3:4 (width to height) around its centre and creates it at most 480 × 640 pixels, lossless if it fits, otherwise lossy."
+                    "description": "The standard image: a WebP file of 1 to 204,800 bytes whose bytes 0 to 3 are \"RIFF\" and whose bytes 8 to 11 are \"WEBP\". The browser cuts the photo to the shape 3:4 (width to height) around its centre and creates it at most 480 × 640 pixels, lossless if it fits, otherwise lossy."
                   },
                   "thumbnail": {
                     "type": "string",
                     "format": "binary",
                     "contentMediaType": "image/webp",
-                    "description": "The thumbnail: a WebP file of 1 to 10,240 bytes with the same signature. The browser creates it at most 120 × 160 pixels, with the same shape, lossless if it fits, otherwise lossy."
+                    "description": "The thumbnail: a WebP file of 1 to 20,480 bytes with the same signature. The browser creates it at most 120 × 160 pixels, with the same shape, lossless if it fits, otherwise lossy."
                   }
                 }
               },
@@ -1659,7 +1659,7 @@
             "description": "Both images are stored."
           },
           "400": {
-            "description": "With portraits.invalid_identifier, the id is not valid. With invalid_request (title \"Invalid request\", detail \"The request is not in the form that Minioasis expects.\"), the body is not multipart/form-data with exactly the parts standard and thumbnail. With portraits.invalid_photo (title \"Invalid photo\", detail \"The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail.\"), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing.",
+            "description": "With portraits.invalid_identifier, the id is not valid. With invalid_request (title \"Invalid request\", detail \"The request is not in the form that Minioasis expects.\"), the body is not multipart/form-data with exactly the parts standard and thumbnail. With portraits.invalid_photo (title \"Invalid photo\", detail \"The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail.\"), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1691,7 +1691,7 @@
                 "example": {
                   "status": 400,
                   "title": "Invalid photo",
-                  "detail": "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail.",
+                  "detail": "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail.",
                   "code": "portraits.invalid_photo",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
