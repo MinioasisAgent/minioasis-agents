@@ -9,7 +9,7 @@
 - **Related briefs:** 003 (add patron), 022 and 037 (the Fines tab), 029 (upgrade and renewal), 030 (deposit and termination), and 038 (the bot's notices). This brief replaces brief 030, decision 2, the last sentence of its decision 9, and the last sentence of its rule 9. The build edits the affected sentences of these briefs in place.
 
 - **Changed during the build (2026-12-31):** the check showed that Koha can record an entry after the backend stopped waiting for it. Therefore the buttons of the Fines tab also stay hidden, and the three membership buttons stay disabled, for one minute after an action that stopped half-way (part 2, step 6), and `finishDeposit` gains the refusal `deposits.cannot_finish` (part 3; part 5, "A late write").
-- **Changed on 2027-01-01:** brief 061 adds corrections (part 3, `deposits.cannot_finish` and rules 6 and 7; part 5, "Until it is paid or finished" and "A late write").
+- **Changed on 2027-01-01:** brief 061 adds corrections (part 3, `deposits.cannot_finish` and rules 5, 6, and 7; part 5, "Until it is paid or finished" and "A late write").
 
 ## 1. Goal
 
@@ -56,7 +56,7 @@ The build's first commit makes these changes in `contracts/minioasis.openapi.jso
 | `settleDeposit` with another difference than Koha gives, or when the difference is 0; `terminatePatron` with another `held` | 409 | `deposits.changed` | "The deposit has changed" / "Check the new amounts." |
 | `settleDeposit` for a terminated patron | 409 | `patrons.terminated` | As brief 030 |
 | `finishDeposit` when nothing is unfinished | 409 | `deposits.nothing_to_finish` | "Nothing to finish" / "Every deposit movement is complete." |
-| `finishDeposit` when the outstanding `DEPOSIT_OUT`, `DONATION`, and `DEPOSIT_KEPT` debits together exceed the deposit held | 409 | `deposits.cannot_finish` | "Cannot be finished" / "The unfinished deposit entries are more than the deposit held. Press Correct on the entry that was recorded twice. If it has no Correct button, tell the maintainer." |
+| `finishDeposit` when the outstanding `DEPOSIT_OUT`, `DONATION`, and `DEPOSIT_KEPT` debits together exceed the deposit held, or when a terminated patron has a correction without its reversing credit (brief 061, rule 5) | 409 | `deposits.cannot_finish` | "Cannot be finished" / "The unfinished deposit entries are more than the deposit held. Press Correct on the entry that was recorded twice. If it has no Correct button, tell the maintainer." |
 | `settleDeposit` or `finishDeposit` while the patron has unapplied credit, before any write | 409 | `fines.unapplied_credit` | As brief 022, rule 3 |
 | `waiveCharge` for one of the four new kinds | 409 | `fines.not_waivable` | "Cannot be waived" / "A deposit entry cannot be waived." |
 
