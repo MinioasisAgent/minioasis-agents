@@ -9,6 +9,7 @@ using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.LostLoans.UseCases;
 using Minioasis.Application.Memberships.UseCases;
+using Minioasis.Application.Money.UseCases;
 using Minioasis.Application.Notices.Abstractions;
 using Minioasis.Application.Notices.Adapters;
 using Minioasis.Application.Patrons.UseCases;
@@ -58,6 +59,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ReturnBookUseCase>();
         services.AddScoped<ListRecentReturnsUseCase>();
         services.AddScoped<SearchHistoryUseCase>();
+        services.AddScoped<SearchMoneyUseCase>();
+        services.AddScoped<SearchDepositsHeldUseCase>();
         services.AddScoped<ListMaterialTypesUseCase>();
         services.AddScoped<ListLanguagesUseCase>();
         services.AddScoped<AddTitleUseCase>();
@@ -93,6 +96,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ListPatronCreditsUseCase>();
         services.AddScoped<PayFinesUseCase>();
         services.AddScoped<WaiveChargeUseCase>();
+        services.AddScoped<CorrectChargeUseCase>();
+        services.AddScoped<CorrectCreditUseCase>();
         services.AddScoped<ListPatronReservationsUseCase>();
         services.AddScoped<PlaceReservationUseCase>();
         services.AddScoped<CancelReservationUseCase>();

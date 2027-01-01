@@ -6,8 +6,9 @@ using Minioasis.Application.Fines.UseCases;
 namespace Minioasis.Api.Fines.Endpoints;
 
 /// <summary>
-/// The routes of brief 022: what a patron owes, the charges and the credits, a payment, and a waiver. The query
-/// parameters reach Application as text, which decides whether they are whole numbers in range (CD-002).
+/// The routes of brief 022: what a patron owes, the charges and the credits, a payment, and a waiver; and the two
+/// corrections of brief 061. The query parameters reach Application as text, which decides whether they are whole numbers
+/// in range (CD-002).
 /// </summary>
 internal static class FineEndpoints
 {
@@ -18,6 +19,8 @@ internal static class FineEndpoints
         endpoints.MapGet("/api/v1/patrons/{id}/fines/credits", ListPatronCreditsAsync);
         endpoints.MapPost("/api/v1/patrons/{id}/fines/payment", PayFinesAsync);
         endpoints.MapPost("/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver", WaiveChargeAsync);
+        endpoints.MapPost("/api/v1/patrons/{id}/fines/charges/{chargeId}/correction", CorrectChargeAsync);
+        endpoints.MapPost("/api/v1/patrons/{id}/fines/credits/{creditId}/correction", CorrectCreditAsync);
         return endpoints;
     }
 
@@ -69,4 +72,26 @@ internal static class FineEndpoints
         HttpContext context,
         CancellationToken cancellationToken) =>
         mapper.MapNoContent(await useCase.ExecuteAsync(new WaiveChargeRequest(id, chargeId, body.Reason), cancellationToken), context);
+
+    private static async Task<IResult> CorrectChargeAsync(
+        string id,
+        string chargeId,
+        CorrectChargeRequestBody body,
+        CorrectChargeUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.MapNoContent(await useCase.ExecuteAsync(new CorrectChargeRequest(id, chargeId, body.Reason), cancellationToken), context);
+
+    private static async Task<IResult> CorrectCreditAsync(
+        string id,
+        string creditId,
+        CorrectCreditRequestBody body,
+        CorrectCreditUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.MapNoContent(
+            await useCase.ExecuteAsync(new CorrectCreditRequest(id, creditId, body.Reason, body.Amount, body.Correctable), cancellationToken),
+            context);
 }

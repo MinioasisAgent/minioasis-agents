@@ -4,6 +4,8 @@ using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.UseCases;
+using Minioasis.Application.Money.Requests;
+using Minioasis.Application.Money.UseCases;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
@@ -91,6 +93,40 @@ internal sealed class StaffAtTheDesk(InMemoryKoha koha)
 
     public async Task<Application.Fines.Responses.PatronFinesResponse> FinesTabAsync() =>
         (await new GetPatronFinesUseCase(Patrons, koha, deposits).ExecuteAsync(new GetPatronFinesRequest(PatronNumber), Cancellation)).Value!;
+
+    /// <summary>Presses "Correct" on the charge, and returns the code of the refusal, or <c>null</c>.</summary>
+    public async Task<string?> CorrectChargeAsync(int chargeId, string reason = "Wrong") =>
+        (await new CorrectChargeUseCase(Patrons, koha, deposits)
+            .ExecuteAsync(new CorrectChargeRequest(PatronNumber, FormattableString.Invariant($"{chargeId}"), reason), Cancellation)).Error?.Definition.Code;
+
+    /// <summary>
+    /// Presses "Correct" on the payment or the waiver with what the tab shows as correctable, for that whole amount unless
+    /// <paramref name="amount"/> is given, and returns the code of the refusal, or <c>null</c>.
+    /// </summary>
+    public async Task<string?> CorrectCreditAsync(int creditId, decimal? amount = null, decimal? shown = null, string reason = "Wrong")
+    {
+        shown ??= (await CreditsAsync()).Single(credit => credit.Id == FormattableString.Invariant($"{creditId}")).Correctable;
+        return (await new CorrectCreditUseCase(Patrons, koha, deposits)
+            .ExecuteAsync(
+                new CorrectCreditRequest(PatronNumber, FormattableString.Invariant($"{creditId}"), reason, amount ?? shown, shown), Cancellation)).Error?.Definition.Code;
+    }
+
+    /// <summary>The table "Charges" of the Fines tab.</summary>
+    public async Task<IReadOnlyList<Application.Fines.Responses.ChargeResponse>> ChargesAsync() =>
+        (await new ListPatronChargesUseCase(Patrons, koha, deposits).ExecuteAsync(new ListPatronChargesRequest(PatronNumber, "1", "100"), Cancellation)).Value!.Charges;
+
+    /// <summary>The numbers of the charges on which the Fines tab shows "Correct".</summary>
+    public async Task<IReadOnlyList<int>> CorrectableChargesAsync() =>
+        [.. (await ChargesAsync()).Where(charge => charge.Correctable).Select(charge => int.Parse(charge.Id, System.Globalization.CultureInfo.InvariantCulture)).Order()];
+
+    /// <summary>The table "Payments and waivers" of the Fines tab.</summary>
+    public async Task<IReadOnlyList<Application.Fines.Responses.CreditResponse>> CreditsAsync() =>
+        (await new ListPatronCreditsUseCase(Patrons, koha, deposits).ExecuteAsync(new ListPatronCreditsRequest(PatronNumber, "1", "100"), Cancellation)).Value!.Credits;
+
+    /// <summary>The totals of the page "Money" for all days.</summary>
+    public async Task<Application.Money.Responses.MoneyTotalsResponse> MoneyAsync() =>
+        (await new SearchMoneyUseCase(koha, LibraryCalendars.On())
+            .ExecuteAsync(new SearchMoneyRequest("0001-01-01", "9999-12-31", 1, 20), Cancellation)).Value!.Totals;
 
     /// <summary>
     /// Presses, one after the other, the button that the Fines tab offers (part 2, step 2) until it offers none, and

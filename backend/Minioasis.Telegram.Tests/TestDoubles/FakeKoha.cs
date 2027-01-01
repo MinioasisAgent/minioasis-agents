@@ -307,6 +307,12 @@ internal sealed class FakeKoha :
     public Task<ListedPage<AccountCredit>> ListCreditsAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    public Task<AccountCredit?> ReadCreditAsync(PatronId patronId, ChargeId creditId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task CreditChargeAsync(PatronId patronId, string creditType, decimal amount, int chargeId, string note, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<AccountCharge?> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
@@ -316,10 +322,10 @@ internal sealed class FakeKoha :
     public Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCharge>> ListLedgerChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(PatronId patronId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCredit>> ListLedgerCreditsAsync(PatronId patronId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     public Task<int> AddChargeAsync(

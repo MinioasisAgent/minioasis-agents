@@ -1,3 +1,4 @@
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Requests;
@@ -14,9 +15,10 @@ namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
 /// Lists one page of a patron's charges in Koha's order, each with its kind (brief 022, step 8, and rule 8), whether it
-/// is still on loan (brief 037, rule 2), the loan it comes from (brief 022, rule 9), and its note (brief 060, part 3).
+/// is still on loan (brief 037, rule 2), the loan it comes from (brief 022, rule 9), its note (brief 060, part 3),
+/// and whether it can be corrected (brief 061, rule 1).
 /// </summary>
-public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
+public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts, DepositReader deposits)
     : IUseCase<ListPatronChargesRequest, ChargePageResponse>
 {
     public async Task<ApplicationResult<ChargePageResponse>> ExecuteAsync(
@@ -33,7 +35,7 @@ public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronA
             return Failure(FineErrorDefinitions.InvalidPage);
         }
 
-        var (_, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
+        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
@@ -41,6 +43,9 @@ public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronA
 
         var charges = await accounts.ListChargesAsync(patronId, page, cancellationToken);
 
+        // A correction of a charge on this page can stand anywhere in the account, so it is not looked for on the page.
+        var deposit = await deposits.ReadAsync(patronId, cancellationToken);
+        var terminated = patron!.Termination is not null;
         return ApplicationResult<ChargePageResponse>.Success(new ChargePageResponse(
             charges.Total,
             [
@@ -56,7 +61,8 @@ public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronA
                     FinesRules.Round(charge.Owed),
                     FinesRules.IsStillOnLoan(charge.Status, charge.CheckoutId),
                     charge.Loan,
-                    FinesRules.ChargeNote(charge))),
+                    FinesRules.ChargeNote(charge),
+                    CorrectionRules.IsCorrectable(charge, deposit, terminated))),
             ]));
     }
 

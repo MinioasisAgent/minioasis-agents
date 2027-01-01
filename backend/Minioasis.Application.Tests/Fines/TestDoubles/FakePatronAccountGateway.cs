@@ -27,6 +27,15 @@ internal sealed class FakePatronAccountGateway(List<string>? log = null) : IPatr
     /// <summary>The charge that the read finds, or <see langword="null"/> when the patron has no such charge.</summary>
     public AccountCharge? Charge { get; set; } = ChargeOf("OVERDUE", 1.5m, 1.5m);
 
+    /// <summary>The credit that the read finds, or <see langword="null"/> when the patron has no such credit.</summary>
+    public AccountCredit? Credit
+    {
+        get; set;
+    }
+
+    /// <summary>The credits of a correction, in order, also when the write failed (brief 061, rule 3).</summary>
+    public List<(string CreditType, decimal Amount, int ChargeId, string Note)> Credited { get; } = [];
+
     /// <summary>The answer of the read of every owed charge (brief 037, rule 5); one charge of 5.00 unless the test sets it.</summary>
     public IReadOnlyList<AccountCharge> OwedCharges { get; set; } = [ChargeOf("MANUAL", 5m, 5m)];
 
@@ -36,28 +45,28 @@ internal sealed class FakePatronAccountGateway(List<string>? log = null) : IPatr
     /// <summary>The calls, by their names in <see cref="Calls"/>, that throw the failure given.</summary>
     public Dictionary<string, KohaFailedException> Failures { get; } = [];
 
-    /// <summary>The answer of the read of every deposit charge (brief 060, rule 1); none unless the test sets it.</summary>
+    /// <summary>The answer of the read of every deposit charge and correcting charge (brief 060, rule 1; brief 061, rule 2); none unless the test sets it.</summary>
     public IReadOnlyList<AccountCharge> DepositCharges { get; set; } = [];
 
-    /// <summary>The answer of the read of every credit taken from the deposit (brief 060, rule 1); none unless the test sets it.</summary>
+    /// <summary>The answer of the read of every credit taken from the deposit and correcting credit (brief 060, rule 1; brief 061, rule 2); none unless the test sets it.</summary>
     public IReadOnlyList<AccountCredit> TakenFromDeposit { get; set; } = [];
 
     /// <summary>Makes every write throw the failure given.</summary>
     public void FailWrites(KohaFailedException failure)
     {
-        foreach (var write in new[] { "add charge", "take", "pay", "waive" })
+        foreach (var write in new[] { "add charge", "take", "credit charge", "pay", "waive" })
         {
             Failures[write] = failure;
         }
     }
 
     /// <summary>
-    /// The calls in order: account, charges, credits, charge, owed, unreturned, deposits, taken, add charge, take, pay,
-    /// and waive.
+    /// The calls in order: account, charges, credits, charge, credit, owed, unreturned, deposits, taken, add charge,
+    /// take, credit charge, pay, and waive.
     /// </summary>
     public IReadOnlyList<string> Calls => calls;
 
-    public int Writes => calls.Count(call => call is "add charge" or "take" or "pay" or "waive");
+    public int Writes => calls.Count(call => call is "add charge" or "take" or "credit charge" or "pay" or "waive");
 
     /// <summary>The charges that were added, in order, also when the write failed (brief 060, part 3).</summary>
     public List<(string DebitType, decimal Amount, string? Note)> Added { get; } = [];
@@ -146,6 +155,18 @@ internal sealed class FakePatronAccountGateway(List<string>? log = null) : IPatr
         return Record("charge", patronId, Charge);
     }
 
+    public Task<AccountCredit?> ReadCreditAsync(PatronId patronId, ChargeId creditId, CancellationToken cancellationToken)
+    {
+        LastChargeId = creditId;
+        return Record("credit", patronId, Credit);
+    }
+
+    public Task CreditChargeAsync(PatronId patronId, string creditType, decimal amount, int chargeId, string note, CancellationToken cancellationToken)
+    {
+        Credited.Add((creditType, amount, chargeId, note));
+        return Record("credit charge", patronId, true);
+    }
+
     public Task<IReadOnlyList<AccountCharge>> ListOwedChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record("owed", patronId, OwedCharges);
 
@@ -155,10 +176,10 @@ internal sealed class FakePatronAccountGateway(List<string>? log = null) : IPatr
         return Record("unreturned", patronId, UnreturnedFines);
     }
 
-    public Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCharge>> ListLedgerChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record("deposits", patronId, DepositCharges);
 
-    public Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(PatronId patronId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCredit>> ListLedgerCreditsAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record("taken", patronId, TakenFromDeposit);
 
     public Task<int> AddChargeAsync(PatronId patronId, string debitType, decimal amount, string? note, CancellationToken cancellationToken)

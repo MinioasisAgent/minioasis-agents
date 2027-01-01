@@ -19,8 +19,8 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Fines.Adapters;
 
 /// <summary>
-/// Reads a patron's account from Koha and records charges, payments, waivers, and deposit entries in it (briefs 022,
-/// 029, and 060, part 3), and translates Koha's answers (ER-010).
+/// Reads a patron's account from Koha and records charges, payments, waivers, deposit entries, and corrections in it
+/// (briefs 022, 029, 060, and 061, part 3), and translates Koha's answers (ER-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by the generated client, so that each body has exactly the properties of the
@@ -30,7 +30,8 @@ namespace Minioasis.Koha.Fines.Adapters;
 /// because Koha answers 500 to <c>debit_type</c> (test Koha, 26.11, 2026-12-15); a list of types matches each of them
 /// (test Koha, 26.11, 2026-12-31). The paths, parameters, and bodies come from <c>getPatronAccount</c>,
 /// <c>listPatronDebits</c>, <c>getPatronDebit</c>, <c>addPatronDebit</c>, <c>listPatronCredits</c>, and
-/// <c>addPatronCredit</c> in <c>contracts/patrons.openapi.json</c>, from <c>listItems</c> in
+/// <c>addPatronCredit</c> in <c>contracts/patrons.openapi.json</c>, from <c>getPatronCredit</c> in
+/// <c>contracts/official_koha_openapi.json</c>, from <c>listItems</c> in
 /// <c>contracts/items.openapi.json</c>, and from <c>listCheckouts</c> in <c>contracts/checkouts.openapi.json</c>
 /// (EX-001). A write is sent one time and never repeated (EX-010).
 /// </remarks>
@@ -48,15 +49,16 @@ internal sealed class KohaPatronAccountAdapter(
     /// <summary>Koha's filter of the overdue fines whose book has not been returned (brief 051, rule 4).</summary>
     private const string UnreturnedFineFilter = """{"type":"OVERDUE","status":"UNRETURNED"}""";
 
-    /// <summary>Koha's filter of the deposit charges (brief 060, rules 1 and 6).</summary>
-    private const string DepositFilter =
-        $$"""{"type":["{{DebitTypes.Deposit}}","{{DebitTypes.DepositOut}}","{{DebitTypes.Donation}}","{{DebitTypes.DepositKept}}"]}""";
+    /// <summary>Koha's filter of the deposit charges and of the correcting charges (brief 060, rules 1 and 6; brief 061, rule 2).</summary>
+    private const string LedgerChargeFilter =
+        $$"""{"type":["{{DebitTypes.Deposit}}","{{DebitTypes.DepositOut}}","{{DebitTypes.Donation}}","{{DebitTypes.DepositKept}}","{{DebitTypes.PaymentReversed}}","{{DebitTypes.WaiverReversed}}"]}""";
 
-    /// <summary>Koha's credit type of money taken from the deposit (brief 060, part 3).</summary>
-    private const string FromDeposit = "FROM_DEPOSIT";
-
-    /// <summary>Koha's filter of the credits that took money from the deposit (brief 060, rule 1).</summary>
-    private const string FromDepositFilter = $$"""{"type":"{{FromDeposit}}"}""";
+    /// <summary>
+    /// Koha's filter of the credits that took money from the deposit and of the correcting credits (brief 060, rule 1;
+    /// brief 061, rule 2).
+    /// </summary>
+    private const string LedgerCreditFilter =
+        $$"""{"type":["{{CreditTypes.FromDeposit}}","{{CreditTypes.HandBackReversed}}","{{CreditTypes.DonationReversed}}","{{CreditTypes.KeptReversed}}"]}""";
 
     /// <summary>
     /// The two totals, the balance, and the owed amount of each outstanding debit (brief 030, rule 2, and step 7);
@@ -188,26 +190,15 @@ internal sealed class KohaPatronAccountAdapter(
             cancellationToken);
     }
 
-    public async Task<AccountCharge?> ReadChargeAsync(
-        PatronId patronId,
-        ChargeId chargeId,
-        CancellationToken cancellationToken)
-    {
-        using var request = Get($"patrons/{patronId}/account/debits/{chargeId}", embed: null);
-        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
-        var status = (int)response.StatusCode;
-        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+    public Task<AccountCharge?> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
+        ReadLineAsync("getPatronDebit", $"patrons/{patronId}/account/debits/{chargeId}", ReadDebit, cancellationToken);
 
-        // Rule 5: Koha's 404 not_found is a charge that the patron does not have.
-        return status == 404 && KohaLoanJson.IsNotFound(answer)
-            ? null
-            : Read(
-                "getPatronDebit",
-                status,
-                response,
-                answer,
-                (_, debitAnswer) => debitAnswer?.RootElement is { ValueKind: JsonValueKind.Object } debit ? ReadDebit(debit) : null);
-    }
+    /// <summary>
+    /// Koha answers 404 for a credit of another patron and for a debit, as for an unknown number (test Koha, 26.11,
+    /// 2027-01-01).
+    /// </summary>
+    public Task<AccountCredit?> ReadCreditAsync(PatronId patronId, ChargeId creditId, CancellationToken cancellationToken) =>
+        ReadLineAsync("getPatronCredit", $"patrons/{patronId}/account/credits/{creditId}", ReadCredit, cancellationToken);
 
     public Task<IReadOnlyList<AccountCharge>> ListOwedChargesAsync(
         PatronId patronId,
@@ -223,20 +214,20 @@ internal sealed class KohaPatronAccountAdapter(
         return ListAllDebitsAsync(patronId, UnreturnedFineFilter, cancellationToken);
     }
 
-    public Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(
+    public Task<IReadOnlyList<AccountCharge>> ListLedgerChargesAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
-        return ListAllDebitsAsync(patronId, DepositFilter, cancellationToken);
+        return ListAllDebitsAsync(patronId, LedgerChargeFilter, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(
+    public async Task<IReadOnlyList<AccountCredit>> ListLedgerCreditsAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
         return await ReadAsync(
             "listPatronCredits",
-            $"patrons/{patronId}/account/credits?q={Uri.EscapeDataString(FromDepositFilter)}&_per_page=-1",
+            $"patrons/{patronId}/account/credits?q={Uri.EscapeDataString(LedgerCreditFilter)}&_per_page=-1",
             (_, answer) => ReadLines(answer, ReadCredit),
             cancellationToken);
     }
@@ -281,7 +272,7 @@ internal sealed class KohaPatronAccountAdapter(
         IReadOnlyList<int> chargeIds,
         CancellationToken cancellationToken)
     {
-        return AddCreditAsync(patronId, chargeId: null, NamedCredit(FromDeposit, amount, chargeIds), cancellationToken);
+        return AddCreditAsync(patronId, chargeId: null, NamedCredit(CreditTypes.FromDeposit, amount, chargeIds), cancellationToken);
     }
 
     public Task PayChargesAsync(
@@ -293,7 +284,7 @@ internal sealed class KohaPatronAccountAdapter(
         return AddCreditAsync(
             patronId,
             chargeId: null,
-            NamedCredit("PAYMENT", amount, chargeIds),
+            NamedCredit(CreditTypes.Payment, amount, chargeIds),
             cancellationToken);
     }
 
@@ -307,15 +298,19 @@ internal sealed class KohaPatronAccountAdapter(
         return AddCreditAsync(
             patronId,
             chargeId,
-            new JsonObject
-            {
-                ["credit_type"] = "WRITEOFF",
-                ["amount"] = amount,
-                ["account_lines_ids"] = new JsonArray(chargeId.Value),
-                ["library_id"] = options.Value.LibraryId,
-                ["note"] = reason,
-            },
+            NotedCredit(CreditTypes.Waiver, amount, chargeId.Value, reason),
             cancellationToken);
+    }
+
+    public Task CreditChargeAsync(
+        PatronId patronId,
+        string creditType,
+        decimal amount,
+        int chargeId,
+        string note,
+        CancellationToken cancellationToken)
+    {
+        return AddCreditAsync(patronId, chargeId: null, NotedCredit(creditType, amount, chargeId, note), cancellationToken);
     }
 
     /// <summary>
@@ -405,6 +400,14 @@ internal sealed class KohaPatronAccountAdapter(
         ["library_id"] = options.Value.LibraryId,
     };
 
+    /// <summary>The body of a credit that Koha sets against the one charge, with a note.</summary>
+    private JsonObject NotedCredit(string creditType, decimal amount, int chargeId, string note)
+    {
+        var body = NamedCredit(creditType, amount, [chargeId]);
+        body["note"] = note;
+        return body;
+    }
+
     private HttpRequestMessage Post(string path, JsonObject body)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.Value.ApiBaseAddress, path));
@@ -448,6 +451,31 @@ internal sealed class KohaPatronAccountAdapter(
         var status = (int)response.StatusCode;
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
         return Read(operation, status, response, answer, read);
+    }
+
+    /// <summary>
+    /// Reads one account line of the patron with <paramref name="readLine"/>, or returns <c>null</c> when Koha answers 404
+    /// <c>not_found</c>, which means that the patron does not have it (brief 022, rule 5).
+    /// </summary>
+    private async Task<TLine?> ReadLineAsync<TLine>(
+        string operation,
+        string path,
+        Func<JsonElement, TLine?> readLine,
+        CancellationToken cancellationToken)
+        where TLine : class
+    {
+        using var request = Get(path, embed: null);
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return status == 404 && KohaLoanJson.IsNotFound(answer)
+            ? null
+            : Read(
+                operation,
+                status,
+                response,
+                answer,
+                (_, line) => line?.RootElement is { ValueKind: JsonValueKind.Object } found ? readLine(found) : null);
     }
 
     private HttpRequestMessage Get(string pathAndQuery, string? embed)

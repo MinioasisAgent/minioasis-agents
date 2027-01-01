@@ -349,7 +349,8 @@ public sealed class HalfFinishedDepositTests
 
     /// <summary>
     /// The backend stopped waiting for the hand-back of a termination, staff pressed Finish, and Koha then recorded the
-    /// first hand-back too (part 5, "A late write"). Only the maintainer can correct this, so nothing more is written.
+    /// first hand-back too (part 5, "A late write"). Nothing more is written until staff correct one of the two (brief 061,
+    /// part 5).
     /// </summary>
     [Fact]
     public async Task A_late_hand_back_after_the_finish_of_a_termination_is_refused_by_every_action()
@@ -361,13 +362,13 @@ public sealed class HalfFinishedDepositTests
 
         koha.Charge("DEPOSIT_OUT", 50m);
 
-        await AssertOnlyTheMaintainerCanCorrectAsync("DEPOSIT_OUT");
         Assert.Equal(new LedgerTotals(Held: 0m, HandedBack: 100m, Owed: 50m), koha.Totals);
+        await AssertOnlyCorrectHelpsAsync("DEPOSIT_OUT");
     }
 
     /// <summary>
     /// The late hand-back arrives before staff press Finish, and the deposit held covers both hand-backs of 10, because a
-    /// fine of 40 is owed. Finish settles the fine and one hand-back, and the other one then waits for the maintainer.
+    /// fine of 40 is owed. Finish settles the fine and one hand-back, and the other one then waits until staff correct it.
     /// </summary>
     [Fact]
     public async Task A_late_hand_back_that_the_deposit_held_covers_waits_after_the_finish_and_takes_no_money()
@@ -380,8 +381,8 @@ public sealed class HalfFinishedDepositTests
 
         Assert.True((await staff.FinishAsync()).IsSuccess);
 
-        await AssertOnlyTheMaintainerCanCorrectAsync("DEPOSIT_OUT");
         Assert.Equal(new LedgerTotals(Held: 0m, HandedBack: 20m, Owed: 10m), koha.Totals);
+        await AssertOnlyCorrectHelpsAsync("DEPOSIT_OUT");
     }
 
     /// <summary>
@@ -400,8 +401,8 @@ public sealed class HalfFinishedDepositTests
 
         koha.ApplyCreditsToTheOldestCharges();
 
-        await AssertOnlyTheMaintainerCanCorrectAsync("DEPOSIT_KEPT");
         Assert.Equal(new LedgerTotals(Held: 0m, Kept: 50m, Owed: 50m), koha.Totals);
+        await AssertOnlyCorrectHelpsAsync("DEPOSIT_KEPT");
     }
 
     /// <summary>
@@ -503,7 +504,8 @@ public sealed class HalfFinishedDepositTests
         Assert.Empty(koha.Faults);
     }
 
-    private async Task AssertOnlyTheMaintainerCanCorrectAsync(string waiting)
+    /// <summary>Every action is refused without a write except "Correct" on the waiting charge, after which nothing is unfinished or owed.</summary>
+    private async Task AssertOnlyCorrectHelpsAsync(string waiting)
     {
         var writes = koha.Writes.Count;
 
@@ -520,6 +522,10 @@ public sealed class HalfFinishedDepositTests
 
         Assert.Equal(["deposits.cannot_finish", .. Enumerable.Repeat("deposits.unfinished", 6)], refusals);
         Assert.Equal(writes, koha.Writes.Count);
+
+        Assert.Null(await staff.CorrectChargeAsync(koha.Newest(waiting)));
+        await AssertNextAsync("");
+        Assert.Equal((0m, 0m), (koha.Totals.Owed, koha.Totals.Unapplied));
     }
 
     /// <summary>Waives the fee when Koha recorded it, as brief 029, part 5, tells staff.</summary>

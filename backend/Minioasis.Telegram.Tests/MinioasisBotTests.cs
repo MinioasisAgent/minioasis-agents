@@ -750,6 +750,8 @@ public sealed class MinioasisBotTests : IAsyncLifetime
     [InlineData("enrolment", "Enrolment fee")]
     [InlineData("membership_renewal", "Membership renewal fee")]
     [InlineData("membership_upgrade", "Membership upgrade fee")]
+    [InlineData("payment_reversed", "Payment reversed")]
+    [InlineData("waiver_reversed", "Waiver reversed")]
     [InlineData("processing", "Processing fee")]
     [InlineData("rental", "Rental fee")]
     [InlineData("other", "Other charge")]

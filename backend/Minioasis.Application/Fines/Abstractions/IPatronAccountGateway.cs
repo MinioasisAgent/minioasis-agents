@@ -7,7 +7,7 @@ namespace Minioasis.Application.Fines.Abstractions;
 
 /// <summary>
 /// Reads a patron's account from the library system, and records charges, payments, waivers, and deposit entries in it
-/// (briefs 022, 029, and 060, part 3). Each write is sent one time and is never repeated (EX-010). A failure of Koha is
+/// (briefs 022, 029, 060, and 061, part 3). Each write is sent one time and is never repeated (EX-010). A failure of Koha is
 /// thrown as <see cref="KohaFailedException"/>, and cancellation by the caller as
 /// <see cref="OperationCanceledException"/>.
 /// </summary>
@@ -60,24 +60,34 @@ public interface IPatronAccountGateway
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns every <c>DEPOSIT</c>, <c>DEPOSIT_OUT</c>, <c>DONATION</c>, and <c>DEPOSIT_KEPT</c> charge of the patron,
-    /// owed or settled, without its book, in one read (brief 060, rules 1 and 6).
+    /// Returns the patron's own credit, or <c>null</c> when the patron has no credit with this number (brief 061, part 3).
     /// </summary>
-    Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(
+    Task<AccountCredit?> ReadCreditAsync(
+        PatronId patronId,
+        ChargeId creditId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns every <c>DEPOSIT</c>, <c>DEPOSIT_OUT</c>, <c>DONATION</c>, <c>DEPOSIT_KEPT</c>, <c>PAYMENT_REVERSED</c>, and
+    /// <c>WAIVER_REVERSED</c> charge of the patron, owed or settled, without its book, in one read (brief 060, rules 1
+    /// and 6; brief 061, rule 2).
+    /// </summary>
+    Task<IReadOnlyList<AccountCharge>> ListLedgerChargesAsync(
         PatronId patronId,
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns every <c>FROM_DEPOSIT</c> credit of the patron, in one read (brief 060, rule 1).
+    /// Returns every <c>FROM_DEPOSIT</c>, <c>OUT_REVERSED</c>, <c>DONATION_REVERSED</c>, and <c>KEPT_REVERSED</c> credit of
+    /// the patron, in one read (brief 060, rule 1; brief 061, rule 2).
     /// </summary>
-    Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(
+    Task<IReadOnlyList<AccountCredit>> ListLedgerCreditsAsync(
         PatronId patronId,
         CancellationToken cancellationToken);
 
     /// <summary>
     /// Charges the patron <paramref name="amount"/> with the debit type <paramref name="debitType"/>, one of
     /// <see cref="DebitTypes"/>, and returns the number of the new charge (brief 029, rules 5 and 7; brief 060, rules 2
-    /// to 5). The <paramref name="note"/>, or <c>null</c> for none, may name a person, so it is never logged.
+    /// to 5; brief 061, rules 3 and 4). The <paramref name="note"/>, or <c>null</c> for none, may name a person, so it is never logged.
     /// </summary>
     Task<int> AddChargeAsync(
         PatronId patronId,
@@ -94,6 +104,19 @@ public interface IPatronAccountGateway
         PatronId patronId,
         decimal amount,
         IReadOnlyList<int> chargeIds,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records one credit of the type <paramref name="creditType"/>, one of <see cref="CreditTypes"/>, and of
+    /// <paramref name="amount"/>, set against the one charge <paramref name="chargeId"/>, with <paramref name="note"/>
+    /// (brief 061, rules 2 to 5). The note may name a person, so it is never logged.
+    /// </summary>
+    Task CreditChargeAsync(
+        PatronId patronId,
+        string creditType,
+        decimal amount,
+        int chargeId,
+        string note,
         CancellationToken cancellationToken);
 
     /// <summary>
