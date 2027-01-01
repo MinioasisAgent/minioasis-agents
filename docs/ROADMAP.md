@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-31
+- **Last Updated:** 2027-01-01
 
 # Roadmap
 
@@ -67,6 +67,7 @@ The order below is a proposal. The maintainer decides it.
 | 055 | Withdraw a copy | `docs/briefs/055-withdraw-a-copy.md` | The maintainer's request of 2026-12-23. Staff withdraw a copy that the library no longer lends, and put it back into use. The copy keeps its record and its history. All actions of a copy are in one "Action" dropdown. Built on 2026-12-23. |
 | 059 | Batch upload of cover photos | `docs/briefs/059-batch-upload-covers.md` | The maintainer's request of 2026-12-29. Staff choose many photos, each named after the barcode of a copy, and Minioasis stores each as the cover of that copy's title. The page shows the number of photos and the shares that were uploaded and that failed. For a title that already has a cover, staff see both photos and choose one. Approved on 2026-12-29. |
 | 060 | Record every deposit movement | `docs/briefs/060-record-deposits.md` | The maintainer's request of 2026-12-31 for a permanent ledger of patron money. Every deposit collected, handed back, kept, or donated gets its own entry in the patron's account in Koha. Built on 2026-12-31. A later brief adds the page "Money", with totals, the deposits held, and corrections by opposite entries. Both are built before the library opens. |
+| 061 | The page "Money", and corrections | `docs/briefs/061-money-and-corrections.md` | The maintainer's request of 2026-12-31. Staff see the cash received and handed back in any period and the deposits held on any date, and repair a wrong entry with an opposite entry. Waits for the maintainer's approval. |
 
 ## Ideas not yet scheduled
 
