@@ -672,6 +672,13 @@ const numberColumn: TableColumn = {
   className: "text-right",
 };
 
+/**
+ * The last column of "Charges" stays in sight while the table scrolls
+ * sideways: a book and the note of a correcting entry together make the table
+ * wider than the window, and "Waive" and "Correct" would be out of it.
+ */
+const actionColumnClassName = "sticky right-0 z-10 bg-card";
+
 const chargeColumns: TableColumn[] = [
   numberColumn,
   { key: "date", header: "Date" },
@@ -683,7 +690,7 @@ const chargeColumns: TableColumn[] = [
   { key: "checkedIn", header: "Checked in" },
   { key: "amount", header: "Amount", className: "text-right" },
   { key: "owed", header: "Owed", className: "text-right" },
-  { key: "action", header: "" },
+  { key: "action", header: "", className: actionColumnClassName },
 ];
 
 /**
@@ -760,7 +767,7 @@ function ChargesSection({
                 <TableCell className="text-right tabular-nums">
                   {row.owed}
                 </TableCell>
-                <TableCell>
+                <TableCell className={actionColumnClassName}>
                   <span className="flex gap-2">
                     {waivable && row.waivable && (
                       <Button
