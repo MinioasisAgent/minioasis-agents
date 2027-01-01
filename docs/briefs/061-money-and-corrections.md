@@ -3,7 +3,7 @@
 
 # 061 — The page "Money" and corrections
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** risky. "Correct" records money in Koha, and one of its forms makes two writes that can stop half-way. The page "Money" only reads.
 - **Changes data in Koha:** yes
 - **Related briefs:** 022 (the Fines tab), 034 (History, which reads the same log), and 060 (the deposit entries, whose terms this brief uses). The build edits in place the sentences of briefs 022 and 060 that this brief changes: the columns and kinds of both tables of the Fines tab; brief 022, rules 6 and 8; and brief 060, rules 6 and 7 and part 5, "A late write" and "Until it is paid or finished".
