@@ -391,6 +391,29 @@ public sealed class HalfFinishedCorrectionTests
         Assert.Equal((0m, 0m), (koha.Totals.Owed, koha.Totals.Unapplied));
     }
 
+    /// <summary>
+    /// Part 2, step 9, and rule 6: staff give back money that the patron should not have paid, and waive the new charge. An
+    /// older fine of the same amount stays owed, which shows that the waiver names the new charge: a credit that named none
+    /// would settle the older one.
+    /// </summary>
+    [Fact]
+    public async Task Step_9_and_rule_6_a_reversed_payment_is_waived_and_the_waiver_settles_only_that_charge()
+    {
+        var payment = koha.RecordCredit("PAYMENT", 4m, [koha.Charge("OVERDUE", 4m)]);
+        koha.Charge("OVERDUE", 4m);
+        Assert.Null(await staff.CorrectCreditAsync(payment));
+
+        Assert.Null((await staff.WaiveAsync("PAYMENT_REVERSED")).Error?.Definition.Code);
+
+        Assert.Equal(["PAYMENT_REVERSED 4.00", "WRITEOFF 4.00"], koha.Writes);
+        Assert.Equal(
+            [("overdue", 4m), ("payment_reversed", 0m), ("overdue", 0m)],
+            (await staff.ChargesAsync()).Select(charge => (charge.Kind, charge.Owed)));
+        Assert.Equal(0m, koha.Totals.Unapplied);
+        var money = await staff.MoneyAsync();
+        Assert.Equal((0m, 4m), (money.Received, money.Waived));
+    }
+
     /// <summary>Part 2, step 10, and rule 6: staff undo a correction by paying or waiving its charge, or by handing back again.</summary>
     [Fact]
     public async Task Step_10_a_correction_is_undone()
