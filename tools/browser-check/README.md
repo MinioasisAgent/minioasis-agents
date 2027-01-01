@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-20
+- **Last Updated:** 2027-01-01
 
 # Browser-check helpers
 
@@ -14,7 +14,7 @@ Both use Python 3; `access_standin.py` also needs the package `cryptography`. Ne
 
 ## Start order
 
-Start the test Koha machine first (`scripts/test-koha-machine.sh start`) and the throwaway file storage (`scripts/test-storage.sh start`, `docs/running.md`), and stop both when the check is done.
+Start the test Koha machine first (`scripts/test-koha-machine.sh start`) and the throwaway file storage (`scripts/test-storage.sh start`, `docs/running.md`). The page "Telegram" also needs the throwaway MariaDB (`scripts/test-telegram-db.sh start`). Stop all of them when the check is done.
 
 1. `python3 -I tools/browser-check/cf_forwarder.py 8099`
 2. `STANDIN_WORK_DIR=/tmp/standin STANDIN_AUDIENCE=check-audience STANDIN_EMAIL=staff@example.org python3 -I tools/browser-check/access_standin.py`
@@ -36,6 +36,8 @@ Start the test Koha machine first (`scripts/test-koha-machine.sh start`) and the
    MINIOASIS_STORAGE_SECRET_ACCESS_KEY=minioasis-test-storage-secret-not-a-real-secret \
    MINIOASIS_TIME_ZONE=Asia/Kuala_Lumpur \
    MINIOASIS_LOST_BOOK_PRICE_MULTIPLE=2 \
+   MINIOASIS_TELEGRAM_DB_ADDRESS=127.0.0.1:5307 \
+   MINIOASIS_TELEGRAM_DB_PASSWORD=minioasis-test-telegram-db-password \
    dotnet run --project Minioasis.Api --no-launch-profile
    ```
 

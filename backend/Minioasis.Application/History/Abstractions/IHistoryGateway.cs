@@ -6,8 +6,9 @@ namespace Minioasis.Application.History.Abstractions;
 
 /// <summary>
 /// Reads the library system's log of events, and the copies, titles, and patrons that a page of it names (brief 034,
-/// part 3). Each method makes one read. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and
-/// cancellation by the caller as <see cref="OperationCanceledException"/>.
+/// part 3). The Telegram links use its two reads of patrons too (brief 062, part 3). Each method makes one read. A
+/// failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation by the caller as
+/// <see cref="OperationCanceledException"/>.
 /// </summary>
 public interface IHistoryGateway
 {

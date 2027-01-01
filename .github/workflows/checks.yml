@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-12-09
+# Last Updated: 2027-01-01
 
 name: Checks
 
@@ -30,9 +30,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # The runner's Docker runs the throwaway storage that the tests of
-      # Minioasis.Files need; the preflight script starts and stops it.
-      - name: Run the preflight checks, with a throwaway storage
+      # The runner's Docker runs the throwaway storage and the throwaway MariaDB
+      # that the tests of Minioasis.Files and Minioasis.Telegram need; the
+      # preflight script starts and stops both.
+      - name: Run the preflight checks, with a throwaway storage and MariaDB
         run: bash scripts/preflight.sh
 
   rulebook:

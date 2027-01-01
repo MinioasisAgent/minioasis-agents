@@ -19,6 +19,7 @@ test.each([
   ["/patrons", ">Patrons</h1>"],
   ["/patrons/new", ">Add patron</h1>"],
   ["/patrons/42", ">Patron</h1>"],
+  ["/telegram", ">Telegram</h1>"],
   ["/patron-types", ">Patron types</h1>"],
   ["/catalogue-lists", ">Catalogue lists</h1>"],
   ["/titles", ">Titles</h1>"],

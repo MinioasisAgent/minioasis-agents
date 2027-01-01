@@ -1,9 +1,10 @@
 # Access: Level 2
-# Last Updated: 2026-12-20
+# Last Updated: 2027-01-01
 
 # The deployment of Minioasis: the backend and the frontend's nginx, pulled as
 # the images that CI published from master (.github/workflows/publish-images.yml),
-# and the file storage that holds the cover photos (brief 012), started with
+# the file storage that holds the cover photos (brief 012), and the MariaDB that
+# holds the links of the patrons' Telegram bot (brief 062), started with
 # `docker compose pull && docker compose up -d` (docs/deploying.md). The same
 # file deploys the testing copy and production. What differs is the machine,
 # the values in .env (MINIOASIS_IMAGE_OWNER names whose images to pull), the
@@ -28,6 +29,10 @@
 # own port. The backend reaches it there. The database publishes no port, so
 # only the storage reaches it. Nothing outside the machine reaches either.
 #
+# The database of the Telegram links publishes one port, on the machine's
+# 127.0.0.1:5306, because Koha's database uses port 3306 (brief 062, decision
+# 2). The backend reaches it there, and nothing outside the machine does.
+#
 # Docker keeps each container's log in a file. Each service limits it to five
 # files of 10 MB, so that the log cannot fill the machine's disk.
 
@@ -37,12 +42,12 @@ services:
   backend:
     image: ghcr.io/${MINIOASIS_IMAGE_OWNER:?}/minioasis-backend:latest
     network_mode: host
-    # Of the names in .env, the container receives only those named here. Eleven
+    # Of the names in .env, the container receives only those named here. Twelve
     # MINIOASIS_* settings take their values from .env, which Compose reads to
     # fill in each ${NAME}, and `:?` stops Compose with an error when a name is
-    # missing or empty in .env (.env.example, docs/running.md). The twelfth,
-    # MINIOASIS_STORAGE_URL, is fixed here, because the storage's address is
-    # fixed in this file.
+    # missing or empty in .env (.env.example, docs/running.md). MINIOASIS_STORAGE_URL
+    # and MINIOASIS_TELEGRAM_DB_ADDRESS are fixed here, because the addresses of
+    # the storage and of the Telegram links' database are fixed in this file.
     # Compose passes no other name from .env to the container, so a name such
     # as URLS, DOTNET_URLS, ASPNETCORE_URLS, or Kestrel__Endpoints__Http__Url
     # in .env does not change the backend's listening address, which stays
@@ -65,14 +70,17 @@ services:
       # The patrons' Telegram bot (brief 038), which the backend starts only
       # when MINIOASIS_TELEGRAM_BOT_TOKEN is set. `:-` passes an empty value
       # when a name is missing in .env, so these three names are optional.
-      # The bot's SQLite file is fixed in the volume telegram-data.
       MINIOASIS_TELEGRAM_BOT_TOKEN: ${MINIOASIS_TELEGRAM_BOT_TOKEN:-}
       MINIOASIS_TELEGRAM_API_URL: ${MINIOASIS_TELEGRAM_API_URL:-}
       MINIOASIS_TELEGRAM_REMINDER_DAYS: ${MINIOASIS_TELEGRAM_REMINDER_DAYS:-}
-      MINIOASIS_TELEGRAM_DB_PATH: /var/lib/minioasis-telegram/telegram.db
+      # The links of the bot's chats, which the page "Telegram" shows whether or
+      # not the bot runs (brief 062).
+      MINIOASIS_TELEGRAM_DB_ADDRESS: 127.0.0.1:5306
+      MINIOASIS_TELEGRAM_DB_PASSWORD: ${MINIOASIS_TELEGRAM_DB_PASSWORD:?}
       ASPNETCORE_URLS: http://127.0.0.1:5000
-    volumes:
-      - telegram-data:/var/lib/minioasis-telegram
+    # telegram-db is not named here, because the backend does not wait for it:
+    # the backend starts without it and tries again until it answers (brief 062,
+    # rule 9).
     depends_on:
       - storage
     restart: unless-stopped
@@ -151,10 +159,40 @@ services:
         max-size: "10m"
         max-file: "5"
 
+  # The links between Telegram chats and patrons (brief 062). MariaDB creates the
+  # database, its user, and both passwords at the first start only, when the
+  # volume is empty. The root account has the user's password and is allowed only
+  # from inside this container (brief 062, decision 4).
+  telegram-db:
+    image: mariadb:12.3
+    ports:
+      - "127.0.0.1:5306:3306"
+    environment:
+      MARIADB_DATABASE: minioasis_telegram
+      MARIADB_USER: minioasis_telegram
+      MARIADB_PASSWORD: ${MINIOASIS_TELEGRAM_DB_PASSWORD:?}
+      MARIADB_ROOT_PASSWORD: ${MINIOASIS_TELEGRAM_DB_PASSWORD:?}
+      MARIADB_ROOT_HOST: localhost
+    volumes:
+      - telegram-db-data:/var/lib/mysql
+    # The image's own check, over TCP, because the database's first start runs a
+    # temporary server that listens on no port.
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
 networks:
   storage:
 
 volumes:
   storage-files:
   storage-db-data:
-  telegram-data:
+  telegram-db-data:

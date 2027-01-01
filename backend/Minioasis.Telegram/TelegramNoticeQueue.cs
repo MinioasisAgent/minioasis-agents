@@ -7,8 +7,8 @@ namespace Minioasis.Telegram;
 /// <summary>
 /// The bot's implementation of the notification port (brief 038, part 3): it keeps the notices of each staff action in
 /// memory until the bot sends them, so that the staff action never waits for Telegram (decision 12). A notice that is
-/// waiting when the backend stops is lost. When the bot does not run, for example because its SQLite file cannot be
-/// opened, the oldest notices are dropped once <see cref="Capacity"/> actions wait, so that memory stays bounded.
+/// waiting when the backend stops is lost. While the bot waits for its MariaDB to answer, the oldest notices are dropped
+/// once <see cref="Capacity"/> actions wait, so that memory stays bounded.
 /// </summary>
 internal sealed class TelegramNoticeQueue : IPatronNoticeGateway
 {
