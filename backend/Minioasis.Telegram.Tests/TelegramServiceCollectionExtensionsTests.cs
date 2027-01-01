@@ -11,50 +11,85 @@ using Minioasis.Application;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Notices.Abstractions;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.TelegramLinks.Abstractions;
+using Minioasis.Application.TelegramLinks.Outcomes;
+using Minioasis.Telegram.Tests.TestDoubles;
 using System.Text.Json;
 using Xunit;
 
 namespace Minioasis.Telegram.Tests;
 
-public sealed class TelegramServiceCollectionExtensionsTests : IDisposable
+[Collection(TelegramDatabaseCollection.Name)]
+public sealed class TelegramServiceCollectionExtensionsTests : IAsyncLifetime
 {
-    private readonly string folder = Directory.CreateTempSubdirectory("minioasis-telegram-").FullName;
+    private static readonly string DatabaseAddress = $"{TestTelegramDatabase.Host}:{TestTelegramDatabase.Port}";
 
-    public void Dispose() => Directory.Delete(folder, recursive: true);
+    public async ValueTask InitializeAsync() => await TestTelegramDatabase.ResetAsync();
 
-    [Fact]
-    public void Without_a_token_no_bot_is_registered()
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("127.0.0.1:5307", null)]
+    [InlineData(null, "a-password")]
+    public async Task Decision_062_4_without_a_token_the_database_may_be_missing_and_the_links_are_unavailable(string? address, string? password)
     {
-        var services = new ServiceCollection();
+        await using var provider = Provider(token: null, address, password);
 
-        services.AddTelegramBot(new ConfigurationBuilder().Build());
-
-        Assert.Empty(services);
+        Assert.Empty(provider.GetServices<IHostedService>());
+        Assert.Equal(
+            RemoveTelegramLinkOutcome.Unavailable,
+            (await provider.GetRequiredService<ITelegramLinkGateway>().RemoveAsync(1, TestContext.Current.CancellationToken)).Outcome);
     }
 
     [Fact]
-    public void A_token_without_a_database_path_stops_the_startup()
+    public async Task Decision_062_3_without_a_token_the_table_is_created_and_no_bot_runs()
     {
-        var settings = new Dictionary<string, string?> { [TelegramServiceCollectionExtensions.TokenSetting] = "123:secret" };
+        await TestTelegramDatabase.ExecuteAsync("DROP TABLE telegram_chat");
+        await using var provider = Provider(token: null, DatabaseAddress, TestTelegramDatabase.Password);
 
-        var exception = Assert.Throws<InvalidOperationException>(() => new ServiceCollection()
-            .AddTelegramBot(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
+        var setup = Assert.IsType<TelegramDatabaseSetup>(Assert.Single(provider.GetServices<IHostedService>()));
+        await setup.StartAsync(TestContext.Current.CancellationToken);
+        await setup.Completed.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
+        Assert.Equal(
+            RemoveTelegramLinkOutcome.NotFound,
+            (await provider.GetRequiredService<ITelegramLinkGateway>().RemoveAsync(1, TestContext.Current.CancellationToken)).Outcome);
+    }
+
+    [Theory]
+    [InlineData(null, "a-password")]
+    [InlineData("127.0.0.1:5307", " ")]
+    public void Decision_062_4_a_token_without_the_database_stops_the_startup(string? address, string? password)
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => Provider("123:secret", address, password));
+
+        Assert.Contains(TelegramServiceCollectionExtensions.DatabaseAddressSetting, exception.Message, StringComparison.Ordinal);
+        Assert.Contains(TelegramServiceCollectionExtensions.DatabasePasswordSetting, exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("a-password", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData(":5306")]
+    [InlineData("127.0.0.1:0")]
+    [InlineData("127.0.0.1:mariadb")]
+    public void A_database_address_that_is_not_a_host_and_a_port_stops_the_startup_and_the_message_names_the_setting(string address)
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => Provider(token: null, address, "a-password"));
+
+        Assert.Contains(TelegramServiceCollectionExtensions.DatabaseAddressSetting, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("a-password", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Decision_12_with_a_token_the_bot_replaces_the_silent_notice_port_with_its_own_queue()
     {
-        var settings = new Dictionary<string, string?>
-        {
-            [TelegramServiceCollectionExtensions.TokenSetting] = "123:test",
-            [TelegramServiceCollectionExtensions.DatabasePathSetting] = Path.Combine(folder, "telegram.db"),
-        };
         var services = new ServiceCollection();
         services.AddApplication();
 
-        services.AddTelegramBot(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+        services.AddTelegram(Configuration("123:test", DatabaseAddress, TestTelegramDatabase.Password));
 
         var port = Assert.Single(services, service => service.ServiceType == typeof(IPatronNoticeGateway));
         Assert.Equal(ServiceLifetime.Singleton, port.Lifetime);
@@ -108,14 +143,15 @@ public sealed class TelegramServiceCollectionExtensionsTests : IDisposable
         {
             [TelegramServiceCollectionExtensions.TokenSetting] = "123:test",
             [TelegramServiceCollectionExtensions.ApiUrlSetting] = address,
-            [TelegramServiceCollectionExtensions.DatabasePathSetting] = Path.Combine(folder, "telegram.db"),
+            [TelegramServiceCollectionExtensions.DatabaseAddressSetting] = DatabaseAddress,
+            [TelegramServiceCollectionExtensions.DatabasePasswordSetting] = TestTelegramDatabase.Password,
         });
         builder.Services.AddApplication();
         builder.Services.AddSingleton(LostBookCharge.TryCreate("2", out var lostCharge) ? lostCharge : throw new InvalidOperationException());
         builder.Services.AddSingleton(provider => new LibraryCalendar(
             provider.GetRequiredService<TimeProvider>(),
             TimeZoneInfo.FindSystemTimeZoneById("Asia/Kuala_Lumpur")));
-        builder.Services.AddTelegramBot(builder.Configuration);
+        builder.Services.AddTelegram(builder.Configuration);
         using var host = builder.Build();
         await host.StartAsync(cancellationToken);
 
@@ -127,4 +163,21 @@ public sealed class TelegramServiceCollectionExtensionsTests : IDisposable
         Assert.Equal(MinioasisBot.Help, message.GetProperty("text").GetString());
         Assert.Equal("Html", message.GetProperty("parse_mode").GetString());
     }
+
+    private static ServiceProvider Provider(string? token, string? address, string? password) =>
+        new ServiceCollection()
+            .AddLogging()
+            .AddSingleton(TimeProvider.System)
+            .AddTelegram(Configuration(token, address, password))
+            .BuildServiceProvider();
+
+    private static IConfiguration Configuration(string? token, string? address, string? password) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [TelegramServiceCollectionExtensions.TokenSetting] = token,
+                [TelegramServiceCollectionExtensions.DatabaseAddressSetting] = address,
+                [TelegramServiceCollectionExtensions.DatabasePasswordSetting] = password,
+            })
+            .Build();
 }

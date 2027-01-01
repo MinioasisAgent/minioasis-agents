@@ -8,8 +8,8 @@ namespace Minioasis.Application.Tests.History.TestDoubles;
 /// The history gateway, answering with what the test sets: the log, and the copies, titles, and patrons that it holds,
 /// of which each read returns those asked for, the patron with a card number, found among <see cref="Patrons"/>, and the
 /// numbers of <see cref="FoundCopies"/> for a title or a barcode, at most as many as asked for. It records each call, and
-/// throws <see cref="PatronFailure"/> from <see cref="FindPatronAsync"/> and <see cref="CopyFailure"/> from
-/// <see cref="FindCopiesAsync"/> when the test sets one.
+/// throws <see cref="PatronFailure"/> from <see cref="FindPatronAsync"/> and <see cref="ReadPatronsAsync"/>, and
+/// <see cref="CopyFailure"/> from <see cref="FindCopiesAsync"/>, when the test sets one.
 /// </summary>
 internal sealed class FakeHistoryGateway : IHistoryGateway
 {
@@ -77,7 +77,9 @@ internal sealed class FakeHistoryGateway : IHistoryGateway
         Task.FromResult(Read("titles", numbers, Titles, title => title.Number));
 
     public Task<IReadOnlyList<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
-        Task.FromResult(Read("patrons", numbers, Patrons, patron => patron.Number));
+        PatronFailure is not null
+            ? Task.FromException<IReadOnlyList<HistoryPerson>>(PatronFailure)
+            : Task.FromResult(Read("patrons", numbers, Patrons, patron => patron.Number));
 
     public Task<int?> FindPatronAsync(string cardNumber, CancellationToken cancellationToken)
     {

@@ -70,6 +70,14 @@ internal sealed class ApiTestHostFactory(
 
         builder.UseEnvironment(environment);
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(merged));
+
+        // The settings above reach the host only when it is built. Program reads the Telegram settings before that, while
+        // it registers the services, so the settings of this host are also given to it from the start.
+        foreach (var (key, value) in merged.Where(setting => setting.Value is not null))
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
         builder.ConfigureTestServices(services =>
         {

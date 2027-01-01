@@ -11,7 +11,10 @@ public sealed class LibraryCalendar(TimeProvider timeProvider, TimeZoneInfo time
 
     /// <summary>The calendar date in the library's time zone at <paramref name="moment"/> (brief 044, rule 1).</summary>
     public DateOnly DateOf(DateTimeOffset moment) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, timeZone).DateTime);
+        DateOnly.FromDateTime(InLibraryTime(moment).DateTime);
+
+    /// <summary><paramref name="moment"/> with the offset of the library's time zone (brief 062, part 2, step 2).</summary>
+    public DateTimeOffset InLibraryTime(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, timeZone);
 
     /// <summary>
     /// The first moment of <paramref name="date"/> in the library's time zone, at that zone's offset from UTC then
