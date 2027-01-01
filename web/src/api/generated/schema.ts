@@ -880,6 +880,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/money/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the money entries of a period, with its totals
+         * @description Brief 061, rules 7 to 9. Reads Koha's log with GET /action_logs: the rows of module FINES and action CREATE for the types of brief 061, rule 7. A row that the backend cannot read fails the request and is never skipped. Then it reads, for that page's entries only, the patrons whom they name. A day is a day in the library's time zone. Writes nothing. The answer holds patrons' names and card numbers, and the backend logs none of them.
+         */
+        post: operations["searchMoney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/money/deposits/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the patrons whose deposit the library holds at the end of a day
+         * @description Brief 061, step 4 and rules 7 and 8. Reads Koha's log with GET /action_logs: the rows of module FINES and action CREATE for the types of brief 061, rule 7. A row that the backend cannot read fails the request and is never skipped. Then it reads, for that page's patrons only, their names and what they owe today, with GET /patrons and the embed account_balance. Writes nothing. The backend logs no name and no card number.
+         */
+        post: operations["searchDepositsHeld"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/returns": {
         parameters: {
             query?: never;
@@ -1004,6 +1044,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/patrons/{id}/fines/charges/{chargeId}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct a wrong deposit entry with an opposite entry
+         * @description Brief 061, rules 1 to 4. Corrects a whole DEPOSIT, DEPOSIT_OUT, DONATION, or DEPOSIT_KEPT debit; the wrong entry stays. An unpaid DEPOSIT gets a FROM_DEPOSIT credit, and a debit that waits for its credit gets its reversing credit. A settled DEPOSIT_OUT, DONATION, or DEPOSIT_KEPT gets a DEPOSIT debit and then its reversing credit. Every new entry has the note "Corrects entry {chargeId}: {reason}". After a write fails, no further write is made, and the answer is the Koha error of brief 001. Sends no notice, and logs no reason.
+         */
+        post: operations["correctCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines/credits/{creditId}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct a payment, in whole or in part, or a whole waiver
+         * @description Brief 061, rules 1 to 3. Records exactly one debit, PAYMENT_REVERSED or WAIVER_REVERSED, with the note "Corrects entry {creditId}: {reason}"; the wrong entry stays, and the patron owes the amount again. Repeating the request after a lost answer is safe, because correctable then differs. Sends no notice, and logs no reason.
+         */
+        post: operations["correctCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/patrons/{id}/deposit/settlement": {
         parameters: {
             query?: never;
@@ -1035,7 +1115,7 @@ export interface paths {
         put?: never;
         /**
          * Finish a deposit movement that stopped half-way
-         * @description Brief 060, rule 7. Takes no body. Adds only the entries that are missing: for a terminated patron the debits of rule 5 that are not outstanding and the FROM_DEPOSIT credit, and for another patron the FROM_DEPOSIT credit for the outstanding DEPOSIT_OUT debit. It never records a PAYMENT. After a write fails, no further write is made, and the answer is the Koha error of brief 001. Sends no notice.
+         * @description Brief 060, rule 7, and brief 061, rule 5. Takes no body. Adds only the entries that are missing: for a terminated patron the debits of rule 5 that are not outstanding and the FROM_DEPOSIT credit, and for another patron the FROM_DEPOSIT credit for the outstanding DEPOSIT_OUT debit. An outstanding DEPOSIT debit of a correction gets the reversing credit that is missing, or, when the corrected entry already has one, a FROM_DEPOSIT credit (brief 061, rule 5). It never records a PAYMENT. After a write fails, no further write is made, and the answer is the Koha error of brief 001. Sends no notice.
          */
         post: operations["finishDeposit"];
         delete?: never;
@@ -2113,6 +2193,102 @@ export interface components {
             /** @description "{first name} {last name}", or the one of them that Koha holds, or null when Koha holds neither (brief 049, rule 4). */
             name: string | null;
         };
+        /** @description A search of the money entries of a period (brief 061, part 3). */
+        MoneySearch: {
+            /**
+             * Format: date
+             * @description The first day, YYYY-MM-DD, as a whole day in the library's time zone. It must not be after to.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day, YYYY-MM-DD, as a whole day in the library's time zone.
+             */
+            to: string;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of entries on one page, from 1 to 100. */
+            pageSize: number;
+        };
+        /** @description The totals of the whole period, each rounded to two decimal places (brief 061, rules 8 and 9). A reversal lowers the total of what it reverses, so a total can be below 0. */
+        MoneyTotals: {
+            /** @description PAYMENT minus PAYMENT_REVERSED. */
+            received: number;
+            /** @description DEPOSIT_OUT minus OUT_REVERSED. */
+            handedBack: number;
+            /** @description received minus handedBack. */
+            cash: number;
+            /** @description DONATION minus DONATION_REVERSED. */
+            donated: number;
+            /** @description DEPOSIT_KEPT minus KEPT_REVERSED. */
+            kept: number;
+            /** @description WRITEOFF minus WAIVER_REVERSED. */
+            waived: number;
+            /** @description Every DEPOSIT minus every FROM_DEPOSIT, from the first entry to the end of to. */
+            depositsHeld: number;
+        };
+        /** @description The totals of a period and one page of its entries (brief 061, part 3). */
+        MoneyPage: {
+            totals: components["schemas"]["MoneyTotals"];
+            /** @description The number of all entries of the period. */
+            total: number;
+            entries: components["schemas"]["MoneyEntry"][];
+        };
+        /** @description One money entry: one row of Koha's log (brief 061, rule 7). */
+        MoneyEntry: {
+            /**
+             * Format: date-time
+             * @description Koha's timestamp of the log row, with its offset from UTC unchanged.
+             */
+            at: string;
+            /**
+             * @description The kind, with the meaning it has in Charge.kind and Credit.kind.
+             * @enum {string}
+             */
+            kind: "payment" | "waiver" | "from_deposit" | "opening_deposit" | "hand_back_reversed" | "donation_reversed" | "deposit_kept_reversed" | "deposit_collected" | "deposit_handed_back" | "donation" | "deposit_kept" | "payment_reversed" | "waiver_reversed";
+            /** @description The amount of the entry, as a positive number. */
+            amount: number;
+            /** @description How the entry changes the cash: above 0 for payment and hand_back_reversed, below 0 for deposit_handed_back and payment_reversed, and 0 for every other kind. */
+            cash: number;
+            /** @description How the entry changes the deposit held: above 0 for deposit_collected, below 0 for from_deposit, and 0 for every other kind. */
+            deposit: number;
+            patron: components["schemas"]["MoneyPatron"];
+        };
+        /** @description The patron of a money entry or of a deposit. */
+        MoneyPatron: {
+            /** @description Koha's patron_id, as a decimal string. It stays known after the patron was deleted. */
+            id: string;
+            /** @description The card number as Koha holds it, or null for a deleted patron. The frontend shows it with at least four digits. */
+            cardNumber: string | null;
+            /** @description "{first name} {last name}", or the one of them that Koha holds, or null for a deleted patron. */
+            name: string | null;
+        };
+        /** @description A search of the deposits held at the end of a day (brief 061, part 3). */
+        DepositsHeldSearch: {
+            /**
+             * Format: date
+             * @description The day, YYYY-MM-DD, in the library's time zone.
+             */
+            on: string;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of patrons on one page, from 1 to 100. */
+            pageSize: number;
+        };
+        /** @description One page of the deposits held (brief 061, part 3). */
+        DepositsHeldPage: {
+            /** @description The number of all patrons in the list. */
+            total: number;
+            deposits: components["schemas"]["DepositHeld"][];
+        };
+        /** @description The deposit that the library holds for one patron. */
+        DepositHeld: {
+            patron: components["schemas"]["MoneyPatron"];
+            /** @description Every DEPOSIT minus every FROM_DEPOSIT of the patron to the end of the day. An unpaid deposit counts (brief 061, decision 5). Rounded to two decimal places. */
+            held: number;
+            /** @description What the patron owes today, 0 when Koha's balance is below 0, or null for a deleted patron. Rounded to two decimal places. */
+            owes: number | null;
+        };
         /** @description A search of the publisher, source, series, or tag list for one page (brief 026, part 3, rule 1; brief 032). */
         CatalogueListSearch: {
             /** @description What staff typed. White space around it is removed; the rest may have at most 100 characters. An empty text matches every entry. */
@@ -2165,9 +2341,9 @@ export interface components {
             held: number;
             /** @description The deposit of the patron's type, or of the booked type when one is booked (brief 029, rule 8); 0 for a terminated patron. */
             due: number;
-            /** @description The owed amount of the DEPOSIT charges. Rounded to two decimal places. */
+            /** @description The owed amount of the DEPOSIT charges, without the DEPOSIT debit of an unfinished correction (brief 061, rule 5). Rounded to two decimal places. */
             unpaid: number;
-            /** @description True when a deposit movement stopped half-way (brief 060, rule 6), so that finishDeposit is needed. */
+            /** @description True when a deposit movement or a correction stopped half-way (brief 060, rule 6, and brief 061, rule 5), so that finishDeposit is needed. */
             unfinished: boolean;
         };
         /** @description The deposit difference that staff saw on the button (brief 060, part 3). */
@@ -2185,10 +2361,10 @@ export interface components {
              */
             date: string;
             /**
-             * @description Koha's debit type, as brief 022, rule 8, maps it. membership_upgrade is Koha's debit type UPGRADE (brief 029, decision 4). deposit_collected is DEPOSIT, deposit_handed_back is DEPOSIT_OUT, donation is DONATION, and deposit_kept is DEPOSIT_KEPT (brief 060, part 3).
+             * @description Koha's debit type, as brief 022, rule 8, maps it. membership_upgrade is Koha's debit type UPGRADE (brief 029, decision 4). deposit_collected is DEPOSIT, deposit_handed_back is DEPOSIT_OUT, donation is DONATION, and deposit_kept is DEPOSIT_KEPT (brief 060, part 3). payment_reversed is PAYMENT_REVERSED, and waiver_reversed is WAIVER_REVERSED (brief 061, part 3).
              * @enum {string}
              */
-            kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "membership_upgrade" | "processing" | "rental" | "deposit_collected" | "deposit_handed_back" | "donation" | "deposit_kept" | "other";
+            kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "membership_upgrade" | "processing" | "rental" | "deposit_collected" | "deposit_handed_back" | "donation" | "deposit_kept" | "payment_reversed" | "waiver_reversed" | "other";
             /** @description The Koha item number that the charge names, or null. */
             itemId: string | null;
             /** @description Koha's biblio_id of that item's title, as a decimal string, or null as for title (brief 052, rule 1). */
@@ -2205,8 +2381,10 @@ export interface components {
             stillOnLoan: boolean;
             /** @description The loan that the charge comes from, as brief 022, rule 9, finds it, or null when the charge names no item or no such loan exists. */
             loan: components["schemas"]["ChargeLoan"] | null;
-            /** @description Koha's internal_note of an UPGRADE or DEPOSIT_KEPT debit, trimmed: the calculation of an upgrade fee, such as "185 days left: 76.03 − 50.68", or the broken rule of a kept deposit. Null when it is empty and for every other kind (brief 060, part 3). */
+            /** @description Koha's internal_note of an UPGRADE or DEPOSIT_KEPT debit, trimmed: the calculation of an upgrade fee, such as "185 days left: 76.03 − 50.68", or the broken rule of a kept deposit. Also the note of every correcting debit, "Corrects entry {No.}: {reason}": a PAYMENT_REVERSED, a WAIVER_REVERSED, and the DEPOSIT debit of a correction (brief 061, rule 2). Null when it is empty and for every other charge. */
             note: string | null;
+            /** @description True when correctCharge may correct the charge (brief 061, rule 1). It does not say whether the patron's other entries stop the correction at the moment. */
+            correctable: boolean;
         };
         /** @description The dates of the loan that a charge comes from (brief 022, step 8). */
         ChargeLoan: {
@@ -2242,14 +2420,16 @@ export interface components {
              */
             date: string;
             /**
-             * @description Koha's credit type, as brief 022, rule 8, maps it. from_deposit is FROM_DEPOSIT, and opening_deposit is DEPOSIT_OPENING (brief 060, part 3).
+             * @description Koha's credit type, as brief 022, rule 8, maps it. from_deposit is FROM_DEPOSIT, and opening_deposit is DEPOSIT_OPENING (brief 060, part 3). hand_back_reversed is OUT_REVERSED, donation_reversed is DONATION_REVERSED, and deposit_kept_reversed is KEPT_REVERSED (brief 061, part 3).
              * @enum {string}
              */
-            kind: "payment" | "waiver" | "from_deposit" | "opening_deposit" | "other";
+            kind: "payment" | "waiver" | "from_deposit" | "opening_deposit" | "hand_back_reversed" | "donation_reversed" | "deposit_kept_reversed" | "other";
             /** @description The amount of the credit, as a positive number. Rounded to two decimal places. */
             amount: number;
-            /** @description The reason of a waiver: Koha's note of the credit, trimmed, or null when it is empty. Always null for a credit that is not a waiver (brief 022, rule 8). */
+            /** @description The reason of a waiver, or the note of a correcting credit, "Corrects entry {No.}: {reason}" (brief 061, rule 2): Koha's note of the credit, trimmed, or null when it is empty. Always null for every other credit (brief 022, rule 8). */
             reason: string | null;
+            /** @description The amount that correctCredit may still correct (brief 061, rule 1): a payment's amount minus its earlier corrections, the whole amount of a waiver without a correction, and 0 for every other credit. Rounded to two decimal places. */
+            correctable: number;
         };
         /** @description One page of a patron's payments, waivers, and other credits (brief 022, step 9). */
         CreditPage: {
@@ -2261,6 +2441,20 @@ export interface components {
         ChargeWaiver: {
             /** @description Why the charge is waived. After trimming, it has 1 to 200 characters. Koha keeps it as the note of the credit. */
             reason: string;
+        };
+        /** @description The reason that staff typed for the correction of a charge (brief 061, part 3). */
+        ChargeCorrection: {
+            /** @description Why the entry is corrected. After trimming, it has 1 to 200 characters. Koha keeps it in the note of every correcting entry. */
+            reason: string;
+        };
+        /** @description The correction of a payment or a waiver (brief 061, part 3). */
+        CreditCorrection: {
+            /** @description Why the entry is corrected. After trimming, it has 1 to 200 characters. Koha keeps it in the note of every correcting entry. */
+            reason: string;
+            /** @description The amount to correct, above 0, with at most two decimal places, and at most correctable. For a waiver it equals correctable. */
+            amount: number;
+            /** @description Credit.correctable as the screen showed it, with at most two decimal places. */
+            correctable: number;
         };
         /** @description The amount that staff saw on the Pay button (brief 022, rule 4). */
         FinesPayment: {
@@ -7893,6 +8087,187 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
+    searchMoney: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "from": "2027-01-01",
+                 *       "to": "2027-01-01",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["MoneySearch"];
+            };
+        };
+        responses: {
+            /** @description The totals of the whole period, and one page of its entries, newest first. entries is empty when the period has none, and for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "totals": {
+                     *         "received": 50,
+                     *         "handedBack": 20,
+                     *         "cash": 30,
+                     *         "donated": 0,
+                     *         "kept": 0,
+                     *         "waived": 0,
+                     *         "depositsHeld": 1250
+                     *       },
+                     *       "total": 2,
+                     *       "entries": [
+                     *         {
+                     *           "at": "2027-01-01T15:02:11+08:00",
+                     *           "kind": "deposit_handed_back",
+                     *           "amount": 20,
+                     *           "cash": -20,
+                     *           "deposit": 0,
+                     *           "patron": {
+                     *             "id": "51",
+                     *             "cardNumber": "123",
+                     *             "name": "Mei Ling Tan"
+                     *           }
+                     *         },
+                     *         {
+                     *           "at": "2027-01-01T14:40:00+08:00",
+                     *           "kind": "payment",
+                     *           "amount": 50,
+                     *           "cash": 50,
+                     *           "deposit": 0,
+                     *           "patron": {
+                     *             "id": "52",
+                     *             "cardNumber": null,
+                     *             "name": null
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MoneyPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request is not in the form that Minioasis expects." money.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." money.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid dates",
+                     *       "detail": "The \"from\" date must not be after the \"to\" date.",
+                     *       "code": "money.invalid_date_range",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "invalid_request" | "money.invalid_page" | "money.invalid_date_range";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    searchDepositsHeld: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "on": "2027-01-01",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["DepositsHeldSearch"];
+            };
+        };
+        responses: {
+            /** @description One page of patrons, the largest deposit first, then the lowest patron number first. It lists every patron whose sum is not 0, so that the deposits add up to depositsHeld of searchMoney; a sum below 0 shows an entry that needs attention. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "deposits": [
+                     *         {
+                     *           "patron": {
+                     *             "id": "51",
+                     *             "cardNumber": "123",
+                     *             "name": "Mei Ling Tan"
+                     *           },
+                     *           "held": 50,
+                     *           "owes": 0
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DepositsHeldPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request is not in the form that Minioasis expects." money.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid page",
+                     *       "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                     *       "code": "money.invalid_page",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "invalid_request" | "money.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
     listRecentReturns: {
         parameters: {
             query: {
@@ -8615,6 +8990,238 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
+    correctCharge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.
+                 * @example 153
+                 */
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "Recorded twice."
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChargeCorrection"];
+            };
+        };
+        responses: {
+            /** @description Koha recorded the correction. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number. invalid_request: the content type is not application/json, the body is not a JSON object, or reason is missing, not a string, or, after trimming, empty or longer than 200 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request is not in the form that Minioasis expects.",
+                     *       "code": "invalid_request",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_identifier" | "invalid_request";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Charge not found",
+                     *       "detail": "This patron has no such charge.",
+                     *       "code": "fines.charge_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "fines.charge_not_found";
+                    };
+                };
+            };
+            /** @description Nothing is recorded. The codes are checked in this order. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. deposits.unfinished: a deposit movement was not finished (brief 060, rule 6, and brief 061, rule 5), with the title "Deposit not finished" and the detail "A deposit movement was not finished. Press Finish on the Fines tab first." It does not apply to a charge that itself waits for its credit. deposits.unpaid: a DEPOSIT charge is unpaid and the correction needs two writes, with the title "Deposit not paid" and the detail "Take payment of the deposit on the Fines tab first." fines.not_correctable: brief 061, rule 1, does not allow the charge, or it was corrected already, with the title "Cannot be corrected" and the detail "This entry cannot be corrected, or it was corrected already." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Cannot be corrected",
+                     *       "detail": "This entry cannot be corrected, or it was corrected already.",
+                     *       "code": "fines.not_correctable",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "fines.unapplied_credit" | "deposits.unfinished" | "deposits.unpaid" | "fines.not_correctable";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    correctCredit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description Koha's account line number of the payment or waiver, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.
+                 * @example 160
+                 */
+                creditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "Recorded twice.",
+                 *       "amount": 30,
+                 *       "correctable": 30
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreditCorrection"];
+            };
+        };
+        responses: {
+            /** @description Koha recorded the correction. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the creditId is not a valid Koha number. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, reason is, after trimming, empty or longer than 200 characters, amount is not above 0, has more than two decimal places, or is above correctable, or the credit is a waiver and amount differs from correctable. Only the last of these needs a read from Koha. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request is not in the form that Minioasis expects.",
+                     *       "code": "invalid_request",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_identifier" | "invalid_request";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Nothing is recorded. patrons.not_found: as for getPatron. fines.credit_not_found: the patron has no credit with this number; this covers a credit of another patron and a charge. Title "Entry not found", detail "This patron has no such payment or waiver." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Entry not found",
+                     *       "detail": "This patron has no such payment or waiver.",
+                     *       "code": "fines.credit_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "fines.credit_not_found";
+                    };
+                };
+            };
+            /** @description Nothing is recorded. The codes are checked in this order. deposits.unfinished: a deposit movement was not finished (brief 060, rule 6, and brief 061, rule 5), with the title "Deposit not finished" and the detail "A deposit movement was not finished. Press Finish on the Fines tab first." fines.not_correctable: the credit is neither a PAYMENT nor a WRITEOFF, with the title "Cannot be corrected" and the detail "This entry cannot be corrected, or it was corrected already." fines.correction_changed: correctable differs from what Koha gives, which is 0 for an entry that is already wholly corrected, with the title "Amount changed" and the detail "{amount} of this entry can still be corrected. Check the entries." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Amount changed",
+                     *       "detail": "20.00 of this entry can still be corrected. Check the entries.",
+                     *       "code": "fines.correction_changed",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "deposits.unfinished" | "fines.not_correctable" | "fines.correction_changed";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
     settleDeposit: {
         parameters: {
             query?: never;
@@ -8798,7 +9405,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.unapplied_credit: as for payFines, checked first. deposits.nothing_to_finish: nothing is unfinished, with the title "Nothing to finish" and the detail "Every deposit movement is complete." deposits.cannot_finish: the outstanding DEPOSIT_OUT, DONATION, and DEPOSIT_KEPT debits together exceed the deposit held, with the title "Cannot be finished" and the detail "The unfinished deposit entries are more than the deposit held. Tell the maintainer." */
+            /** @description Nothing is recorded. fines.unapplied_credit: as for payFines, checked first. deposits.nothing_to_finish: nothing is unfinished, with the title "Nothing to finish" and the detail "Every deposit movement is complete." deposits.cannot_finish: the outstanding DEPOSIT_OUT, DONATION, and DEPOSIT_KEPT debits together exceed the deposit held, with the title "Cannot be finished" and the detail "The unfinished deposit entries are more than the deposit held. Press Correct on the entry that was recorded twice. If it has no Correct button, tell the maintainer." */
             409: {
                 headers: {
                     [name: string]: unknown;
