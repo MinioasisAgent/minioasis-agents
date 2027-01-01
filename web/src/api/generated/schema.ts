@@ -1248,6 +1248,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/telegram-links/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the Telegram chats that are linked to patrons, newest registration first
+         * @description Brief 062. Reads one page of links from the bot's MariaDB. With a text of digits, it first finds the patron with that card number with GET /patrons and q on me.cardnumber. Then it reads the patrons of the page with one GET /patrons and q on patron_id. The backend logs no name and not the text.
+         */
+        post: operations["searchTelegramLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-links/{chatId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove the link of one Telegram chat
+         * @description Brief 062. Deletes the link of this chat only. It changes nothing in Koha, and the bot sends the patron nothing. The backend reads the patron's card number from Koha for its log line; when that read fails, the link is removed all the same.
+         */
+        delete: operations["deleteTelegramLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2565,6 +2605,44 @@ export interface components {
              */
             stoppedAt: "deposit" | "payment" | null;
         };
+        /** @description A search of the Telegram links for one page (brief 062). */
+        TelegramLinkSearch: {
+            /** @description A card number or a chat ID, or null or an empty text for every link. White space around it is ignored, and so are the leading zeros of a card number (brief 062, rules 2 and 3). */
+            text: string | null;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of links on one page, from 1 to 100. */
+            pageSize: number;
+        };
+        /** @description One page of Telegram links. */
+        TelegramLinkPage: {
+            /** @description The number of links that match, on all pages. */
+            total: number;
+            links: components["schemas"]["TelegramLink"][];
+        };
+        /** @description One Telegram chat and the patron it acts for. */
+        TelegramLink: {
+            /** @description The chat's number, as a decimal string. */
+            chatId: string;
+            /** @description The patron, or null when Koha holds no patron with the link's number (brief 062, rule 5). */
+            patron: components["schemas"]["TelegramLinkPatron"] | null;
+            /** @description Whether the daily loan reminder is on. */
+            reminder: boolean;
+            /**
+             * Format: date-time
+             * @description When the chat was registered, with the offset of the library's time zone.
+             */
+            registeredAt: string;
+        };
+        /** @description The patron of a Telegram link. */
+        TelegramLinkPatron: {
+            /** @description Koha's patron_id, as a decimal string. */
+            id: string;
+            /** @description The card number as Koha holds it. The frontend shows it with at least four digits. */
+            cardNumber: string | null;
+            /** @description "{first name} {last name}", or the one of them that Koha holds, or null when Koha holds neither (brief 049, rule 4). */
+            name: string | null;
+        };
     };
     responses: {
         /** @description Brief 002. The header Cf-Access-Jwt-Assertion is missing or empty, or its token fails a check. The body never says which check failed. In production, Cloudflare Access can also answer 401 itself, before the request reaches the backend; that answer is not Problem Details (FE-004). */
@@ -2615,7 +2693,7 @@ export interface components {
                 };
             };
         };
-        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. On every route that calls the file storage (brief 012): 500 when the storage rejects the backend's credentials, and 503 when the storage returns an error, times out, or cannot be reached. */
+        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. On every route that calls the file storage (brief 012): 500 when the storage rejects the backend's credentials, and 503 when the storage returns an error, times out, or cannot be reached. On the routes of the Telegram links (brief 062): 503 when their MariaDB returns an error, times out, cannot be reached, or is not configured. */
         ServerFailure: {
             headers: {
                 [name: string]: unknown;
@@ -9823,6 +9901,162 @@ export interface operations {
             };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    searchTelegramLinks: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "0415",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["TelegramLinkSearch"];
+            };
+        };
+        responses: {
+            /** @description The search ran. links is empty when no link matches, and also for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "links": [
+                     *         {
+                     *           "chatId": "123456789",
+                     *           "patron": {
+                     *             "id": "51",
+                     *             "cardNumber": "415",
+                     *             "name": "Mei Ling Tan"
+                     *           },
+                     *           "reminder": true,
+                     *           "registeredAt": "2026-12-20T15:02:11+08:00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TelegramLinkPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha or MariaDB. invalid_request: the body is not in the form of TelegramLinkSearch, page or pageSize is missing or null, or text is longer than 30 characters; a missing text is treated as null. telegram_links.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." telegram_links.invalid_search: text, without the white space around it, is neither empty nor digits with an optional minus sign in front (brief 062, rule 2); title "Invalid search", detail "Type a card number or a chat ID in digits only." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid search",
+                     *       "detail": "Type a card number or a chat ID in digits only.",
+                     *       "code": "telegram_links.invalid_search",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "invalid_request" | "telegram_links.invalid_page" | "telegram_links.invalid_search";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deleteTelegramLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The chat's number, a 64-bit whole number that is negative for a group chat. Otherwise the backend returns 400 with the code telegram_links.invalid_identifier.
+                 * @example 123456789
+                 */
+                chatId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chat is no longer linked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The chatId is not a 64-bit whole number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid chat ID",
+                     *       "detail": "The chat ID must be a whole number.",
+                     *       "code": "telegram_links.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "telegram_links.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description No link has this chat ID. Nothing was deleted. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Chat not found",
+                     *       "detail": "This chat was already removed.",
+                     *       "code": "telegram_links.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "telegram_links.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];
         };
     };
