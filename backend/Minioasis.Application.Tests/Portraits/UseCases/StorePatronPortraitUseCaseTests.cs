@@ -11,8 +11,8 @@ namespace Minioasis.Application.Tests.Portraits.UseCases;
 
 public sealed class StorePatronPortraitUseCaseTests
 {
-    private static readonly byte[] Standard = WebPBytes.WebP(102_400, fill: 1);
-    private static readonly byte[] Thumbnail = WebPBytes.WebP(10_240, fill: 2);
+    private static readonly byte[] Standard = WebPBytes.WebP(204_800, fill: 1);
+    private static readonly byte[] Thumbnail = WebPBytes.WebP(20_480, fill: 2);
 
     [Fact]
     public async Task Rule_3_stores_the_standard_image_then_the_thumbnail_with_their_bytes_unchanged()
@@ -90,9 +90,8 @@ public sealed class StorePatronPortraitUseCaseTests
 
     public static TheoryData<byte[], byte[]> InvalidPhotos => new()
     {
-        { WebPBytes.WebP(102_401), Thumbnail },
-        { Standard, WebPBytes.WebP(10_241) },
-        { WebPBytes.WebP(204_800), Thumbnail },
+        { WebPBytes.WebP(204_801), Thumbnail },
+        { Standard, WebPBytes.WebP(20_481) },
         { [], Thumbnail },
         { Standard, [] },
         { "not a photo at all"u8.ToArray(), Thumbnail },

@@ -25,8 +25,8 @@ public sealed class S3PortraitStorageAdapterTests
         await TestStorage.RemoveBucketAsync(Bucket);
         var adapter = TestStorage.PortraitAdapter();
         var patron = PortraitBytes.Patron(5101);
-        var standard = PortraitBytes.Image(ImageSize.Standard, 102_400, fill: 1);
-        var thumbnail = PortraitBytes.Image(ImageSize.Thumbnail, 10_240, fill: 2);
+        var standard = PortraitBytes.Image(ImageSize.Standard, 204_800, fill: 1);
+        var thumbnail = PortraitBytes.Image(ImageSize.Thumbnail, 20_480, fill: 2);
 
         Assert.Equal(FileWriteOutcome.Succeeded, await adapter.StoreAsync(patron, standard.Size, standard.Content, Token));
         Assert.Equal(FileWriteOutcome.Succeeded, await adapter.StoreAsync(patron, thumbnail.Size, thumbnail.Content, Token));

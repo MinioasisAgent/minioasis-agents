@@ -9,9 +9,9 @@ public sealed class PortraitImageTests
 {
     [Theory]
     [InlineData(ImageSize.Standard, 12)]
-    [InlineData(ImageSize.Standard, 102_400)]
+    [InlineData(ImageSize.Standard, 204_800)]
     [InlineData(ImageSize.Thumbnail, 12)]
-    [InlineData(ImageSize.Thumbnail, 10_240)]
+    [InlineData(ImageSize.Thumbnail, 20_480)]
     public void Rule_2_accepts_a_webp_file_up_to_the_limit_of_its_size_and_keeps_the_bytes_unchanged(ImageSize size, int length)
     {
         var bytes = WebPBytes.WebP(length);
@@ -22,8 +22,8 @@ public sealed class PortraitImageTests
     }
 
     [Theory]
-    [InlineData(ImageSize.Standard, 102_401)]
-    [InlineData(ImageSize.Thumbnail, 10_241)]
+    [InlineData(ImageSize.Standard, 204_801)]
+    [InlineData(ImageSize.Thumbnail, 20_481)]
     public void Rule_2_refuses_a_webp_file_over_the_limit_of_its_size(ImageSize size, int length)
     {
         Assert.False(PortraitImage.TryCreate(size, WebPBytes.WebP(length), out var image));

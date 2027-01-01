@@ -18,8 +18,8 @@ namespace Minioasis.Api.Tests.Portraits.Endpoints;
 /// </summary>
 public sealed class PortraitEndpointsTests
 {
-    private static readonly byte[] Standard = ImageBodies.WebP(102_400, fill: 1);
-    private static readonly byte[] Thumbnail = ImageBodies.WebP(10_240, fill: 2);
+    private static readonly byte[] Standard = ImageBodies.WebP(204_800, fill: 1);
+    private static readonly byte[] Thumbnail = ImageBodies.WebP(20_480, fill: 2);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -128,8 +128,8 @@ public sealed class PortraitEndpointsTests
 
     public static TheoryData<byte[], byte[]> InvalidPhotos => new()
     {
-        { ImageBodies.WebP(102_401), Thumbnail },
-        { Standard, ImageBodies.WebP(10_241) },
+        { ImageBodies.WebP(204_801), Thumbnail },
+        { Standard, ImageBodies.WebP(20_481) },
         { [], Thumbnail },
         { Standard, [] },
         { Encoding.ASCII.GetBytes("GIF89a, not a WebP file"), Thumbnail },
@@ -152,7 +152,7 @@ public sealed class PortraitEndpointsTests
             HttpStatusCode.BadRequest,
             "portraits.invalid_photo",
             "Invalid photo",
-            "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail.");
+            "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail.");
         Assert.Empty(gateway.Calls);
     }
 

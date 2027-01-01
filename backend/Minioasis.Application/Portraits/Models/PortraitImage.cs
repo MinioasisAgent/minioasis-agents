@@ -9,11 +9,11 @@ namespace Minioasis.Application.Portraits.Models;
 /// </summary>
 public sealed class PortraitImage
 {
-    /// <summary>The largest standard image, in bytes: twice the target of 50 KB.</summary>
-    public const int StandardMaximumBytes = 102_400;
+    /// <summary>The largest standard image, in bytes: twice the target of 100 KB.</summary>
+    public const int StandardMaximumBytes = 204_800;
 
-    /// <summary>The largest thumbnail, in bytes: twice the target of 5 KB.</summary>
-    public const int ThumbnailMaximumBytes = 10_240;
+    /// <summary>The largest thumbnail, in bytes: twice the target of 10 KB.</summary>
+    public const int ThumbnailMaximumBytes = 20_480;
 
     private PortraitImage(ImageSize size, ReadOnlyMemory<byte> content)
     {
