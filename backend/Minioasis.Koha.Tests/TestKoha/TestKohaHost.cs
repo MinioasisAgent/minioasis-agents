@@ -58,7 +58,11 @@ internal sealed class TestKohaHost : IDisposable
         collection.AddKohaIntegration(configuration);
         collection.AddSingleton<IImageStorageGateway<TitleId>, TestKohaCoverStorage>();
 
-        var oauth = collection.AddHttpClient(KohaClientNames.OAuth).AddHttpMessageHandler(() => OAuth);
+        // The factory builds the chain of handlers again after two minutes, and the recording handlers cannot be used in a
+        // second chain, so a check that runs longer keeps the first one.
+        var oauth = collection.AddHttpClient(KohaClientNames.OAuth)
+            .SetHandlerLifetime(Timeout.InfiniteTimeSpan)
+            .AddHttpMessageHandler(() => OAuth);
         if (rewriting is not null)
         {
             oauth.AddHttpMessageHandler(() => rewriting);
@@ -66,6 +70,7 @@ internal sealed class TestKohaHost : IDisposable
 
         oauth.AddHttpMessageHandler(() => new CloudflareAccessHandler(settings));
         collection.AddHttpClient(KohaClientNames.Api)
+            .SetHandlerLifetime(Timeout.InfiniteTimeSpan)
             .AddHttpMessageHandler(() => Api)
             .AddHttpMessageHandler(() => new CloudflareAccessHandler(settings));
 

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test, vi } from "vitest";
 import { CatalogueListSection } from "@/catalogueLists/CatalogueListSection";
 import { TitleCover } from "@/covers/TitleCover";
+import type { ConfirmedAction } from "@/fines/fines";
 import { ConfirmDialog } from "@/fines/PatronFines";
 import { TitlePage } from "@/pages/TitlePage";
 import { PatronPortrait } from "@/portraits/PatronPortrait";
@@ -207,20 +208,20 @@ test("cancelling a reservation asks staff to type confirm, with Keep to close (b
   expect(buttonTag(dialogs(html)[0] ?? "", "Keep")).toBeDefined();
 });
 
-test("waiving a charge asks staff to type confirm, and taking a payment and settling the deposit do not (brief 022, part 2, step 5, and brief 060, part 2, step 2)", () => {
-  const dialog = (kind: "payment" | "waiver" | "settlement") =>
+test("waiving a charge and correcting an entry ask staff to type confirm, and taking a payment and settling the deposit do not (brief 022, part 2, step 5, brief 060, part 2, step 2, and brief 061, part 2, step 7)", () => {
+  const dialog = (action: ConfirmedAction) =>
     renderToStaticMarkup(
       createElement(ConfirmDialog, {
         title: "Title",
         question: "Question?",
-        kind,
+        action,
         running: false,
         onConfirm: () => undefined,
         onCancel: () => undefined,
       }),
     );
 
-  const waiver = dialog("waiver");
+  const waiver = dialog({ kind: "waiver", amount: 2.5, chargeId: "71" });
   expect(typedActions(waiver)).toEqual(["Waive"]);
   // The empty field "Reason" comes first, with its line, which also says why
   // the button is disabled.
@@ -230,11 +231,17 @@ test("waiving a charge asks staff to type confirm, and taking a payment and sett
   const waive = buttonTag(waiver, "Waive") ?? "";
   expect(waive).toMatch(/\sdisabled[=\s>]/);
   expect(waive).toContain(line?.[1] ?? "-");
-  const payment = dialog("payment");
+  const correction = dialog({
+    kind: "correction",
+    entry: { id: "80", kind: "waiver", correctable: 5, waitsForCredit: false },
+  });
+  expect(typedActions(correction)).toEqual(["Correct"]);
+  expect(correction).toContain("Type the reason.");
+  const payment = dialog({ kind: "payment", amount: 5 });
   expect(payment).not.toContain(confirmWordLine);
   expect(payment).not.toContain("Type the reason.");
   expect(buttonTag(payment, "Record payment")).not.toMatch(/\sdisabled[=\s>]/);
-  const settlement = dialog("settlement");
+  const settlement = dialog({ kind: "settlement", difference: 20 });
   expect(settlement).not.toContain(confirmWordLine);
   expect(settlement).not.toContain("Type the reason.");
   expect(buttonTag(settlement, "Record")).not.toMatch(/\sdisabled[=\s>]/);

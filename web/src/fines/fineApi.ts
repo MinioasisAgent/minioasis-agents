@@ -1,9 +1,9 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
 import { type ChargePage, type CreditPage, type PatronFines } from "./answers";
-import type { ConfirmedAction } from "./fines";
+import type { ConfirmedAction, TypedInput } from "./fines";
 
-/** The five calls of brief 022 and the two of brief 060, through the one API client (FE-005). */
+/** The five calls of brief 022, the two of brief 060, and the two of brief 061, through the one API client (FE-005). */
 
 export function loadPatronFines(
   id: string,
@@ -106,11 +106,44 @@ export function finishDeposit(id: string): Promise<Outcome<undefined>> {
   );
 }
 
-/** Sends what staff confirmed in a dialog of the Fines tab, with the amount that the dialog showed. `reason` is the trimmed reason of a waiver; the other actions have none. */
+/** Corrects a whole entry of the deposit (brief 061, rules 3 and 4). It takes no abort signal, as `payFines`. */
+export function correctCharge(
+  id: string,
+  chargeId: string,
+  reason: string,
+): Promise<Outcome<undefined>> {
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/fines/charges/{chargeId}/correction", {
+      params: { path: { id, chargeId } },
+      body: { reason },
+    }),
+  );
+}
+
+/**
+ * Corrects `amount` of a payment, or a whole waiver. `correctable` is the
+ * amount that could still be corrected when staff saw the entry, so that a
+ * repeat after a lost answer is refused (brief 061, part 5). It takes no abort
+ * signal, as `payFines`.
+ */
+export function correctCredit(
+  id: string,
+  creditId: string,
+  correction: { reason: string; amount: number; correctable: number },
+): Promise<Outcome<undefined>> {
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/fines/credits/{creditId}/correction", {
+      params: { path: { id, creditId } },
+      body: correction,
+    }),
+  );
+}
+
+/** Sends what staff confirmed in a dialog of the Fines tab, with the amount that the dialog showed and what staff typed in it. */
 export function sendConfirmedAction(
   id: string,
   action: ConfirmedAction,
-  reason: string,
+  { reason, amount }: TypedInput,
 ): Promise<Outcome<undefined>> {
   switch (action.kind) {
     case "payment":
@@ -119,5 +152,17 @@ export function sendConfirmedAction(
       return waiveCharge(id, action.chargeId, reason);
     case "settlement":
       return settleDeposit(id, action.difference);
+    case "correction": {
+      const { entry } = action;
+      if (entry.kind !== "payment" && entry.kind !== "waiver") {
+        return correctCharge(id, entry.id, reason);
+      }
+      // A waiver has no field "Amount": it is corrected only as a whole.
+      return correctCredit(id, entry.id, {
+        reason,
+        amount: amount ?? entry.correctable,
+        correctable: entry.correctable,
+      });
+    }
   }
 }

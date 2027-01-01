@@ -2,7 +2,7 @@ namespace Minioasis.Application.Fines.Models;
 
 /// <summary>
 /// Koha's codes of the debit types that Minioasis records or looks for (brief 022, rule 8; brief 029, decision 4; brief
-/// 060, part 3).
+/// 060, part 3; brief 061, part 3).
 /// </summary>
 public static class DebitTypes
 {
@@ -24,4 +24,10 @@ public static class DebitTypes
 
     /// <summary>A deposit that the library kept after broken rules.</summary>
     public const string DepositKept = "DEPOSIT_KEPT";
+
+    /// <summary>A payment, or a part of it, was not received or was given back, so the patron owes it again.</summary>
+    public const string PaymentReversed = "PAYMENT_REVERSED";
+
+    /// <summary>A waiver was wrong, so the patron owes its amount again.</summary>
+    public const string WaiverReversed = "WAIVER_REVERSED";
 }

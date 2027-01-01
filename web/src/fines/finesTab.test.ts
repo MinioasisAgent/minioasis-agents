@@ -157,12 +157,13 @@ test("a refusal shows the backend's title and detail, such as deposits.cannot_fi
   );
 });
 
-test("Charges has the column Note after Book (step 3)", () => {
+test("the first column of both tables is No., and Charges has Note after Book (brief 060, step 3, and brief 061, step 6)", () => {
   const headings = [...tab({}).matchAll(/<th\b[^>]*>([^<]*)</g)].map(
     (match) => match[1],
   );
 
-  expect(headings.slice(0, 10)).toEqual([
+  expect(headings).toEqual([
+    "No.",
     "Date",
     "Charge",
     "Book",
@@ -172,6 +173,12 @@ test("Charges has the column Note after Book (step 3)", () => {
     "Checked in",
     "Amount",
     "Owed",
+    "",
+    "No.",
+    "Date",
+    "Kind",
+    "Amount",
+    "Reason",
     "",
   ]);
 });

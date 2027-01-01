@@ -21,10 +21,16 @@ public sealed class DepositWithdrawal(IPatronAccountGateway accounts)
     }
 
     /// <summary>
-    /// Rule 5: moves the whole deposit held, <paramref name="held"/>, of a patron whose termination is stored. It adds
-    /// only the charges that <paramref name="owed"/>, the patron's owed charges, does not hold yet, so that it also
-    /// finishes a termination that stopped half-way (rule 7). It never records a payment.
+    /// Rule 5: moves the whole deposit held, <paramref name="held"/>, above 0, of a patron whose termination is stored.
+    /// It adds only what <paramref name="owed"/>, the patron's owed charges, does not hold yet, so that it also finishes
+    /// a termination that stopped half-way (rule 7). It never records a payment.
     /// </summary>
+    /// <remarks>
+    /// The charges that the credit names owe at least the deposit held, because Koha would set the rest of a credit
+    /// against another owed charge, or keep it as unapplied credit. So a charge that waits but is smaller than what is to
+    /// be moved, such as an earlier hand-back that Koha recorded late, gets a second charge for the difference. An owed
+    /// <c>DEPOSIT</c> charge is never named: staff pay it or correct it (brief 061, rule 1).
+    /// </remarks>
     internal async Task CloseAsync(
         PatronId patronId,
         PatronTermination termination,
@@ -34,29 +40,33 @@ public sealed class DepositWithdrawal(IPatronAccountGateway accounts)
     {
         if (termination.Reason == TerminationReason.RulesBroken)
         {
-            // The credit names only this charge, so that the fines stay owed.
-            var kept = owed.FirstOrDefault(charge => charge.DebitType == DebitTypes.DepositKept)?.Id
-                ?? await accounts.AddChargeAsync(patronId, DebitTypes.DepositKept, held, termination.Explanation, cancellationToken);
-            await accounts.TakeFromDepositAsync(patronId, held, [kept], cancellationToken);
+            // The credit names only these charges, so that the fines stay owed.
+            List<OwedCharge> waiting = [.. owed.Where(charge => charge.DebitType == DebitTypes.DepositKept)];
+            List<int> kept = [.. waiting.Select(charge => charge.Id)];
+            await AddMissingAsync(DebitTypes.DepositKept, held, waiting, termination.Explanation, kept);
+            await accounts.TakeFromDepositAsync(patronId, held, kept, cancellationToken);
             return;
         }
 
         // The fines come first. A fine that Koha gained after the termination lowers the donation and the amount handed
         // back, because the entries can never take out more than the deposit held.
-        var fines = FinesRules.Round(owed.Where(charge => !FinesRules.LeavesDeposit(charge.DebitType)).Sum(charge => charge.Owed));
+        List<OwedCharge> settled = [.. owed.Where(charge => charge.DebitType != DebitTypes.Deposit)];
+        var fines = FinesRules.Round(settled.Where(charge => !FinesRules.LeavesDeposit(charge.DebitType)).Sum(charge => charge.Owed));
         var left = Math.Max(held - fines, 0m);
         var donated = Math.Min(termination.Donated ?? 0m, left);
-        var handedBack = left - donated;
 
-        List<int> named = [.. owed.Select(charge => charge.Id)];
-        foreach (var (debitType, amount) in new[] { (DebitTypes.Donation, donated), (DebitTypes.DepositOut, handedBack) })
+        List<int> named = [.. settled.Select(charge => charge.Id)];
+        await AddMissingAsync(DebitTypes.Donation, donated, settled, note: null, named);
+        await AddMissingAsync(DebitTypes.DepositOut, left - donated, settled, note: null, named);
+        await accounts.TakeFromDepositAsync(patronId, held, named, cancellationToken);
+
+        async Task AddMissingAsync(string debitType, decimal amount, List<OwedCharge> waiting, string? note, List<int> charges)
         {
-            if (amount > 0m && owed.All(charge => charge.DebitType != debitType))
+            var missing = FinesRules.Round(amount - waiting.Where(charge => charge.DebitType == debitType).Sum(charge => charge.Owed));
+            if (missing > 0m)
             {
-                named.Add(await accounts.AddChargeAsync(patronId, debitType, amount, note: null, cancellationToken));
+                charges.Add(await accounts.AddChargeAsync(patronId, debitType, missing, note, cancellationToken));
             }
         }
-
-        await accounts.TakeFromDepositAsync(patronId, held, named, cancellationToken);
     }
 }

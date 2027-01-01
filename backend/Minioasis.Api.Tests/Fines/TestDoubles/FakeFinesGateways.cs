@@ -104,6 +104,21 @@ internal sealed class FakeFinesGateways(List<string>? log = null) :
         get; set;
     }
 
+    /// <summary>The credit that the read returns; <c>null</c> is a credit that Koha does not have.</summary>
+    public AccountCredit? Credit
+    {
+        get; set;
+    }
+
+    /// <summary>Charges that the patron also has among the deposit charges and the correcting charges (brief 061, rule 2).</summary>
+    public IReadOnlyList<AccountCharge> LedgerCharges { get; set; } = [];
+
+    /// <summary>The failure that each credit of a correction throws, or <c>null</c> when the credits are recorded.</summary>
+    public KohaFailedException? CorrectionFailure
+    {
+        get; set;
+    }
+
     public int Calls => calls;
 
     public PatronId? LastPatronId
@@ -181,21 +196,31 @@ internal sealed class FakeFinesGateways(List<string>? log = null) :
     public Task<AccountCharge?> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
         Record(patronId, Charge);
 
+    public Task<AccountCredit?> ReadCreditAsync(PatronId patronId, ChargeId creditId, CancellationToken cancellationToken) =>
+        Record(patronId, Credit);
+
+    public Task CreditChargeAsync(PatronId patronId, string creditType, decimal amount, int chargeId, string note, CancellationToken cancellationToken)
+    {
+        Entries.Add(FormattableString.Invariant($"credit {creditType} {amount} for {chargeId} [{note}]"));
+        return Write(patronId, CorrectionFailure);
+    }
+
     public Task<IReadOnlyList<AccountCharge>> ListOwedChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record(patronId, OwedCharges);
 
     public Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record<IReadOnlyList<AccountCharge>>(patronId, []);
 
-    public Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCharge>> ListLedgerChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record<IReadOnlyList<AccountCharge>>(
             patronId,
             [
                 ChargeOf(90, UnpaidDeposit) with { DebitType = "DEPOSIT", Amount = Held + UnpaidDeposit },
                 ChargeOf(91, WaitingHandBack) with { DebitType = "DEPOSIT_OUT" },
+                .. LedgerCharges,
             ]);
 
-    public Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(PatronId patronId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCredit>> ListLedgerCreditsAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record<IReadOnlyList<AccountCredit>>(patronId, []);
 
     public async Task<int> AddChargeAsync(PatronId patronId, string debitType, decimal amount, string? note, CancellationToken cancellationToken)

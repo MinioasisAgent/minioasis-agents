@@ -81,9 +81,64 @@ test.each([
     client.POST.mockResolvedValue(noContent());
 
     expect(
-      await sendConfirmedAction("42", action, "Checked in on time."),
+      await sendConfirmedAction("42", action, {
+        reason: "Checked in on time.",
+      }),
     ).toEqual({ ok: true, data: undefined });
     expect(client.POST).toHaveBeenCalledExactlyOnceWith(path, request);
+  },
+);
+
+test.each([
+  "deposit_collected",
+  "deposit_handed_back",
+  "donation",
+  "deposit_kept",
+] as const)(
+  "the correction of a charge of the kind %s sends only the reason (brief 061, part 3)",
+  async (kind) => {
+    client.POST.mockResolvedValue(noContent());
+    const entry = { id: "71", kind, correctable: 20, waitsForCredit: false };
+
+    expect(
+      await sendConfirmedAction(
+        "42",
+        { kind: "correction", entry },
+        { reason: "Recorded twice" },
+      ),
+    ).toEqual({ ok: true, data: undefined });
+    expect(client.POST).toHaveBeenCalledExactlyOnceWith(
+      "/api/v1/patrons/{id}/fines/charges/{chargeId}/correction",
+      {
+        params: { path: { id: "42", chargeId: "71" } },
+        body: { reason: "Recorded twice" },
+      },
+    );
+  },
+);
+
+test.each([
+  ["payment", 12.5, 12.5],
+  ["waiver", undefined, 30.1],
+] as const)(
+  "the correction of a %s sends the amount and what the screen showed as correctable (brief 061, part 3)",
+  async (kind, typed, amount) => {
+    client.POST.mockResolvedValue(noContent());
+    const entry = { id: "80", kind, correctable: 30.1, waitsForCredit: false };
+
+    await sendConfirmedAction(
+      "42",
+      { kind: "correction", entry },
+      { reason: "Recorded twice", amount: typed },
+    );
+
+    expect(client.POST).toHaveBeenCalledExactlyOnceWith(
+      "/api/v1/patrons/{id}/fines/credits/{creditId}/correction",
+      {
+        params: { path: { id: "42", creditId: "80" } },
+        body: { reason: "Recorded twice", amount, correctable: 30.1 },
+      },
+    );
   },
 );
 

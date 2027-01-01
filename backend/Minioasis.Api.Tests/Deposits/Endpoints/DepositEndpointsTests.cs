@@ -123,7 +123,7 @@ public sealed class DepositEndpointsTests
             HttpStatusCode.Conflict,
             "deposits.cannot_finish",
             "Cannot be finished",
-            "The unfinished deposit entries are more than the deposit held. Tell the maintainer.");
+            "The unfinished deposit entries are more than the deposit held. Press Correct on the entry that was recorded twice. If it has no Correct button, tell the maintainer.");
         Assert.Empty(koha.Entries);
     }
 

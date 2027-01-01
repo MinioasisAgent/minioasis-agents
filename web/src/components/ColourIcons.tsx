@@ -184,6 +184,27 @@ export function HistoryIcon({ className }: ColourIconProps) {
   );
 }
 
+/** A blue cash drawer with a green banknote and a gold coin. */
+export function MoneyIcon({ className }: ColourIconProps) {
+  return (
+    <Drawing className={className}>
+      <rect x="6" y="4" width="20" height="14" rx="2" fill="#22C55E" />
+      <circle cx="16" cy="10.5" r="3.4" fill="#BBF7D0" />
+      <path
+        d="M4 15h24a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-9a2 2 0 0 1 2-2z"
+        fill="#2563EB"
+      />
+      <circle cx="16" cy="22" r="3.8" fill="#FBBF24" />
+      <path
+        d="M16 20.4v3.2"
+        stroke="#78350F"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </Drawing>
+  );
+}
+
 /** Coloured books on a shelf. */
 export function TitlesIcon({ className }: ColourIconProps) {
   return (

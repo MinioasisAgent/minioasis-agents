@@ -3,7 +3,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Fines.Errors;
 
 /// <summary>
-/// The errors of the fines capability that a client can act on (briefs 022, 030, 037, and 060, part 3).
+/// The errors of the fines capability that a client can act on (briefs 022, 030, 037, 060, and 061, part 3).
 /// </summary>
 public static class FineErrorDefinitions
 {
@@ -37,4 +37,15 @@ public static class FineErrorDefinitions
     /// <summary>The placeholder <c>{amount}</c> holds the unapplied credit, with two decimal places.</summary>
     public static readonly ApplicationErrorDefinition UnappliedCredit =
         new("fines.unapplied_credit", ApplicationErrorCategory.Conflict);
+
+    public static readonly ApplicationErrorDefinition CreditNotFound =
+        new("fines.credit_not_found", ApplicationErrorCategory.NotFound);
+
+    /// <summary>The entry is of a kind or in a state that cannot be corrected, or it was corrected already (brief 061, rule 1).</summary>
+    public static readonly ApplicationErrorDefinition NotCorrectable =
+        new("fines.not_correctable", ApplicationErrorCategory.Conflict);
+
+    /// <summary>The placeholder <c>{amount}</c> holds what can still be corrected of the entry, with two decimal places.</summary>
+    public static readonly ApplicationErrorDefinition CorrectionChanged =
+        new("fines.correction_changed", ApplicationErrorCategory.Conflict);
 }

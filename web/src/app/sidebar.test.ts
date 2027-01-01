@@ -10,6 +10,7 @@ import {
   CheckInIcon,
   HistoryIcon,
   HomeIcon,
+  MoneyIcon,
   PatronsIcon,
   PatronTypesIcon,
   ReadyForPickupIcon,
@@ -33,6 +34,7 @@ test("each entry shows its own icon before its words", () => {
     [CheckInIcon, "Check in"],
     [ReadyForPickupIcon, "Ready for pickup"],
     [HistoryIcon, "History"],
+    [MoneyIcon, "Money"],
     [TitlesIcon, "Titles"],
     [AddTitleIcon, "Add title"],
     [BatchCoversIcon, "Batch upload covers"],
@@ -54,6 +56,6 @@ test("each entry shows its own icon before its words", () => {
 test("a screen reader announces no icon", () => {
   const icons = html.match(/<svg\b[^>]*>/g) ?? [];
 
-  expect(icons).toHaveLength(13);
+  expect(icons).toHaveLength(14);
   expect(icons.every((icon) => icon.includes('aria-hidden="true"'))).toBe(true);
 });
