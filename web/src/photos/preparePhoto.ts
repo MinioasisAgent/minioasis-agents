@@ -53,8 +53,8 @@ export const coverPhoto: PhotoKind = {
  */
 export const portraitPhoto: PhotoKind = {
   shape: { width: 3, height: 4 },
-  standard: { maxWidth: 480, maxHeight: 640, maxBytes: 102_400 },
-  thumbnail: { maxWidth: 120, maxHeight: 160, maxBytes: 10_240 },
+  standard: { maxWidth: 480, maxHeight: 640, maxBytes: 204_800 },
+  thumbnail: { maxWidth: 120, maxHeight: 160, maxBytes: 20_480 },
 };
 
 /**
