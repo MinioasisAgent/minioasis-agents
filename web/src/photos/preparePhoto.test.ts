@@ -218,17 +218,17 @@ test("a portrait smaller than 480 × 640 is cut at its own size and never enlarg
   ]);
 });
 
-test("a portrait's images may hold at most 100 KB and 10 KB, and each runs its own qualities down to 50 to fit", async () => {
-  // The standard image fits at quality 90; the thumbnail never fits.
+test("a portrait's images may hold at most 200 KB and 20 KB, and each runs its own qualities down to 50 to fit", async () => {
+  // The standard image fits from quality 90, and the thumbnail only at 50.
   const { tools, encoded } = fakeTools(
     { width: 600, height: 800 },
-    (side, q) => (side === 640 ? (q > 0.9 ? 102_401 : 102_400) : 10_241),
+    (side, q) =>
+      side === 640 ? (q > 0.9 ? 204_801 : 204_800) : q > 0.5 ? 20_481 : 20_480,
   );
 
-  expect(await preparePhoto(webp(10), portraitPhoto, tools)).toEqual({
-    ok: false,
-    message: tooDetailedMessage,
-  });
+  const preparation = await preparePhoto(webp(10), portraitPhoto, tools);
+
+  expect(preparation.ok).toBe(true);
   expect(encoded.map(([side, q]) => [side, Math.round(q * 100)])).toEqual([
     [640, 100],
     [640, 99],
@@ -236,4 +236,8 @@ test("a portrait's images may hold at most 100 KB and 10 KB, and each runs its o
     [640, 90],
     ...allQualities.map((q) => [160, q]),
   ]);
+  if (preparation.ok) {
+    expect(preparation.photo.standard.size).toBe(204_800);
+    expect(preparation.photo.thumbnail.size).toBe(20_480);
+  }
 });

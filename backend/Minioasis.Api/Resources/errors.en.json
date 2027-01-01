@@ -284,7 +284,7 @@
   },
   "portraits.invalid_photo": {
     "title": "Invalid photo",
-    "detail": "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail."
+    "detail": "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail."
   },
   "portraits.not_found": {
     "title": "No portrait",

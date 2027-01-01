@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2027-01-01
 
 # 018 — A patron's portrait
 
@@ -9,6 +9,7 @@
 - **Changed on 2026-12-26:** a portrait is first created lossless, as brief 012 now says, so it has no starting quality of its own (part 2, step 2).
 - **Changed on 2026-12-27:** staff confirm the removal of a portrait by typing "confirm" (brief 014, part 2, step 7) (part 2, step 6).
 - **Changed on 2026-12-27:** staff can click any portrait to see it enlarged, in its standard image, as brief 012, part 2, step 8, says for a cover (part 2, step 10; tundx, 2026-12-27). The home page's portraits enlarge too, and the patron's name there stays the link to the patron's page (brief 043, part 2, step 6).
+- **Changed on 2027-01-01:** the maximum size of each portrait image is doubled, to 200 KB for the standard image and 20 KB for the thumbnail, the same as for a cover (part 2, step 2; part 3, rule 2; tundx, 2027-01-01). The sizes in pixels do not change, and portraits already stored stay as they are.
 - **Related:** Built after brief 015 and before briefs 016 and 017. It reuses the storage and the photo preparation of brief 012. Step 2 holds tundx's image rules of 2026-12-09, which `docs/ROADMAP.md` held until now. `docs/ROADMAP.md` keeps the decision to name every patron file by the Koha patron number.
 
 ## 1. Goal
@@ -18,7 +19,7 @@ Staff can give a patron an optional portrait when they add the patron, and add, 
 ## 2. What staff do and see
 
 1. **Add patron** (brief 003) shows, beside its fields, a 120 × 160 pixel box with "No portrait" and the button "Upload portrait". The button opens the browser's file dialog for JPEG, PNG, and WebP files.
-2. **The browser prepares the photo,** as brief 012, part 2, step 3, says for a cover, with three differences. It cuts the photo to the shape 3:4 (width to height) around its centre. The standard image is at most 480 × 640 pixels, with a target of 50 KB. The thumbnail is at most 120 × 160 pixels, with a target of 5 KB. The maximum is twice the target. A photo smaller than 480 × 640 is cut to 3:4 at its own size and never enlarged. The texts for a photo that is too detailed or cannot be read are those of brief 012, with "photo" unchanged.
+2. **The browser prepares the photo,** as brief 012, part 2, step 3, says for a cover, with three differences. It cuts the photo to the shape 3:4 (width to height) around its centre. The standard image is at most 480 × 640 pixels, with a target of 100 KB. The thumbnail is at most 120 × 160 pixels, with a target of 10 KB. The maximum is twice the target. A photo smaller than 480 × 640 is cut to 3:4 at its own size and never enlarged. The texts for a photo that is too detailed or cannot be read are those of brief 012, with "photo" unchanged.
 3. Once prepared, the box shows the portrait, and the buttons become "Replace portrait" and "Remove". "Remove" only clears the choice, because nothing is stored yet.
 4. **"Add patron"** saves the patron as brief 003 says. When Koha has saved the patron, the browser uploads the portrait. The patron is never sent twice.
 5. **The portrait was not saved.** The patron's page opens with the panel "The patron was added, but the portrait was not saved. Upload it again here." The patron's page offers "Upload portrait" as step 6 says.
@@ -43,7 +44,7 @@ Staff can give a patron an optional portrait when they add the patron, and add, 
 | --- | --- | --- | --- |
 | `{id}` is not valid (rule 1). | 400 | `portraits.invalid_identifier` | "Invalid patron identifier" and "The patron identifier must be a valid positive identifier." |
 | The PUT body does not hold exactly the parts `standard` and `thumbnail`. | 400 | `invalid_request` | "Invalid request" and "The request is not in the form that Minioasis expects." |
-| A part breaks rule 2. | 400 | `portraits.invalid_photo` | "Invalid photo" and "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail." |
+| A part breaks rule 2. | 400 | `portraits.invalid_photo` | "Invalid photo" and "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail." |
 | GET: the patron has no portrait of this size. | 404 | `portraits.not_found` | "No portrait" and "Patron {id} has no portrait." |
 | The storage fails, as brief 012 lists. | 500 or 503 | `internal_error` | Masked (brief 001). |
 
@@ -52,7 +53,7 @@ No route calls Koha. **Patron data:** a portrait is personal data. Only signed-i
 **Rules the backend enforces:**
 
 1. `{id}` is ASCII digits without a leading zero, from 1 to 2147483647. Otherwise the backend answers 400 without calling the storage.
-2. Each part must be a WebP file, checked as brief 012, rule 2, does. `standard` may hold at most 102,400 bytes, and `thumbnail` at most 10,240 bytes. Otherwise the backend answers 400 `portraits.invalid_photo` and stores nothing.
+2. Each part must be a WebP file, checked as brief 012, rule 2, does. `standard` may hold at most 204,800 bytes, and `thumbnail` at most 20,480 bytes. Otherwise the backend answers 400 `portraits.invalid_photo` and stores nothing.
 3. The images are stored in the bucket `patrons` as `portrait/{id}-standard.webp` and `portrait/{id}-thumbnail.webp`, with the content type `image/webp`. PUT replaces both. A missing bucket is created as brief 012, rule 3, says.
 4. DELETE, GET, `Cache-Control: no-store`, and a request that stops after its first storage call behave as brief 012, rules 4 to 6, say for covers.
 
