@@ -11,6 +11,7 @@ import {
   PatronsIcon,
   PatronTypesIcon,
   ReadyForPickupIcon,
+  TelegramIcon,
   TitlesIcon,
 } from "@/components/ColourIcons";
 
@@ -53,6 +54,12 @@ export function Sidebar() {
             <NavLink to="/patrons/new" className={entryClassName}>
               <AddPatronIcon className="size-5" />
               Add patron
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/telegram" className={entryClassName}>
+              <TelegramIcon className="size-5" />
+              Telegram
             </NavLink>
           </li>
         </ul>
