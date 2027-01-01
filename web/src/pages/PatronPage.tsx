@@ -22,7 +22,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { finesTabLabel, payerName } from "@/fines/fines";
+import {
+  finesTabLabel,
+  leaveWhileFinishingQuestion,
+  payerName,
+} from "@/fines/fines";
 import {
   FinesTab,
   finesSummaryRows,
@@ -44,11 +48,7 @@ import {
   type PatronField,
 } from "@/patrons/addPatronForm";
 import type { PatronRecord, PatronType } from "@/patrons/answers";
-import {
-  depositLine,
-  enrolmentFeeLine,
-  paymentNotConfirmedWarning,
-} from "@/patrons/display";
+import { depositLine, enrolmentFeeLine } from "@/patrons/display";
 import {
   editPageState,
   formValuesOfRecord,
@@ -63,6 +63,8 @@ import {
 } from "@/patrons/patronApi";
 import { patronLabels } from "@/patrons/labels";
 import {
+  holdAfterAddMs,
+  patronAddedWarning,
   portraitNotSavedTitle,
   readPatronAdded,
   uploadAgainText,
@@ -145,6 +147,7 @@ export function PatronPage() {
     <PatronView
       key={id}
       id={id}
+      added={added}
       panels={panels}
       onPortraitSaved={portraitSaved}
     />
@@ -153,29 +156,27 @@ export function PatronPage() {
 
 /** The panel "Patron added", which shows only when the page was reached from a successful add. */
 function PatronAddedPanel({ added }: { added: PatronAdded }) {
-  const notConfirmed = added.enrolmentFeePayment === "not_confirmed";
+  const warning = patronAddedWarning(added);
   const deposit = depositLine(added.deposit);
 
   return (
     <Alert
       role="status"
-      variant={notConfirmed ? "warning" : "success"}
+      variant={warning === undefined ? "success" : "warning"}
       className="max-w-2xl"
     >
-      {notConfirmed ? (
-        <TriangleAlertIcon aria-hidden="true" />
-      ) : (
+      {warning === undefined ? (
         <CircleCheckIcon aria-hidden="true" />
+      ) : (
+        <TriangleAlertIcon aria-hidden="true" />
       )}
       <AlertTitle>Patron added</AlertTitle>
       <AlertDescription>
         {enrolmentFeeLine(added.enrolmentFee, added.enrolmentFeePayment)}
       </AlertDescription>
       {deposit !== undefined && <AlertDescription>{deposit}</AlertDescription>}
-      {notConfirmed && (
-        <AlertDescription className="text-warning">
-          {paymentNotConfirmedWarning}
-        </AlertDescription>
+      {warning !== undefined && (
+        <AlertDescription className="text-warning">{warning}</AlertDescription>
       )}
     </Alert>
   );
@@ -183,10 +184,13 @@ function PatronAddedPanel({ added }: { added: PatronAdded }) {
 
 function PatronView({
   id,
+  added,
   panels,
   onPortraitSaved,
 }: {
   id: string;
+  /** The add that led to the page, or undefined when it was reached another way. */
+  added: PatronAdded | undefined;
   panels: ReactNode;
   onPortraitSaved: () => void;
 }) {
@@ -206,20 +210,24 @@ function PatronView({
   >();
   const [membershipLine, setMembershipLine] = useState<string | undefined>();
   const loans = usePatronLoans(id);
-  // Bumped after a payment or a waiver, so that the patron is read again
+  // Bumped after an action of the Fines tab, so that the patron is read again
   // without clearing the card: the status depends on what the patron owes
   // (brief 030, rule 2).
   const [refresh, setRefresh] = useState(0);
-  const fines = usePatronFines(id, () => {
-    setRefresh((count) => count + 1);
-  });
+  const fines = usePatronFines(
+    id,
+    () => {
+      setRefresh((count) => count + 1);
+    },
+    () => holdAfterAddMs(added, Date.now()),
+  );
   const renewals = useRenewals(id, loans.reload);
   // After "Lost" (brief 039, part 2, steps 3 and 6) and after a check-in
   // (brief 017, part 2, step 13), "Owes", the label of the tab "Fines", and
   // the status load again, with "Books on loan": the patron may owe a fine or
   // be suspended now (brief 030).
   function reloadOwed() {
-    fines.changed();
+    fines.changed(false);
     setRefresh((count) => count + 1);
   }
   const lost = useLostLoans(id, loans.reload, reloadOwed);
@@ -300,6 +308,13 @@ function PatronView({
   }
 
   const ready = record.kind === "ready";
+  // "Upgrade", "Renew membership", and "Terminate" are disabled while Koha may
+  // still be changing the deposit held that their dialogs would show: for the
+  // minute that hides the buttons of the Fines tab, and while "Finish" runs
+  // (brief 060, part 2, step 6). So no dialog is open with older amounts when
+  // "Finish" fails, and the dialog that starts the minute itself no longer
+  // offers its action.
+  const depositMayChange = fines.held || fines.finishing;
   const summary = ready
     ? patronSummary(record.record, record.patronTypes)
     : undefined;
@@ -328,6 +343,7 @@ function PatronView({
             <Button
               variant="outline"
               size="sm"
+              disabled={depositMayChange}
               onClick={() => {
                 openMembershipDialog("terminate");
               }}
@@ -341,7 +357,7 @@ function PatronView({
             <Button
               variant="outline"
               size="sm"
-              disabled={!ready}
+              disabled={!ready || depositMayChange}
               onClick={() => {
                 openMembershipDialog("upgrade");
               }}
@@ -351,7 +367,7 @@ function PatronView({
             <Button
               variant="outline"
               size="sm"
-              disabled={!ready}
+              disabled={!ready || depositMayChange}
               onClick={() => {
                 openMembershipDialog("renew");
               }}
@@ -381,7 +397,7 @@ function PatronView({
               setRecord(next);
             }
           },
-          onFinesChanged: fines.changed,
+          fines,
           onDone: (line: string, next: EditPageState) => {
             setMembershipDialog(undefined);
             setMembershipLine(line);
@@ -392,6 +408,9 @@ function PatronView({
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Here and not on the Fines tab, which staff can leave while "Finish"
+          runs (brief 060, part 2, step 2). */}
+      {fines.finishing && <LeaveGuard question={leaveWhileFinishingQuestion} />}
       <PageHeading icon={PatronIcon}>
         {patronTitle(ready ? record.record : undefined)}
       </PageHeading>
@@ -493,6 +512,9 @@ function PatronView({
           ready
             ? payerName(record.record.firstName, record.record.lastName)
             : payerName(undefined, undefined)
+        }
+        terminated={
+          ready ? record.record.status.state === "terminated" : undefined
         }
       >
         <BooksOnLoan
@@ -891,6 +913,7 @@ function PatronActions({
   renewals,
   fines,
   payer,
+  terminated,
   children,
 }: {
   patronId: string;
@@ -900,6 +923,8 @@ function PatronActions({
   renewals: Renewals;
   fines: ReturnType<typeof usePatronFines>;
   payer: string;
+  /** Undefined until the patron's record has arrived. */
+  terminated: boolean | undefined;
   children: ReactNode;
 }) {
   const baseId = useId();
@@ -937,7 +962,14 @@ function PatronActions({
       key: "fines",
       icon: FinesIcon,
       label: finesTabLabel(fines.fines),
-      panel: <FinesTab patronId={patronId} payer={payer} state={fines} />,
+      panel: (
+        <FinesTab
+          patronId={patronId}
+          payer={payer}
+          terminated={terminated}
+          state={fines}
+        />
+      ),
     },
     {
       key: "reservations",

@@ -30,7 +30,9 @@ public sealed class FineEndpointsTests
     {
         var koha = new FakeFinesGateways
         {
-            Account = new PatronAccount(7m, 0m, 7m, [new OwedCharge(153, 2m, "UNRETURNED", 5232), new OwedCharge(154, 5m, null, null)]),
+            Account = new PatronAccount(7m, 0m, 7m, [new OwedCharge(153, "OVERDUE", 2m, "UNRETURNED", 5232), new OwedCharge(154, "MANUAL", 5m, null, null)]),
+            Deposit = 50,
+            Held = 30.5m,
         };
         await using var factory = HostWith(koha);
 
@@ -39,7 +41,7 @@ public sealed class FineEndpointsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token));
         Assert.True(
-            JsonNode.DeepEquals(JsonNode.Parse("""{ "owed": 7, "payable": 5, "unappliedCredit": 0 }"""), body),
+            JsonNode.DeepEquals(JsonNode.Parse("""{ "owed": 7, "payable": 5, "unappliedCredit": 0, "deposit": { "held": 30.5, "due": 50, "unpaid": 0, "unfinished": false } }"""), body),
             body?.ToJsonString());
         Assert.Equal(42, koha.LastPatronId!.Value);
     }
@@ -57,6 +59,7 @@ public sealed class FineEndpointsTests
                     154, At("2026-12-11T10:09:00+08:00"), "PROCESSING", 300, 301, "Le Petit Prince", "MO-0002", 2m, 0m, null, null,
                     new ChargeLoan(At("2026-11-01T09:00:00+08:00"), At("2026-11-15T23:59:00+08:00"), At("2026-11-14T16:00:00+08:00"))),
                 new AccountCharge(155, At("2026-12-01T08:00:00+08:00"), "ACCOUNT", null, null, null, null, 10m, 0m, null, null),
+                new AccountCharge(156, At("2026-12-01T08:00:00+08:00"), "DEPOSIT_KEPT", null, null, null, null, 50m, 0m, null, null, Note: "Damaged a book"),
             ]),
         };
         await using var factory = HostWith(koha);
@@ -71,14 +74,17 @@ public sealed class FineEndpointsTests
                   { "id": "153", "date": "2026-12-11T10:08:42+08:00", "kind": "overdue", "itemId": "232",
                     "titleId": "233", "title": "The Little Prince", "barcode": "MO-0001", "amount": 1.5, "owed": 1.5,
                     "stillOnLoan": true,
-                    "loan": { "checkoutDate": "2026-11-20T09:00:00+08:00", "dueDate": "2026-12-04T23:59:00+08:00", "checkinDate": null } },
+                    "loan": { "checkoutDate": "2026-11-20T09:00:00+08:00", "dueDate": "2026-12-04T23:59:00+08:00", "checkinDate": null }, "note": null },
                   { "id": "154", "date": "2026-12-11T10:09:00+08:00", "kind": "processing", "itemId": "300",
                     "titleId": "301", "title": "Le Petit Prince", "barcode": "MO-0002", "amount": 2, "owed": 0,
                     "stillOnLoan": false,
-                    "loan": { "checkoutDate": "2026-11-01T09:00:00+08:00", "dueDate": "2026-11-15T23:59:00+08:00", "checkinDate": "2026-11-14T16:00:00+08:00" } },
+                    "loan": { "checkoutDate": "2026-11-01T09:00:00+08:00", "dueDate": "2026-11-15T23:59:00+08:00", "checkinDate": "2026-11-14T16:00:00+08:00" }, "note": null },
                   { "id": "155", "date": "2026-12-01T08:00:00+08:00", "kind": "enrolment", "itemId": null,
                     "titleId": null, "title": null, "barcode": null, "amount": 10, "owed": 0,
-                    "stillOnLoan": false, "loan": null }] }
+                    "stillOnLoan": false, "loan": null, "note": null },
+                  { "id": "156", "date": "2026-12-01T08:00:00+08:00", "kind": "deposit_kept", "itemId": null,
+                    "titleId": null, "title": null, "barcode": null, "amount": 50, "owed": 0,
+                    "stillOnLoan": false, "loan": null, "note": "Damaged a book" }] }
                 """),
             body), body?.ToJsonString());
         Assert.Equal((2, 10), (koha.LastPage!.Number, koha.LastPage.Size));
@@ -168,6 +174,19 @@ public sealed class FineEndpointsTests
             "fines.book_not_returned",
             "Book not checked in",
             "This fine is still growing, because the book has not been checked in. Waive it after it is checked in.");
+    }
+
+    [Fact]
+    public async Task Waive_charge_of_a_deposit_entry_answers_409_not_waivable()
+    {
+        var koha = new FakeFinesGateways { Charge = OwedCharge() with { DebitType = "DEPOSIT" } };
+        await using var factory = HostWith(koha);
+
+        using var response = await WaiveAsync(factory, """{"reason":"Checked in on time."}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.Conflict, "fines.not_waivable", "Cannot be waived", "A deposit entry cannot be waived.");
+        Assert.Null(koha.WaiverReason);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Memberships.Errors;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
@@ -11,9 +12,10 @@ namespace Minioasis.Application.Memberships.UseCases;
 
 /// <summary>
 /// Lists the renewal of a patron's membership with each usable patron type (brief 029, part 2, step 4, and rules 6 and
-/// 8), each with the deposit difference of brief 030, rule 9. Writes nothing.
+/// 8), each with the deposit difference (brief 060, rule 1). Writes nothing.
 /// </summary>
-public sealed class ListRenewalOptionsUseCase(MembershipReader reader, LibraryCalendar calendar) : IUseCase<MembershipOptionsRequest, RenewalOptionsResponse>
+public sealed class ListRenewalOptionsUseCase(MembershipReader reader, DepositReader deposits, LibraryCalendar calendar)
+    : IUseCase<MembershipOptionsRequest, RenewalOptionsResponse>
 {
     public async Task<ApplicationResult<RenewalOptionsResponse>> ExecuteAsync(
         MembershipOptionsRequest request,
@@ -32,6 +34,7 @@ public sealed class ListRenewalOptionsUseCase(MembershipReader reader, LibraryCa
 
         var membership = context!.Membership;
         var today = calendar.Today();
+        var deposit = await deposits.ReadAsync(patronId, cancellationToken);
         var term = RenewalTerm.Of(membership, today);
         List<RenewalOptionResponse> options =
         [
@@ -45,11 +48,7 @@ public sealed class ListRenewalOptionsUseCase(MembershipReader reader, LibraryCa
                     entry.Membership!.ExpiryDate,
                     MembershipRules.Round(entry.Type.EnrolmentFee),
                     term.TypeChangesOn(entry.Type.Code),
-                    // Brief 030, rule 9: the deposit to collect, above 0, or to hand back, below 0; a terminated
-                    // patron pays the whole deposit again.
-                    membership.IsTerminated
-                        ? entry.Type.DepositOrZero
-                        : entry.Type.DepositOrZero - context.CurrentType.DepositOrZero)),
+                    entry.Type.DepositOrZero - deposit.Held)),
         ];
         return ApplicationResult<RenewalOptionsResponse>.Success(new RenewalOptionsResponse(
             membership.Booking?.PatronTypeId ?? membership.CategoryCode,

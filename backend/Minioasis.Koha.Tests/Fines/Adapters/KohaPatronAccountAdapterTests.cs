@@ -36,13 +36,13 @@ public sealed class KohaPatronAccountAdapterTests
             """
             {"balance":6,"outstanding_credits":{"lines":[],"total":0},
              "outstanding_debits":{"total":6,"lines":[
-               {"account_line_id":153,"amount":5,"amount_outstanding":4.5,"status":"UNRETURNED","checkout_id":71},
+               {"account_line_id":153,"debit_type":"OVERDUE","amount":5,"amount_outstanding":4.5,"status":"UNRETURNED","checkout_id":71},
                {"account_line_id":154,"amount":1.5,"amount_outstanding":1.5,"status":null,"checkout_id":null}]}}
             """)));
 
         var result = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
 
-        Assert.Equal([new OwedCharge(153, 4.5m, "UNRETURNED", 71), new OwedCharge(154, 1.5m, null, null)], result.OwedCharges);
+        Assert.Equal([new OwedCharge(153, "OVERDUE", 4.5m, "UNRETURNED", 71), new OwedCharge(154, null, 1.5m, null, null)], result.OwedCharges);
     }
 
     [Theory]
@@ -299,20 +299,6 @@ public sealed class KohaPatronAccountAdapterTests
     }
 
     [Fact]
-    public async Task Rule_4_sends_one_payment_with_exactly_three_properties()
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
-
-        await Gateway(host).PayAsync(KohaLoans.Patron(42), 5.5m, Token);
-
-        var request = Assert.Single(host.Api.Requests);
-        Assert.Equal((HttpMethod.Post, "https://koha.test/api/v1/patrons/42/account/credits"), (request.Method, request.Uri.AbsoluteUri));
-        Assert.True(
-            JsonNode.DeepEquals(JsonNode.Parse("""{"credit_type":"PAYMENT","amount":5.5,"library_id":"MAIN"}"""), JsonNode.Parse(request.Body!)),
-            request.Body);
-    }
-
-    [Fact]
     public async Task Brief_037_rule_5_sends_one_payment_with_exactly_four_properties_naming_exactly_the_charges()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
@@ -326,6 +312,135 @@ public sealed class KohaPatronAccountAdapterTests
                 JsonNode.Parse("""{"credit_type":"PAYMENT","amount":5.5,"account_lines_ids":[153,154],"library_id":"MAIN"}"""),
                 JsonNode.Parse(request.Body!)),
             request.Body);
+    }
+
+    [Theory]
+    [InlineData("UPGRADE", "27.40", "200 days left: 82.19 \u2212 54.79", """{"type":"UPGRADE","amount":27.40,"library_id":"MAIN","internal_note":"200 days left: 82.19 \u2212 54.79"}""")]
+    [InlineData("DEPOSIT_KEPT", "50", "弄坏 \"书\" é", """{"type":"DEPOSIT_KEPT","amount":50,"library_id":"MAIN","internal_note":"弄坏 \"书\" é"}""")]
+    [InlineData("ACCOUNT_RENEW", "30", null, """{"type":"ACCOUNT_RENEW","amount":30,"library_id":"MAIN"}""")]
+    [InlineData("DEPOSIT", "0.1", null, """{"type":"DEPOSIT","amount":0.1,"library_id":"MAIN"}""")]
+    public async Task Briefs_029_and_060_send_one_charge_with_its_note_only_when_it_has_one_and_return_its_number(
+        string debitType,
+        string amount,
+        string? note,
+        string expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.Created,
+            """{"account_line_id":458,"amount":27.4,"amount_outstanding":27.4,"type":"UPGRADE","patron_id":42}""")));
+
+        var id = await Gateway(host).AddChargeAsync(
+            KohaLoans.Patron(42), debitType, decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), note, Token);
+
+        Assert.Equal(458, id);
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal((HttpMethod.Post, "https://koha.test/api/v1/patrons/42/account/debits"), (request.Method, request.Uri.AbsoluteUri));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(request.Body!)), request.Body);
+    }
+
+    [Theory]
+    [InlineData("""{"amount":27.4}""")]
+    [InlineData("""{"account_line_id":"458"}""")]
+    [InlineData("<html>created</html>")]
+    public async Task A_charge_whose_number_cannot_be_read_is_an_invalid_response(string json)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, json)));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).AddChargeAsync(KohaLoans.Patron(42), "DEPOSIT", 50m, note: null, Token));
+
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
+        Assert.Single(host.Api.Requests);
+    }
+
+    [Fact]
+    public async Task Brief_060_part_3_the_note_of_a_charge_that_koha_refuses_is_not_logged_or_put_in_the_failure()
+    {
+        const string note = "Mei Ling tore a book";
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.BadRequest, $$"""{"error":"{{note}}"}""")));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).AddChargeAsync(KohaLoans.Patron(42), "DEPOSIT_KEPT", 50m, note, Token));
+
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
+        Assert.DoesNotContain(note, failure.ToString(), StringComparison.Ordinal);
+        Assert.NotEmpty(host.Logs.Entries);
+        Assert.All(host.Logs.Entries, entry => Assert.DoesNotContain(note, entry.AllText, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Brief_060_rules_3_and_5_send_one_from_deposit_credit_with_exactly_four_properties_naming_exactly_the_charges()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
+
+        await Gateway(host).TakeFromDepositAsync(KohaLoans.Patron(42), 50m, [153, 458, 459], Token);
+
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal((HttpMethod.Post, "https://koha.test/api/v1/patrons/42/account/credits"), (request.Method, request.Uri.AbsoluteUri));
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""{"credit_type":"FROM_DEPOSIT","amount":50,"account_lines_ids":[153,458,459],"library_id":"MAIN"}"""),
+                JsonNode.Parse(request.Body!)),
+            request.Body);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_1_reads_every_deposit_charge_owed_or_settled_with_its_type_in_one_page_of_all_lines()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, new JsonArray(
+            Debit(166, "DEPOSIT", 50m, 0m, itemId: null),
+            Debit(167, "DEPOSIT_OUT", 20m, 20m, itemId: null)).ToJsonString())));
+
+        var result = await Gateway(host).ListDepositChargesAsync(KohaLoans.Patron(42), Token);
+
+        Assert.Equal([(166, "DEPOSIT", 50m, 0m), (167, "DEPOSIT_OUT", 20m, 20m)], result.Select(charge => (charge.Id, charge.DebitType!, charge.Amount, charge.Owed)));
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal("/api/v1/patrons/42/account/debits", request.Uri.AbsolutePath);
+        Assert.Equal("""{"type":["DEPOSIT","DEPOSIT_OUT","DONATION","DEPOSIT_KEPT"]}""", System.Web.HttpUtility.ParseQueryString(request.Uri.Query)["q"]);
+        Assert.Equal("-1", System.Web.HttpUtility.ParseQueryString(request.Uri.Query)["_per_page"]);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_1_reads_every_from_deposit_credit_as_a_positive_amount_in_one_page_of_all_lines()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            """[{"account_line_id":170,"date":"2026-12-11T10:39:56+08:00","amount":-20.5,"amount_outstanding":0,"type":"FROM_DEPOSIT","internal_note":null}]""")));
+
+        var result = await Gateway(host).ListTakenFromDepositAsync(KohaLoans.Patron(42), Token);
+
+        Assert.Equal((170, 20.5m), (Assert.Single(result).Id, result[0].Amount));
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal("/api/v1/patrons/42/account/credits", request.Uri.AbsolutePath);
+        Assert.Equal("""{"type":"FROM_DEPOSIT"}""", System.Web.HttpUtility.ParseQueryString(request.Uri.Query)["q"]);
+        Assert.Equal("-1", System.Web.HttpUtility.ParseQueryString(request.Uri.Query)["_per_page"]);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""[{"account_line_id":1,"date":"2026-12-11T10:39:56+08:00","amount_outstanding":0,"type":"FROM_DEPOSIT"}]""")]
+    public async Task Brief_060_a_list_of_from_deposit_credits_that_cannot_be_used_is_an_invalid_response(string json)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).ListTakenFromDepositAsync(KohaLoans.Patron(42), Token));
+
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
+    }
+
+    [Theory]
+    [InlineData("185 days left", "185 days left")]
+    [InlineData("", "")]
+    [InlineData(null, null)]
+    public async Task Brief_060_part_3_a_charge_carries_kohas_internal_note(string? stored, string? note)
+    {
+        var debit = Debit(166, "UPGRADE", 50m, 0m, itemId: null);
+        debit["internal_note"] = stored;
+        using var host = new KohaTestHost(api: Answer(() => WithTotal(KohaResponses.Json(HttpStatusCode.OK, new JsonArray(debit).ToJsonString()), 1)));
+
+        var result = await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(1, 20), Token);
+
+        Assert.Equal(note, Assert.Single(result.Entries).Note);
     }
 
     [Fact]
@@ -348,12 +463,21 @@ public sealed class KohaPatronAccountAdapterTests
     [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
     public async Task A_failed_write_is_translated_and_is_not_sent_again(HttpStatusCode status, string code)
     {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
+        Func<IPatronAccountGateway, Task>[] writes =
+        [
+            gateway => gateway.PayChargesAsync(KohaLoans.Patron(42), 5m, [153], Token),
+            gateway => gateway.TakeFromDepositAsync(KohaLoans.Patron(42), 5m, [153], Token),
+            gateway => gateway.AddChargeAsync(KohaLoans.Patron(42), "DEPOSIT", 5m, note: null, Token),
+        ];
+        foreach (var write in writes)
+        {
+            using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).PayAsync(KohaLoans.Patron(42), 5m, Token));
+            var failure = await Assert.ThrowsAsync<KohaFailedException>(() => write(Gateway(host)));
 
-        Assert.Equal(code, failure.Failure.Code);
-        Assert.Single(host.Api.Requests);
+            Assert.Equal(code, failure.Failure.Code);
+            Assert.Single(host.Api.Requests);
+        }
     }
 
     [Fact]
@@ -390,7 +514,7 @@ public sealed class KohaPatronAccountAdapterTests
             return KohaResponses.Json(HttpStatusCode.Created, "{}");
         });
 
-        var pending = Gateway(host).PayAsync(KohaLoans.Patron(42), 5m, CancellationToken.None);
+        var pending = Gateway(host).PayChargesAsync(KohaLoans.Patron(42), 5m, [153], CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 

@@ -1,3 +1,5 @@
+using Minioasis.Application.Deposits.Errors;
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
@@ -27,7 +29,7 @@ public sealed class WaiveChargeUseCaseTests
         var result = await ExecuteAsync(account, "42", "153");
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(["charge", "account", "waive"], account.Calls);
+        Assert.Equal(["charge", "account", "deposits", "taken", "waive"], account.Calls);
         Assert.Equal(153, account.LastChargeId!.Value);
         Assert.Equal(1.25m, account.WrittenAmount);
         Assert.Equal(Reason, account.WaiverReason);
@@ -92,7 +94,7 @@ public sealed class WaiveChargeUseCaseTests
         var result = await ExecuteAsync(account, "42", "153");
 
         AssertError(result, FineErrorDefinitions.BookNotReturned);
-        Assert.Equal(["charge", "account"], account.Calls);
+        Assert.Equal(["charge", "account", "deposits", "taken"], account.Calls);
     }
 
     [Fact]
@@ -205,6 +207,58 @@ public sealed class WaiveChargeUseCaseTests
         Assert.Empty(account.Calls);
     }
 
+    public static TheoryData<string, decimal> DepositEntries => new()
+    {
+        { "DEPOSIT", 50m },
+        { "DEPOSIT", 0m },
+        { "DEPOSIT_OUT", 0m },
+        { "DONATION", 0m },
+        { "DEPOSIT_KEPT", 0m },
+    };
+
+    [Theory]
+    [MemberData(nameof(DepositEntries))]
+    public async Task Brief_060_part_3_a_deposit_entry_owed_or_settled_cannot_be_waived_and_nothing_is_written(string debitType, decimal owed)
+    {
+        var account = new FakePatronAccountGateway { Charge = FakePatronAccountGateway.ChargeOf(debitType, 50m, owed) };
+
+        var result = await ExecuteAsync(account, "42", "153");
+
+        AssertError(result, FineErrorDefinitions.NotWaivable);
+        Assert.Equal(0, account.Writes);
+    }
+
+    [Fact]
+    public async Task Brief_060_part_3_an_unfinished_deposit_refuses_every_waiver_before_the_other_conflicts()
+    {
+        // The charge is both a deposit entry and settled, so this also shows the order of the refusals.
+        var account = new FakePatronAccountGateway
+        {
+            Charge = FakePatronAccountGateway.ChargeOf("DEPOSIT", 50m, 0m),
+            DepositCharges = [FakePatronAccountGateway.ChargeOf("DEPOSIT_OUT", 20m, 20m)],
+        };
+
+        var result = await ExecuteAsync(account, "42", "153");
+
+        AssertError(result, DepositErrorDefinitions.Unfinished);
+        Assert.Equal(0, account.Writes);
+    }
+
+    [Fact]
+    public async Task Brief_060_part_3_unapplied_credit_is_refused_before_an_unfinished_deposit()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Charge = Charge(owed: 1.25m),
+            Account = Credit(2m),
+            DepositCharges = [FakePatronAccountGateway.ChargeOf("DEPOSIT_OUT", 20m, 20m)],
+        };
+
+        var result = await ExecuteAsync(account, "42", "153");
+
+        AssertError(result, FineErrorDefinitions.UnappliedCredit);
+    }
+
     private static AccountCharge Charge(decimal owed) =>
         FakePatronAccountGateway.ChargeOf("OVERDUE", 1.25m, owed);
 
@@ -272,6 +326,7 @@ public sealed class WaiveChargeUseCaseTests
         new WaiveChargeUseCase(
             new FinesPatronReader(FinesPatrons.Patron(staff ? "S" : "M3"), FinesPatrons.Categories()),
             account,
+            new DepositReader(account),
             notices ?? new RecordingPatronNoticeGateway())
             .ExecuteAsync(new WaiveChargeRequest(id, chargeId, reason), TestContext.Current.CancellationToken);
 }

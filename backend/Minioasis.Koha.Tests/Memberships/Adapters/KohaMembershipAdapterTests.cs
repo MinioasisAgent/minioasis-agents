@@ -163,34 +163,6 @@ public sealed class KohaMembershipAdapterTests
         Assert.Same(KohaErrorDefinitions.Unavailable, unavailable.Failure);
     }
 
-    [Theory]
-    [InlineData(MembershipCharge.Upgrade, "UPGRADE")]
-    [InlineData(MembershipCharge.Renewal, "ACCOUNT_RENEW")]
-    public async Task Rules_5_and_7_charge_with_the_debit_type_of_decision_4_and_return_the_new_charge(MembershipCharge kind, string debitType)
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
-            HttpStatusCode.Created,
-            """{"account_line_id":458,"amount":27.4,"amount_outstanding":27.4,"type":"UPGRADE","patron_id":51}""")));
-
-        var result = await Gateway(host).ChargeAsync(KohaPatrons.Id(51), kind, 27.40m, Token);
-
-        Assert.Equal(458, result.Value);
-        var request = Assert.Single(host.Api.Requests);
-        Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/account/debits")), (request.Method, request.Uri));
-        AssertBody($$"""{"amount":27.40,"type":"{{debitType}}","library_id":"MAIN"}""", request.Body);
-    }
-
-    [Fact]
-    public async Task A_charge_whose_number_cannot_be_read_is_an_invalid_response()
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, """{"amount":27.4}""")));
-
-        var failure = await Assert.ThrowsAsync<KohaFailedException>(
-            () => Gateway(host).ChargeAsync(KohaPatrons.Id(51), MembershipCharge.Upgrade, 27.40m, Token));
-
-        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
-    }
-
     [Fact]
     public async Task Rule_7_books_the_type_in_the_attribute_next_type()
     {
@@ -309,43 +281,15 @@ public sealed class KohaMembershipAdapterTests
     }
 
     [Fact]
-    public async Task Rules_5_and_7_pay_only_the_new_charge()
-    {
-        using var host = new KohaTestHost(api: Answer(KohaPatrons.PaymentRecorded));
-        Assert.True(ChargeId.TryCreate("458", out var chargeId));
-
-        await Gateway(host).RecordPaymentAsync(KohaPatrons.Id(51), chargeId, 27.40m, Token);
-
-        var request = Assert.Single(host.Api.Requests);
-        Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/account/credits")), (request.Method, request.Uri));
-        AssertBody("""{"credit_type":"PAYMENT","amount":27.40,"account_lines_ids":[458],"library_id":"MAIN"}""", request.Body);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
-    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
-    public async Task Part_5_an_error_answer_to_the_payment_is_not_a_recorded_payment(HttpStatusCode status, string code)
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
-        Assert.True(ChargeId.TryCreate("458", out var chargeId));
-
-        var failure = await Assert.ThrowsAsync<KohaFailedException>(
-            () => Gateway(host).RecordPaymentAsync(KohaPatrons.Id(51), chargeId, 27.40m, Token));
-
-        Assert.Equal(code, failure.Failure.Code);
-        Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
     public async Task Part_5_a_write_is_sent_one_time_and_the_deadline_makes_it_unavailable()
     {
         using var host = new KohaTestHost(api: async (_, token) =>
         {
             await Task.Delay(Timeout.Infinite, token);
-            return KohaResponses.Status(HttpStatusCode.Created);
+            return KohaResponses.Status(HttpStatusCode.OK);
         });
 
-        var pending = Gateway(host).ChargeAsync(KohaPatrons.Id(51), MembershipCharge.Upgrade, 27.40m, CancellationToken.None);
+        var pending = Gateway(host).UpdateMembershipAsync(KohaPatrons.Id(51), Stored, new MembershipUpdate("GOLD", null, null), CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 

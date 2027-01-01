@@ -1,3 +1,5 @@
+using Minioasis.Application.Fines.Abstractions;
+using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Memberships.Abstractions;
@@ -49,18 +51,21 @@ public sealed class MembershipTestKohaChecks
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
         var patron = await CreatePatronAsync(client, patrons, Free, Today.AddDays(100));
-        var gateway = host.Resolve<IMembershipGateway>();
+        var gateway = host.Resolve<IPatronAccountGateway>();
 
-        var upgrade = await gateway.ChargeAsync(Id(patron), MembershipCharge.Upgrade, 1.25m, Cancellation).WaitAsync(CheckLimit, Cancellation);
-        var renewal = await gateway.ChargeAsync(Id(patron), MembershipCharge.Renewal, 2.50m, Cancellation).WaitAsync(CheckLimit, Cancellation);
-        await gateway.RecordPaymentAsync(Id(patron), upgrade, 1.25m, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var upgrade = await gateway.AddChargeAsync(Id(patron), DebitTypes.Upgrade, 1.25m, "100 days left: 1.25 \u2212 0.00", Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var renewal = await gateway.AddChargeAsync(Id(patron), DebitTypes.Renewal, 2.50m, note: null, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        await gateway.PayChargesAsync(Id(patron), 1.25m, [upgrade], Cancellation).WaitAsync(CheckLimit, Cancellation);
 
         var charges = await host.Resolve<ListPatronChargesUseCase>()
             .ExecuteAsync(new ListPatronChargesRequest(patron.ToString(CultureInfo.InvariantCulture), "1", "20"), Cancellation);
         Assert.True(charges.IsSuccess, charges.Error?.Definition.Code);
         Assert.Equal(
-            [(renewal.ToString(), "membership_renewal", 2.50m, 2.50m), (upgrade.ToString(), "membership_upgrade", 1.25m, 0m)],
-            charges.Value.Charges.Select(charge => (charge.Id, charge.Kind, charge.Amount, charge.Owed)));
+            [
+                (renewal.ToString(CultureInfo.InvariantCulture), "membership_renewal", 2.50m, 2.50m, null),
+                (upgrade.ToString(CultureInfo.InvariantCulture), "membership_upgrade", 1.25m, 0m, "100 days left: 1.25 \u2212 0.00"),
+            ],
+            charges.Value.Charges.Select(charge => (charge.Id, charge.Kind, charge.Amount, charge.Owed, charge.Note)));
     }
 
     [Fact]
@@ -413,8 +418,9 @@ public sealed class MembershipTestKohaChecks
             debit.GetProperty("amount_outstanding").GetDecimal()))];
     }
 
+    /// <summary>None of the types of these checks has a deposit, and none of the patrons holds one.</summary>
     private static ChangeMembershipRequest Change(int patronId, string patronTypeId, decimal amount, DateOnly expiry) =>
-        new(patronId.ToString(CultureInfo.InvariantCulture), patronTypeId, amount, Date(expiry));
+        new(patronId.ToString(CultureInfo.InvariantCulture), patronTypeId, amount, DepositDifference: 0m, Date(expiry));
 
     private static PatronId Id(int value) => PatronId.TryCreate(value, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(value));
 

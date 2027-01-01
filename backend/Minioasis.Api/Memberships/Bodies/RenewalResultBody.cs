@@ -29,6 +29,7 @@ internal sealed record RenewalResultBody(
                 RenewalStep.NextType => "next_type",
                 RenewalStep.Membership => "membership",
                 RenewalStep.Termination => "termination",
+                RenewalStep.Deposit => "deposit",
                 RenewalStep.Payment => "payment",
                 _ => throw new ArgumentOutOfRangeException(nameof(response), response.StoppedAt, "No such step."),
             });

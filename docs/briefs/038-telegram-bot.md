@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-28
+- **Last Updated:** 2026-12-31
 
 # 038 — Telegram bot for patrons
 
@@ -65,6 +65,8 @@ The bot behaves like the old system's bot (`MinioasisBot.java`, the hotfixed ver
     | Terminate, "Deposit withdrawn" (brief 030) | The patron | "Your membership has ended. Your deposit of {deposit} paid fines of {owed}, and {deposit − owed} was handed back to you." When the patron owed more than the deposit: "Your membership has ended. Your deposit of {deposit} paid part of your fines of {owed}, and you paid the remaining {owed − deposit}." |
     | Terminate, "Deposit donated" (brief 030) | The patron | "Your membership has ended. Your deposit of {deposit} paid fines of {owed}. You donated {donated} to the library, and {deposit − owed − donated} was handed back to you. Thank you." |
     | Terminate, "Rules broken" (brief 030) | The patron | "Your membership has ended. The library keeps your deposit of {deposit}, and fines of {owed} are still owed." |
+
+    In the notices above, {deposit} is the deposit held for a termination and the deposit collected for a rejoining patron (brief 060, rule 10). "Collect", "Hand back", and "Finish" on the Fines tab send no notice.
 
     In the money notices, the part about fines is left out when the patron owed nothing, and an amount of 0 handed back is left out. A notice is sent only when the action finished every write; an action that stopped half-way (brief 029, part 5; brief 030, part 5) sends nothing, because staff repeat it.
 

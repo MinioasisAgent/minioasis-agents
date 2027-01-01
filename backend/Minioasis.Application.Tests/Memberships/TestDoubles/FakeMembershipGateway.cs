@@ -1,18 +1,29 @@
-using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 
 namespace Minioasis.Application.Tests.Memberships.TestDoubles;
 
 /// <summary>
 /// The membership gateway, answering with what the test sets and recording each call in order: <c>read</c>,
-/// <c>charge</c>, <c>book</c>, <c>update</c>, <c>remove</c>, <c>pay</c>, and <c>save fee</c>.
+/// <c>book</c>, <c>update</c>, <c>remove</c>, and <c>save fee</c>; and, because <see cref="Accounts"/> shares the list,
+/// the calls to the patron's account too.
 /// </summary>
 internal sealed class FakeMembershipGateway : IMembershipGateway
 {
-    public const int ChargeNumber = 458;
+    public FakeMembershipGateway()
+    {
+        Accounts = new FakePatronAccountGateway(Calls);
+        Accounts.HoldDeposit(50m);
+    }
+
+    /// <summary>The patron's account, with a deposit of 50 held, the deposit of the type <c>GOLD</c>, unless the test sets it.</summary>
+    public FakePatronAccountGateway Accounts
+    {
+        get;
+    }
 
     /// <summary>The membership that the read finds, or <see langword="null"/> when Koha has no such patron.</summary>
     public StoredMembership? Read { get; set; } = Membership(new DateOnly(2027, 6, 29));
@@ -22,14 +33,9 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
 
     public List<string> Calls { get; } = [];
 
-    public int Writes => Calls.Count(call => call != "read");
+    public int Writes => Calls.Count(call => call is not ("read" or "deposits" or "taken"));
 
     public PatronId? LastPatronId
-    {
-        get; private set;
-    }
-
-    public (MembershipCharge Kind, decimal Amount)? Charged
     {
         get; private set;
     }
@@ -46,11 +52,6 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
 
     /// <summary>The attributes that the removals named, in order: a booking, the termination, or the fee paid.</summary>
     public List<int> RemovedAttributes { get; } = [];
-
-    public (ChargeId Charge, decimal Amount)? Paid
-    {
-        get; private set;
-    }
 
     /// <summary>The fee paid that was saved, also when the save failed.</summary>
     public PaidFee? SavedFee
@@ -71,19 +72,6 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
     {
         Record("read", patronId);
         return Task.FromResult(Read);
-    }
-
-    public Task<ChargeId> ChargeAsync(
-        PatronId patronId,
-        MembershipCharge kind,
-        decimal amount,
-        CancellationToken cancellationToken)
-    {
-        Record("charge", patronId);
-        Charged = (kind, amount);
-        return Task.FromResult(ChargeId.TryCreate(ChargeNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), out var id)
-            ? id
-            : throw new InvalidOperationException());
     }
 
     public Task BookPatronTypeAsync(
@@ -119,17 +107,6 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
     {
         SavedFee = paidFee;
         Record("save fee", patronId);
-        return Task.CompletedTask;
-    }
-
-    public Task RecordPaymentAsync(
-        PatronId patronId,
-        ChargeId chargeId,
-        decimal amount,
-        CancellationToken cancellationToken)
-    {
-        Record("pay", patronId);
-        Paid = (chargeId, amount);
         return Task.CompletedTask;
     }
 

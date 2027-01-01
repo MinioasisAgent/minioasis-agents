@@ -1,3 +1,5 @@
+using Minioasis.Application.Deposits.Errors;
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Memberships.Errors;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Requests;
@@ -8,6 +10,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Memberships.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Shared.TestDoubles;
@@ -23,17 +26,21 @@ public sealed class UpgradeMembershipUseCaseTests
     private static readonly DateOnly MonthlyExpiry = new(2026, 12, 23);
 
     [Fact]
-    public async Task Rule_5_charges_then_changes_the_type_then_pays_the_charge()
+    public async Task Rule_5_and_brief_060_rule_4_charge_then_change_the_type_then_charge_the_deposit_then_pay_both()
     {
         var gateway = Gateway(YearlyExpiry, "GOLD");
 
         var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
 
         Assert.Equal(new UpgradeResponse("PLAT", YearlyExpiry, 27.40m, MembershipPayment.Recorded, null), result.Value);
-        Assert.Equal(["read", "charge", "update", "pay", "save fee"], gateway.Calls);
-        Assert.Equal((MembershipCharge.Upgrade, 27.40m), gateway.Charged);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "add charge", "pay", "save fee"], gateway.Calls);
+        Assert.Equal(
+            [("UPGRADE", 27.40m, "200 days left: 82.19 \u2212 54.79"), ("DEPOSIT", 30m, null)],
+            gateway.Accounts.Added);
         Assert.Equal(new MembershipUpdate("PLAT", null, null), gateway.Updated!.Value.Update);
-        Assert.Equal((FakeMembershipGateway.ChargeNumber, 27.40m), (gateway.Paid!.Value.Charge.Value, gateway.Paid.Value.Amount));
+        // One payment covers the fee and the higher deposit, and names both charges (brief 060, rule 2).
+        Assert.Equal(57.40m, gateway.Accounts.WrittenAmount);
+        Assert.Equal([FakePatronAccountGateway.FirstAddedCharge, FakePatronAccountGateway.FirstAddedCharge + 1], gateway.Accounts.PaidChargeIds);
         Assert.Equal(42, gateway.LastPatronId!.Value);
     }
 
@@ -63,7 +70,7 @@ public sealed class UpgradeMembershipUseCaseTests
         var result = await ExecuteAsync(gateway, "GOLDPLUS", 0m, "2026-12-12", [Gold, nearlyGold]);
 
         Assert.Equal(new UpgradeResponse("GOLDPLUS", LibraryCalendars.Today, 0m, MembershipPayment.None, null), result.Value);
-        Assert.Equal(["read", "update", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "update", "save fee"], gateway.Calls);
     }
 
     [Theory]
@@ -113,6 +120,7 @@ public sealed class UpgradeMembershipUseCaseTests
         {
             Read = FakeMembershipGateway.Membership(YearlyExpiry, terminationId: 77)
         };
+        gateway.Accounts.HoldDeposit(0m);
 
         var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
 
@@ -169,6 +177,7 @@ public sealed class UpgradeMembershipUseCaseTests
             "42",
             patronTypeId,
             amount is null ? null : decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture),
+            DepositDifference: 30m,
             expiryDate);
 
         var result = await UseCase(gateway, All).ExecuteAsync(request, TestContext.Current.CancellationToken);
@@ -227,11 +236,11 @@ public sealed class UpgradeMembershipUseCaseTests
     public async Task Part_5_when_the_charge_fails_the_koha_failure_is_thrown_and_nothing_else_is_written()
     {
         var gateway = Gateway(YearlyExpiry, "GOLD");
-        gateway.Failures["charge"] = KohaFailure.Unavailable();
+        gateway.Accounts.Failures["add charge"] = KohaFailure.Unavailable();
 
         await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29"));
 
-        Assert.Equal(["read", "charge"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge"], gateway.Calls);
     }
 
     [Fact]
@@ -243,14 +252,14 @@ public sealed class UpgradeMembershipUseCaseTests
         var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
 
         Assert.Equal(new UpgradeResponse("PLAT", YearlyExpiry, 27.40m, MembershipPayment.NotConfirmed, UpgradeStep.PatronType), result.Value);
-        Assert.Equal(["read", "charge", "update"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update"], gateway.Calls);
     }
 
     [Fact]
     public async Task Part_5_when_the_payment_fails_the_answer_is_200_stopped_at_the_payment()
     {
         var gateway = Gateway(YearlyExpiry, "GOLD");
-        gateway.Failures["pay"] = KohaFailure.Unavailable();
+        gateway.Accounts.Failures["pay"] = KohaFailure.Unavailable();
 
         var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
 
@@ -288,7 +297,7 @@ public sealed class UpgradeMembershipUseCaseTests
     public async Task Brief_038_step_13_an_upgrade_that_stopped_half_way_sends_no_notice()
     {
         var gateway = Gateway(YearlyExpiry, "GOLD");
-        gateway.Failures["pay"] = KohaFailure.Unavailable();
+        gateway.Accounts.Failures["pay"] = KohaFailure.Unavailable();
         var notices = new RecordingPatronNoticeGateway();
 
         await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29", notices: notices);
@@ -308,7 +317,7 @@ public sealed class UpgradeMembershipUseCaseTests
 
         Assert.Same(MembershipErrorDefinitions.Changed, todaysFee.Error!.Definition);
         Assert.Equal(38.35m, feePaid.Value!.Amount);
-        Assert.Equal((MembershipCharge.Upgrade, 38.35m), gateway.Charged);
+        Assert.Equal(("UPGRADE", 38.35m, "200 days left: 82.19 \u2212 43.84"), gateway.Accounts.Added[0]);
     }
 
     /// <summary>The fee of the current type fell after the patron paid 200.00: the credit of 109.59 is above 82.19.</summary>
@@ -330,7 +339,7 @@ public sealed class UpgradeMembershipUseCaseTests
 
         await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
 
-        Assert.Equal(["read", "charge", "update", "pay", "remove", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "add charge", "pay", "remove", "save fee"], gateway.Calls);
         Assert.Equal([501], gateway.RemovedAttributes);
         Assert.Equal(new PaidFee("PLAT", 150m), gateway.SavedFee);
     }
@@ -370,12 +379,112 @@ public sealed class UpgradeMembershipUseCaseTests
     {
         var gateway = Gateway(YearlyExpiry, "GOLD", paidFee: new StoredPaidFee(501, new PaidFee("GOLD", 100m)));
         gateway.Failures[failed] = KohaFailure.Unavailable();
+        gateway.Accounts.Failures[failed] = KohaFailure.Unavailable();
 
         await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
 
         Assert.Empty(gateway.RemovedAttributes);
         Assert.Null(gateway.SavedFee);
     }
+
+    /// <summary>SILVER has a deposit of 30, and the patron holds 50, so 20 is handed back after the payment.</summary>
+    [Fact]
+    public async Task Brief_060_rule_4_a_lower_deposit_is_handed_back_after_the_payment_of_the_fee()
+    {
+        var dearSilver = Silver with
+        {
+            EnrolmentFee = 150m
+        };
+        var gateway = Gateway(YearlyExpiry, "GOLD");
+
+        var result = await ExecuteAsync(gateway, "SILVER", 27.40m, "2027-06-29", [Gold, dearSilver], depositDifference: -20m);
+
+        Assert.Equal(MembershipPayment.Recorded, result.Value!.Payment);
+        Assert.Null(result.Value.StoppedAt);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "pay", "add charge", "take", "save fee"], gateway.Calls);
+        Assert.Equal(("DEPOSIT_OUT", 20m, null), gateway.Accounts.Added[1]);
+        Assert.Equal(27.40m, gateway.Accounts.WrittenAmount);
+        Assert.Equal([FakePatronAccountGateway.FirstAddedCharge], gateway.Accounts.PaidChargeIds);
+        Assert.Equal(20m, gateway.Accounts.Taken!.Value.Amount);
+        Assert.Equal([FakePatronAccountGateway.FirstAddedCharge + 1], gateway.Accounts.Taken.Value.ChargeIds);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_4_from_1_month_to_1_year_the_note_has_the_same_form()
+    {
+        var gateway = Gateway(MonthlyExpiry, "MONTH");
+        gateway.Accounts.HoldDeposit(0m);
+
+        await ExecuteAsync(gateway, "GOLD", 96.00m, "2026-12-23");
+
+        Assert.Equal([("UPGRADE", 96m, "12 days left: 100.00 \u2212 4.00"), ("DEPOSIT", 50m, null)], gateway.Accounts.Added);
+    }
+
+    [Theory]
+    [InlineData(29.99)]
+    [InlineData(30.01)]
+    [InlineData(0)]
+    [InlineData(-30)]
+    public async Task Brief_060_part_3_another_deposit_difference_than_koha_gives_is_membership_changed_without_a_write(double shown)
+    {
+        var gateway = Gateway(YearlyExpiry, "GOLD");
+
+        var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29", depositDifference: (decimal)shown);
+
+        Assert.Same(MembershipErrorDefinitions.Changed, result.Error!.Definition);
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(30.001)]
+    public async Task Brief_060_part_3_a_deposit_difference_that_is_missing_or_has_more_than_two_decimals_is_refused_without_koha(double? shown)
+    {
+        var gateway = Gateway(YearlyExpiry, "GOLD");
+        var request = new ChangeMembershipRequest("42", "PLAT", 27.40m, (decimal?)shown, "2027-06-29");
+
+        var result = await UseCase(gateway, All).ExecuteAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Same(RequestErrorDefinitions.InvalidRequest, result.Error!.Definition);
+        Assert.Empty(gateway.Calls);
+    }
+
+    /// <summary>The membership has also expired, so these cases also show that the deposit is refused before every other conflict.</summary>
+    [Theory]
+    [InlineData("DEPOSIT_OUT", false, "deposits.unfinished")]
+    [InlineData("DEPOSIT_OUT", true, "deposits.unfinished")]
+    [InlineData("DEPOSIT", true, "patrons.terminated")]
+    [InlineData("DEPOSIT", false, "deposits.unpaid")]
+    public async Task Brief_060_part_3_an_unfinished_deposit_a_termination_and_an_unpaid_deposit_are_refused_in_this_order_without_a_write(
+        string owedDebitType,
+        bool terminated,
+        string code)
+    {
+        var gateway = new FakeMembershipGateway
+        {
+            Read = FakeMembershipGateway.Membership(new DateOnly(2026, 12, 11), terminationId: terminated ? 77 : null)
+        };
+        gateway.Accounts.DepositCharges = [FakePatronAccountGateway.ChargeOf(owedDebitType, 20m, 20m)];
+
+        var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2026-12-11");
+
+        Assert.Equal(code, result.Error!.Definition.Code);
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_6_a_terminated_patron_with_a_deposit_held_is_unfinished()
+    {
+        var gateway = new FakeMembershipGateway { Read = FakeMembershipGateway.Membership(YearlyExpiry, terminationId: 77) };
+
+        var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
+
+        Assert.Same(DepositErrorDefinitions.Unfinished, result.Error!.Definition);
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    private static decimal DepositDifference(FakeMembershipGateway gateway, PatronCategory[] types, string patronTypeId) =>
+        (types.FirstOrDefault(type => type.Code == patronTypeId)?.DepositOrZero ?? 0) - gateway.Accounts.DepositCharges.Sum(charge => charge.Amount - charge.Owed);
 
     private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null, StoredPaidFee? paidFee = null) =>
         new()
@@ -387,6 +496,9 @@ public sealed class UpgradeMembershipUseCaseTests
         new(
             new MembershipReader(new FakeListPatronCategoriesGateway(types), gateway),
             gateway,
+            gateway.Accounts,
+            new DepositReader(gateway.Accounts),
+            new MembershipSettlement(gateway.Accounts, new DepositWithdrawal(gateway.Accounts)),
             new PaidFeeSaving(gateway),
             notices ?? new RecordingPatronNoticeGateway(),
             LibraryCalendars.On());
@@ -397,7 +509,10 @@ public sealed class UpgradeMembershipUseCaseTests
         decimal amount,
         string expiryDate,
         PatronCategory[]? types = null,
-        RecordingPatronNoticeGateway? notices = null) =>
+        RecordingPatronNoticeGateway? notices = null,
+        decimal? depositDifference = null) =>
         UseCase(gateway, types ?? All, notices)
-            .ExecuteAsync(new ChangeMembershipRequest("42", patronTypeId, amount, expiryDate), TestContext.Current.CancellationToken);
+            .ExecuteAsync(
+                new ChangeMembershipRequest("42", patronTypeId, amount, depositDifference ?? DepositDifference(gateway, types ?? All, patronTypeId), expiryDate),
+                TestContext.Current.CancellationToken);
 }

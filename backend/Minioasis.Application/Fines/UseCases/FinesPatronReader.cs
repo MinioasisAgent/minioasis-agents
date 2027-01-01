@@ -20,15 +20,16 @@ public sealed class FinesPatronReader(IGetPatronGateway patrons, IListPatronCate
         PatronId patronId,
         CancellationToken cancellationToken)
     {
-        var (patron, _, error) = await ReadWithDepositAsync(patronId, cancellationToken);
+        var (patron, _, error) = await ReadWithDepositDueAsync(patronId, cancellationToken);
         return (patron, error);
     }
 
     /// <summary>
-    /// Returns what <see cref="ReadAsync"/> returns, and the deposit of the patron's type, 0 when Koha holds none (brief
-    /// 030, rule 1), from the same read of the patron categories.
+    /// Returns what <see cref="ReadAsync"/> returns, and the deposit due, from the same read of the patron categories:
+    /// the deposit of the patron's type, or of the booked type when one is booked, and 0 for a terminated patron (brief
+    /// 060, parts 2 and 3).
     /// </summary>
-    internal async Task<(GetPatronResponse? Patron, int Deposit, ApplicationErrorDefinition? Error)> ReadWithDepositAsync(
+    internal async Task<(GetPatronResponse? Patron, int DepositDue, ApplicationErrorDefinition? Error)> ReadWithDepositDueAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
@@ -45,8 +46,13 @@ public sealed class FinesPatronReader(IGetPatronGateway patrons, IListPatronCate
 
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
         var category = categoryList.FirstOrDefault(candidate => string.Equals(candidate.Code, categoryCode, StringComparison.Ordinal));
-        return category is { IsStaff: true }
-            ? (null, 0, PatronErrorDefinitions.NotFound)
-            : (patron, category?.DepositOrZero ?? 0, null);
+        if (category is { IsStaff: true })
+        {
+            return (null, 0, PatronErrorDefinitions.NotFound);
+        }
+
+        // A booked type that Koha no longer holds cannot start, so the current type decides.
+        var booked = categoryList.FirstOrDefault(candidate => string.Equals(candidate.Code, patron.NextPatronTypeId, StringComparison.Ordinal));
+        return (patron, patron.Termination is null ? (booked ?? category)?.DepositOrZero ?? 0 : 0, null);
     }
 }

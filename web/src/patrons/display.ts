@@ -81,13 +81,17 @@ export function sumOfAmounts(...amounts: number[]): number {
   );
 }
 
-/** The line about the enrolment fee in the panel "Patron added". */
+/**
+ * The line about the enrolment fee in the panel "Patron added". The payment
+ * can also be recorded for the deposit alone (brief 060, rule 2), so a fee of
+ * 0 is never "recorded as paid".
+ */
 export function enrolmentFeeLine(
   fee: number,
   payment: EnrolmentFeePayment,
 ): string {
   const line = `Enrolment fee: ${formatFee(fee)}`;
-  return payment === "recorded" ? `${line}, recorded as paid` : line;
+  return fee > 0 && payment === "recorded" ? `${line}, recorded as paid` : line;
 }
 
 /** The line about the deposit in the panel "Patron added" (brief 030, part 2, step 2), or undefined when the type has none. */
@@ -97,6 +101,14 @@ export function depositLine(deposit: number): string | undefined {
 
 export const paymentNotConfirmedWarning =
   "The payment of the enrolment fee could not be confirmed. The fee may be recorded as owed, and the patron may then be unable to check out books. Check the patron's Fines tab.";
+
+/** After the entry of a deposit that staff collected failed: a patron who joins, or a higher deposit at an upgrade or a renewal (brief 060, part 5, first row). */
+export const depositNotCollectedWarning =
+  "The deposit could not be recorded. On the Fines tab, press Pay for what is owed, then Collect if the tab still shows it.";
+
+/** After an entry of handing back a deposit, or of the deposit of a termination, failed (brief 060, part 5, third row). */
+export const depositNotHandedBackWarning =
+  "The deposit could not be recorded. Open the Fines tab. If it shows Finish, press Finish; if it shows Hand back, press Hand back.";
 
 export function formatGender(gender: PatronRecord["gender"]): string {
   switch (gender) {

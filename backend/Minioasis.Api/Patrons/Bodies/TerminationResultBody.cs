@@ -19,6 +19,6 @@ internal sealed record TerminationResultBody(string Payment, string? StoppedAt)
                 TerminationPayment.NotConfirmed => "not_confirmed",
                 _ => throw new ArgumentOutOfRangeException(nameof(response), response.Payment, "No such state of payment."),
             },
-            response.PaymentFailed ? "payment" : null);
+            MoneyStepValue.Of(response.StoppedAt));
     }
 }

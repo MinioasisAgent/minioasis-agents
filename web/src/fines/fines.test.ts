@@ -8,16 +8,23 @@ import {
   chargeRows,
   checkWaiverReason,
   creditRows,
+  depositDueLine,
+  depositHeldLine,
   finesAnswerView,
   finesSummary,
   finesTabLabel,
+  finishOffered,
   notReturnedPart,
   owesNotice,
   paidAfterReturnLine,
   payableAmount,
   payerName,
   paymentQuestion,
+  settlementDifference,
+  settlementLabel,
+  settlementQuestion,
   unappliedCreditWarning,
+  unfinishedDepositWarning,
   waiverOffered,
   waiverQuestion,
   type FinesState,
@@ -27,12 +34,19 @@ const fines: PatronFines = {
   owed: 5,
   payable: 5,
   unappliedCredit: 0,
+  deposit: { held: 50, due: 50, unpaid: 0, unfinished: false },
 };
 
 const loaded = (data: Partial<PatronFines> = {}): FinesState => ({
   state: "loaded",
   data: { ...fines, ...data },
 });
+
+/** The amounts of a patron with this deposit, who owes nothing else. */
+const withDeposit = (
+  deposit: Partial<PatronFines["deposit"]>,
+  data: Partial<PatronFines> = {},
+): FinesState => loaded({ ...data, deposit: { ...fines.deposit, ...deposit } });
 
 const failed: FinesState = { state: "failed", failure: noAnswer };
 
@@ -55,6 +69,7 @@ const charge: Charge = {
     dueDate: "2026-12-04T23:59:00+08:00",
     checkinDate: "2026-12-11T10:15:00+08:00",
   },
+  note: null,
 };
 
 const problem = (status: number, code: string): Failure => ({
@@ -159,6 +174,153 @@ describe("Pay and Waive", () => {
   });
 });
 
+describe("the deposit (brief 060, part 2, step 2)", () => {
+  /** The difference that the button settles, for a patron who is not terminated. */
+  const offered = (state: FinesState) =>
+    settlementDifference(state, false, false);
+
+  test("the line shows the deposit held, which stays while the amounts load again", () => {
+    expect(depositHeldLine(withDeposit({ held: 60.5 }))).toBe(
+      "Deposit held: 60.50",
+    );
+    expect(depositHeldLine(reloading)).toBe("Deposit held: 50.00");
+    expect(depositHeldLine(notLoaded)).toBe("Deposit held: ");
+  });
+
+  test("a deposit held that is the deposit due adds nothing and offers nothing", () => {
+    expect(depositDueLine(loaded(), false)).toBeUndefined();
+    expect(offered(loaded())).toBeUndefined();
+  });
+
+  test("a deposit held below the deposit due names it and offers Collect", () => {
+    const state = withDeposit({ held: 50, due: 70 });
+
+    expect(depositDueLine(state, false)).toBe("The deposit due is 70.00.");
+    expect(offered(state)).toBe(20);
+    expect(settlementLabel(20)).toBe("Collect 20.00");
+    expect(settlementQuestion(20, "Mei Ling Tan")).toEqual({
+      title: "Collect deposit",
+      question: "Record 20.00 of deposit collected from Mei Ling Tan?",
+    });
+  });
+
+  test("a deposit held above the deposit due names it and offers Hand back", () => {
+    const state = withDeposit({ held: 70, due: 50 });
+
+    expect(depositDueLine(state, false)).toBe("The deposit due is 50.00.");
+    expect(offered(state)).toBe(-20);
+    expect(settlementLabel(-20)).toBe("Hand back 20.00");
+    expect(settlementQuestion(-20, "Mei Ling Tan")).toEqual({
+      title: "Hand back deposit",
+      question: "Record 20.00 of deposit handed back to Mei Ling Tan?",
+    });
+  });
+
+  test("a patron type without a deposit hands back the whole deposit held", () => {
+    const state = withDeposit({ held: 50, due: 0 });
+
+    expect(depositDueLine(state, false)).toBe("The deposit due is 0.00.");
+    expect(offered(state)).toBe(-50);
+  });
+
+  test("the difference is calculated in cents, without floating-point error", () => {
+    expect(offered(withDeposit({ held: 0.1, due: 0.3 }))).toBe(0.2);
+    expect(offered(withDeposit({ held: 50.3, due: 50 }))).toBe(-0.3);
+    expect(offered(withDeposit({ held: 0.1 + 0.2, due: 0.3 }))).toBeUndefined();
+  });
+
+  test.each([
+    ["terminated", true],
+    ["not yet known to be terminated or not", undefined],
+  ])(
+    "for a patron who is %s, neither the deposit due nor a button shows",
+    (_, terminated) => {
+      const state = withDeposit({ held: 50, due: 0 });
+
+      expect(depositDueLine(state, terminated)).toBeUndefined();
+      expect(settlementDifference(state, false, terminated)).toBeUndefined();
+    },
+  );
+
+  test("while a deposit charge is unpaid, Collect and Hand back are hidden, and Pay takes the deposit too", () => {
+    const unpaid = { due: 70, unpaid: 20 };
+    const owes = { owed: 25, payable: 25 };
+
+    expect(offered(withDeposit({ ...unpaid, held: 50 }, owes))).toBeUndefined();
+    expect(offered(withDeposit({ ...unpaid, held: 80 }, owes))).toBeUndefined();
+    const state = withDeposit({ ...unpaid, held: 50 }, owes);
+    expect(payableAmount(state, false)).toBe(25);
+    expect(waiverOffered(state, false)).toBe(true);
+  });
+
+  test("an unfinished movement shows the warning and Finish, and hides Collect, Hand back, Pay, and Waive", () => {
+    const owes = { owed: 25, payable: 5 };
+    const back = withDeposit({ held: 70, unfinished: true }, owes);
+    const collect = withDeposit({ held: 30, unfinished: true }, owes);
+
+    expect(unfinishedDepositWarning(back)).toBe(
+      "A deposit movement was not finished. Press Finish before you take payment or hand back money.",
+    );
+    expect(finishOffered(back, false)).toBe(true);
+    expect(offered(back)).toBeUndefined();
+    expect(offered(collect)).toBeUndefined();
+    expect(payableAmount(back, false)).toBeUndefined();
+    expect(waiverOffered(back, false)).toBe(false);
+  });
+
+  test("without an unfinished movement there is neither the warning nor Finish", () => {
+    expect(unfinishedDepositWarning(loaded())).toBeUndefined();
+    expect(finishOffered(loaded(), false)).toBe(false);
+  });
+
+  test("the entries of an unfinished movement are not named as fines of books still on loan", () => {
+    const state = withDeposit(
+      { held: 70, unfinished: true },
+      { owed: 20, payable: 0 },
+    );
+
+    expect(notReturnedPart(state)).toBe("");
+    expect(paidAfterReturnLine(state)).toBeUndefined();
+  });
+
+  test("unapplied credit hides Finish, Collect, and Hand back", () => {
+    const credit = { unappliedCredit: 3 };
+
+    expect(
+      finishOffered(withDeposit({ unfinished: true }, credit), false),
+    ).toBe(false);
+    expect(offered(withDeposit({ due: 70 }, credit))).toBeUndefined();
+    expect(offered(withDeposit({ due: 30 }, credit))).toBeUndefined();
+  });
+
+  test("Finish, Collect, and Hand back are hidden for the minute after a failure (step 6)", () => {
+    expect(finishOffered(withDeposit({ unfinished: true }), true)).toBe(false);
+    for (const due of [70, 30]) {
+      expect(
+        settlementDifference(withDeposit({ due }), true, false),
+      ).toBeUndefined();
+    }
+  });
+
+  test("Finish, Collect, and Hand back are hidden while the amounts are not known or load again", () => {
+    const old: FinesState = {
+      state: "loading",
+      data: { ...fines, deposit: { ...fines.deposit, due: 70 } },
+    };
+    const oldUnfinished: FinesState = {
+      state: "loading",
+      data: { ...fines, deposit: { ...fines.deposit, unfinished: true } },
+    };
+
+    expect(offered(old)).toBeUndefined();
+    expect(finishOffered(oldUnfinished, false)).toBe(false);
+    for (const state of [notLoaded, failed]) {
+      expect(offered(state)).toBeUndefined();
+      expect(finishOffered(state, false)).toBe(false);
+    }
+  });
+});
+
 describe("the dialogs (steps 3 and 5)", () => {
   test("Take payment names the amount and the patron", () => {
     expect(paymentQuestion(5, payerName("Mei Ling", "Tan"))).toBe(
@@ -237,6 +399,8 @@ describe("the answer to a payment or a waiver (steps 4 to 7)", () => {
     problem(409, "fines.nothing_owed"),
     problem(409, "fines.unapplied_credit"),
     problem(409, "fines.book_not_returned"),
+    problem(409, "deposits.unfinished"),
+    problem(409, "deposits.cannot_finish"),
   ])("a refusal shows the backend's answer only (step 6): %j", (failure) => {
     expect(finesAnswerView(payment, { ok: false, failure })).toEqual({
       kind: "refused",
@@ -254,6 +418,44 @@ describe("the answer to a payment or a waiver (steps 4 to 7)", () => {
         kind: "failed",
         failure,
         line: "The payment may have been recorded. Wait one minute, then check the charges below before you try again.",
+      });
+    },
+  );
+
+  test.each([
+    [
+      { kind: "settlement", difference: 20.5 },
+      "Deposit of 20.50 collected.",
+      "The deposit may have been recorded.",
+    ],
+    [
+      { kind: "settlement", difference: -20.5 },
+      "Deposit of 20.50 handed back.",
+      "The deposit may have been recorded.",
+    ],
+    [
+      { kind: "completion" },
+      "Deposit movement finished.",
+      "The deposit movement may have been finished.",
+    ],
+  ] as const)(
+    "%j says that it was recorded, and after a failure that it may have been (brief 060, step 6)",
+    (action, done, may) => {
+      expect(finesAnswerView(action, { ok: true, data: undefined })).toEqual({
+        kind: "done",
+        line: done,
+      });
+      expect(finesAnswerView(action, { ok: false, failure: noAnswer })).toEqual(
+        {
+          kind: "failed",
+          failure: noAnswer,
+          line: `${may} Wait one minute, then check the charges below before you try again.`,
+        },
+      );
+      const refusal = problem(409, "deposits.changed");
+      expect(finesAnswerView(action, { ok: false, failure: refusal })).toEqual({
+        kind: "refused",
+        failure: refusal,
       });
     },
   );
@@ -277,14 +479,14 @@ describe("the tables (steps 8 and 9)", () => {
         charge: "Overdue fine",
         book: { link: "/titles/233", text: "The Little Prince (MO-0001)" },
         title: "The Little Prince",
+        note: dash,
         checkedOut: "2026-11-20",
         due: "2026-12-04",
         checkedIn: "2026-12-11",
         amount: "2.50",
         owed: "2.50",
         owedAmount: 2.5,
-        owing: true,
-        stillOnLoan: false,
+        waivable: true,
       },
     ]);
   });
@@ -348,14 +550,14 @@ describe("the tables (steps 8 and 9)", () => {
     const [row] = chargeRows([{ ...charge, stillOnLoan: true }]);
 
     expect(row?.charge).toBe("Overdue fine (book not checked in)");
-    expect(row?.stillOnLoan).toBe(true);
+    expect(row?.waivable).toBe(false);
   });
 
   test("a settled charge says Settled and has no Waive", () => {
     const [row] = chargeRows([{ ...charge, owed: 0 }]);
 
     expect(row?.owed).toBe("Settled");
-    expect(row?.owing).toBe(false);
+    expect(row?.waivable).toBe(false);
   });
 
   test("a charge without a book, or whose book was deleted, shows a dash that is no link (brief 052, rule 2)", () => {
@@ -389,9 +591,56 @@ describe("the tables (steps 8 and 9)", () => {
     ["membership_upgrade", "Membership upgrade fee"],
     ["processing", "Processing fee"],
     ["rental", "Rental fee"],
+    ["deposit_collected", "Deposit collected"],
+    ["deposit_handed_back", "Deposit handed back"],
+    ["donation", "Donation"],
+    ["deposit_kept", "Deposit kept"],
     ["other", "Other charge"],
   ] as const)("the kind %s is shown as %s", (kind, label) => {
     expect(chargeRows([{ ...charge, kind }])[0]?.charge).toBe(label);
+  });
+
+  test.each([
+    "deposit_collected",
+    "deposit_handed_back",
+    "donation",
+    "deposit_kept",
+  ] as const)(
+    "an owed charge of the kind %s has no Waive (brief 060, step 3)",
+    (kind) => {
+      expect(chargeRows([{ ...charge, kind }])[0]?.waivable).toBe(false);
+    },
+  );
+
+  test("Note shows the note of a charge, and a dash without one (brief 060, step 3)", () => {
+    const calculation = "185 days left: 76.03 − 50.68";
+    const notes = chargeRows([
+      { ...charge, kind: "membership_upgrade", note: calculation },
+      { ...charge, kind: "deposit_kept", note: "Books were torn." },
+      charge,
+    ]).map((row) => row.note);
+
+    expect(notes).toEqual([calculation, "Books were torn.", dash]);
+  });
+
+  test("the credits of the deposit have their own kinds (brief 060, step 4)", () => {
+    const kinds = (["from_deposit", "opening_deposit"] as const).map(
+      (kind) =>
+        creditRows([
+          {
+            id: "90",
+            date: "2026-12-31T10:20:00+08:00",
+            kind,
+            amount: 50,
+            reason: null,
+          },
+        ])[0]?.kind,
+    );
+
+    expect(kinds).toEqual([
+      "Taken from the deposit",
+      "Deposit held at opening",
+    ]);
   });
 
   test("credits show their date and time, kind with its icon, amount, and reason, or a dash without one (brief 034, step 6, and brief 015, step 8)", () => {

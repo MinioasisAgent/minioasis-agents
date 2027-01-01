@@ -316,7 +316,25 @@ internal sealed class FakeKoha :
     public Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<int> AddChargeAsync(
+        PatronId patronId,
+        string debitType,
+        decimal amount,
+        string? note,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task TakeFromDepositAsync(
+        PatronId patronId,
+        decimal amount,
+        IReadOnlyList<int> chargeIds,
+        CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     public Task PayChargesAsync(
@@ -330,13 +348,6 @@ internal sealed class FakeKoha :
         throw new NotSupportedException();
 
     public Task<StoredMembership?> ReadMembershipAsync(PatronId patronId, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
-
-    public Task<ChargeId> ChargeAsync(
-        PatronId patronId,
-        MembershipCharge kind,
-        decimal amount,
-        CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     public Task BookPatronTypeAsync(
@@ -357,13 +368,6 @@ internal sealed class FakeKoha :
         throw new NotSupportedException();
 
     public Task RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
-
-    public Task RecordPaymentAsync(
-        PatronId patronId,
-        ChargeId chargeId,
-        decimal amount,
-        CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     private static KohaFailedException KohaUnavailable() =>

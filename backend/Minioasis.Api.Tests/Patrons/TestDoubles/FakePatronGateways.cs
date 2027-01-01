@@ -28,6 +28,7 @@ internal sealed class FakePatronGateways
     [
         new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12),
         new PatronCategory("FEE", "Paying patron", 30m, IsStaff: false, MembershipMonths: 12),
+        new PatronCategory("DEP", "Patron with a deposit", 30m, IsStaff: false, MembershipMonths: 12, Deposit: 50),
         new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
     ];
 
@@ -110,6 +111,12 @@ internal sealed class FakePatronGateways
         get; private set;
     }
 
+    /// <summary>The charges that the last payment named (brief 060, rule 2).</summary>
+    public IReadOnlyList<int>? LastPaidChargeIds
+    {
+        get; private set;
+    }
+
     public PatronSearch? LastSearch
     {
         get; private set;
@@ -157,10 +164,12 @@ internal sealed class FakePatronGateways
     public Task<EnrolmentFeePayment> RecordEnrolmentFeePaymentAsync(
         PatronId patronId,
         decimal amount,
+        IReadOnlyList<int> chargeIds,
         CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPaymentAmount = amount;
+        LastPaidChargeIds = chargeIds;
         return Task.FromResult(Payment);
     }
 
