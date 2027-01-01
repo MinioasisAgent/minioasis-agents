@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-28
+- **Last Updated:** 2027-01-01
 
 # Koha configuration
 
@@ -90,6 +90,7 @@ Optional: a fine grace period and a hard due date in the default rule apply to e
 
 - The library, at `/cgi-bin/koha/admin/branches.pl` → the library that `MINIOASIS_KOHA_LIBRARY_ID` names, which is also the service account's library, with "Pickup location" set to "Yes". New patrons, copies, payments, and pickups all belong to it.
 - Debit types, at `/cgi-bin/koha/admin/debit_types.pl` → add the code `UPGRADE` with the description "Membership upgrade fee". Minioasis charges an upgrade with it.
+- Types for corrections (brief 061) → add the debit types `PAYMENT_REVERSED` "Payment reversed" and `WAIVER_REVERSED` "Waiver reversed", and the credit types `OUT_REVERSED` "Hand-back reversed", `DONATION_REVERSED` "Donation reversed", and `KEPT_REVERSED` "Kept deposit reversed", on the same two pages. Create them before brief 061 runs against this Koha.
 - Item types, at `/cgi-bin/koha/admin/itemtypes.pl` → one for each material type, such as Book and Magazine. Include the code `JOURNAL` with the description "Journal". Staff choose a title's material type from them, and Minioasis cannot add one.
 - Koha to MARC mapping, at `/cgi-bin/koha/admin/koha2marclinks.pl`, default framework:
   - `biblioitems.collectiontitle` → `690 $a`. Without it, the search by tag finds nothing.
