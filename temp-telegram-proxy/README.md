@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-28
+- **Last Updated:** 2027-01-01
 
 # Temporary Telegram proxy for the UAT week
 
@@ -20,7 +20,7 @@ tundx approved this plan on 2026-12-18.
 7. The proxy maps the old bot's button data into the new bot's form. It does not map typed commands. The new bot understands these old commands: `/start`, `/help`, `/register`, `reg#`, `/due`, `/renew`, `/reservation`, `/search`, `/publisher`, `/settings`, `/reminder_on`, and `/reminder_off`. To the old commands `/show_settings`, `/all_on`, `/all_off`, `/annoucement_on`, and `/annoucement_off`, the new bot answers with its help text.
 8. The data migration provides a CSV file of title ID pairs. The proxy reads it at start-up. The proxy never calls Koha.
 9. The new bot keeps its 21:00 reminders, and the new bot is not changed. Patrons get only the old bot's reminders, at the old times. The new bot's reminders are stored and shown in the report.
-10. tundx copies the old chat links into the new bot's SQLite file himself.
+10. tundx copies the old chat links into the new bot's MariaDB himself (`docs/deploying.md`, section 10).
 11. The comparison is a daily side-by-side HTML report.
 12. The proxy gives `/sendall` messages to neither bot, and it stores them and shows them in the report (tundx, 2026-12-26). A `/sendall` message is a message whose text starts with `/sendall`. When a space and a text follow `/sendall`, the old bot sends that text to every patron who allowed announcements, and it does not check who sent the command. During the UAT week, whoever sends `/sendall` gets no answer. The new bot has no announcements (brief 038).
 13. When either bot stops responding, the proxy hands out updates to neither bot (tundx, 2026-12-28). A bot stops responding when it has not asked the proxy for updates with `getUpdates` for 10 seconds. The proxy still fetches and stores every update, and it hands out the held updates once both bots ask again. The reason is that staff use the old system and Minioasis side by side during the UAT week: if only one bot acted on a patron's message, such as a renewal, the two systems would show staff different data. As a consequence, a failure of the testing server also stops the old bot's answers to patrons. tundx chose this knowing that consequence. The proxy keeps each `getUpdates` call open for at most 10 seconds, so that it notices a stopped bot within about 20 seconds.
@@ -100,7 +100,7 @@ Patrons get no answers from step 4, when the old bot stops, until step 8, when t
 
    Add each line under the service's existing `environment` and `volumes` keys. If the service already sets `JAVA_TOOL_OPTIONS`, add the two options to that line instead. The password `changeit` is the JDK's default for its trust file; the trust file holds only public certificates, so the password is no secret. The proxy's log then shows that only the new bot does not ask for updates. The old bot does not answer messages until the new bot asks too, in step 8.
 7. **Cloudflare.** On the production server's Cloudflare tunnel, add a public hostname whose service is `http://127.0.0.1:8081` (the port of `PROXY_NEW_BOT_PORT`). If `cloudflared` runs in a Docker container, 127.0.0.1 is that container, so it must use the host's network. Then add a WAF custom rule that blocks every request to that hostname whose source IP address is not the testing server's address: `(http.host eq "<hostname>" and ip.src ne <testing server IP>)`, action Block.
-8. **The new bot.** On the testing server, set `MINIOASIS_TELEGRAM_API_URL=https://<hostname>` and `MINIOASIS_TELEGRAM_BOT_TOKEN=<the value of PROXY_NEW_BOT_TOKEN>`, copy the old chat links into the new bot's SQLite file, and restart the backend. Start the new bot on the day the proxy starts: it receives every update that the proxy has stored, except `/sendall` messages, and the old bot receives nothing before the new bot's first call. The proxy's log then shows that both bots ask for updates. Send the old bot a message: it answers as before, and the proxy's log shows the calls of both bots.
+8. **The new bot.** On the testing server, set `MINIOASIS_TELEGRAM_API_URL=https://<hostname>` and `MINIOASIS_TELEGRAM_BOT_TOKEN=<the value of PROXY_NEW_BOT_TOKEN>`, copy the old chat links into the new bot's MariaDB (`docs/deploying.md`, section 10), and restart the backend. Start the new bot on the day the proxy starts: it receives every update that the proxy has stored, except `/sendall` messages, and the old bot receives nothing before the new bot's first call. The proxy's log then shows that both bots ask for updates. Send the old bot a message: it answers as before, and the proxy's log shows the calls of both bots.
 
 ## The daily report
 

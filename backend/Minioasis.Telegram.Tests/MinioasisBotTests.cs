@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -34,7 +33,8 @@ using Xunit;
 
 namespace Minioasis.Telegram.Tests;
 
-public sealed class MinioasisBotTests : IDisposable
+[Collection(TelegramDatabaseCollection.Name)]
+public sealed class MinioasisBotTests : IAsyncLifetime
 {
     private static readonly TimeZoneInfo LibraryTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kuala_Lumpur");
 
@@ -43,17 +43,15 @@ public sealed class MinioasisBotTests : IDisposable
 
     private static readonly DateOnly Today = new(2026, 12, 17);
 
-    private readonly string folder = Directory.CreateTempSubdirectory("minioasis-telegram-").FullName;
     private readonly FakeKoha koha = new();
     private readonly RecordingTelegram telegram = new();
     private readonly TelegramNoticeQueue notices = new();
-    private readonly TelegramChatStore chats;
+    private readonly TelegramChatStore chats = TestTelegramDatabase.Store();
     private readonly MinioasisBot bot;
     private readonly ServiceProvider provider;
 
     public MinioasisBotTests()
     {
-        chats = new TelegramChatStore(Path.Combine(folder, "telegram.db"));
         var clock = new FixedClock(Now);
         var calendar = new LibraryCalendar(clock, LibraryTimeZone);
         var services = new ServiceCollection();
@@ -82,14 +80,11 @@ public sealed class MinioasisBotTests : IDisposable
         services.Replace(ServiceDescriptor.Singleton<IPatronNoticeGateway>(notices));
         provider = services.BuildServiceProvider();
         bot = NewBot(clock);
-        chats.CreateAsync(CancellationToken.None).GetAwaiter().GetResult();
     }
 
-    public void Dispose()
-    {
-        provider.Dispose();
-        Directory.Delete(folder, recursive: true);
-    }
+    public async ValueTask InitializeAsync() => await TestTelegramDatabase.ResetAsync();
+
+    public ValueTask DisposeAsync() => provider.DisposeAsync();
 
     [Theory]
     [InlineData("reg#0415#0124444333")]
@@ -330,8 +325,12 @@ public sealed class MinioasisBotTests : IDisposable
     {
         await chats.AddAsync(11, 1, Now, CancellationToken.None);
         koha.Ready.Add(Ready(1, 1, "Dune"));
-        using var running = NewBot(new RunningClock(new DateTimeOffset(2026, 12, 17, 6, 59, 59, 500, TimeSpan.FromHours(8))));
+        using var database = TestTelegramDatabase.Setup();
+        using var running = NewBot(
+            new RunningClock(new DateTimeOffset(2026, 12, 17, 6, 59, 59, 500, TimeSpan.FromHours(8))),
+            database: database);
 
+        await database.StartAsync(TestContext.Current.CancellationToken);
         await running.StartAsync(TestContext.Current.CancellationToken);
         notices.Send([new PatronNotice.CheckedIn(Patron(1), null, "Dune")]);
         await WaitForAsync(() => telegram.TextsTo(11).Count >= 2);
@@ -345,18 +344,64 @@ public sealed class MinioasisBotTests : IDisposable
     public async Task Registration_whose_link_cannot_be_saved_says_so_and_registers_nothing()
     {
         koha.Patrons.Add(FakeKoha.Patron(77, "415", "0124444333"));
-        await using (var connection = new SqliteConnection($"Data Source={Path.Combine(folder, "telegram.db")};Pooling=False"))
-        {
-            await connection.OpenAsync(TestContext.Current.CancellationToken);
-            await using var command = connection.CreateCommand();
-            command.CommandText = "CREATE TRIGGER refuse BEFORE INSERT ON telegram_chat BEGIN SELECT RAISE(FAIL, 'disk full'); END";
-            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        }
+        await TestTelegramDatabase.ExecuteAsync(
+            "CREATE TRIGGER refuse BEFORE INSERT ON telegram_chat FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'disk full'");
 
         await SendAsync(10, "reg#0415#0124444333");
 
         Assert.Equal([MinioasisBot.RegistrationNotSaved], telegram.TextsTo(10));
         Assert.Null(await chats.FindAsync(10, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("/due")]
+    [InlineData("/help")]
+    public async Task Rule_062_9_a_command_while_MariaDB_does_not_answer_says_that_the_library_system_is_not_available(string command)
+    {
+        using var withoutDatabase = NewBot(new FixedClock(Now), store: TestTelegramDatabase.UnreachableStore());
+
+        await withoutDatabase.HandleUpdateAsync(
+            new Update { Id = 1, Message = new Message { Id = 1, Chat = new Chat { Id = 10 }, Text = command } },
+            CancellationToken.None);
+
+        Assert.Equal([MinioasisBot.Unavailable], telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task Rule_062_9_the_bot_starts_once_MariaDB_answers()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        using var database = TestTelegramDatabase.Setup();
+        using var running = NewBot(new RunningClock(Now), database: database);
+        notices.Send([new PatronNotice.CheckedIn(Patron(1), null, "Dune")]);
+
+        await running.StartAsync(TestContext.Current.CancellationToken);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.Empty(telegram.Calls);
+        await database.StartAsync(TestContext.Current.CancellationToken);
+        await WaitForAsync(() => telegram.TextsTo(11).Count == 1);
+        await running.StopAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Checked in: <b>Dune</b>."], telegram.TextsTo(11));
+    }
+
+    [Fact]
+    public async Task Rule_062_8_after_a_removal_the_chat_gets_no_notice_or_reminder_and_its_next_command_asks_to_register()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Patrons.Add(FakeKoha.Patron(77, "415", "0124444333"));
+        koha.Loans[77] = [FakeKoha.Loan(1, "Dune", At(Today.AddDays(1)))];
+        await bot.SendRemindersAsync(Today, CancellationToken.None);
+        Assert.Single(telegram.TextsTo(10));
+
+        await chats.RemoveAsync(10, CancellationToken.None);
+        await bot.SendRemindersAsync(Today, CancellationToken.None);
+        await bot.SendNoticesAsync([new PatronNotice.CheckedIn(Patron(77), null, "Dune")], CancellationToken.None);
+        Assert.Single(telegram.TextsTo(10));
+        await SendAsync(10, "/due");
+        await SendAsync(10, "reg#0415#0124444333");
+
+        Assert.Equal([MinioasisBot.MemberNotFound, MinioasisBot.RegistrationSuccessful], telegram.TextsTo(10).Skip(1));
     }
 
     [Fact]
@@ -898,10 +943,11 @@ public sealed class MinioasisBotTests : IDisposable
         }
     }
 
-    private MinioasisBot NewBot(TimeProvider clock) =>
+    private MinioasisBot NewBot(TimeProvider clock, TelegramChatStore? store = null, TelegramDatabaseSetup? database = null) =>
         new(
             new TelegramBotClient(new TelegramBotClientOptions("123:test"), new HttpClient(telegram)),
-            chats,
+            store ?? chats,
+            database ?? TestTelegramDatabase.Setup(),
             notices,
             provider.GetRequiredService<IServiceScopeFactory>(),
             new LibraryCalendar(clock, LibraryTimeZone),

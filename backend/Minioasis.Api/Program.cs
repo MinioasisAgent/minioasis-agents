@@ -17,6 +17,7 @@ using Minioasis.Api.Returns.Endpoints;
 using Minioasis.Api.Shared.Calendar;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Api.Shared.Requests;
+using Minioasis.Api.TelegramLinks.Endpoints;
 using Minioasis.Api.Titles.Endpoints;
 using Minioasis.Application;
 using Minioasis.Files;
@@ -36,7 +37,7 @@ builder.Services.AddFileStorage(builder.Configuration);
 builder.Services.AddApiErrorContract();
 builder.Services.AddJsonRequestBodies();
 builder.Services.AddStaffAccess(builder.Configuration);
-builder.Services.AddTelegramBot(builder.Configuration);
+builder.Services.AddTelegram(builder.Configuration);
 
 var app = builder.Build();
 
@@ -58,5 +59,6 @@ app.MapFineEndpoints();
 app.MapDepositEndpoints();
 app.MapReservationEndpoints();
 app.MapMembershipEndpoints();
+app.MapTelegramLinkEndpoints();
 
 app.Run();

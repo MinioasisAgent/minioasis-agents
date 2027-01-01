@@ -1,16 +1,16 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-31
+- **Last Updated:** 2027-01-01
 
 # Running Minioasis
 
-The exact commands to build, test, and run Minioasis on a development machine. This file exists because these commands are not obvious from the code: the Koha client generator needs a variable on every run, the test Koha needs its machine started and its own variables, the tests of the file storage need a throwaway storage running, and the backend refuses to start without twelve settings. Without one place for them, every session would work them out again. How to deploy on a server is in `docs/deploying.md`.
+The exact commands to build, test, and run Minioasis on a development machine. This file exists because these commands are not obvious from the code: the Koha client generator needs a variable on every run, the test Koha needs its machine started and its own variables, the tests of the file storage and of the Telegram links need a throwaway storage and a throwaway MariaDB running, and the backend refuses to start without twelve settings. Without one place for them, every session would work them out again. How to deploy on a server is in `docs/deploying.md`.
 
 ## Prerequisites
 
 - Linux, Debian or Ubuntu. No other system is supported.
 - The .NET 10 SDK, for the backend.
 - Node.js 22.22 or later, with its npm, for the frontend.
-- Docker, for the throwaway file storage that `bash scripts/preflight.sh` and the tests of `Minioasis.Files` need.
+- Docker, for the throwaway file storage and the throwaway MariaDB that `bash scripts/preflight.sh` and the tests of `Minioasis.Files` and `Minioasis.Telegram` need.
 - For the test Koha only: the AWS CLI (`pip install awscli`), Python 3 with the package `cryptography`, and the variables that `TS-013` and "The test Koha" below name. The ordinary tests need no Koha and no credentials (`TS-008`).
 
 ## Backend
@@ -19,9 +19,9 @@ Run every `dotnet` command from `backend/`.
 
 | To | Run |
 | --- | --- |
-| Run every check (restore, formatting, tests, publish build) | `bash scripts/preflight.sh`, from the repository root. It starts the throwaway storage before the tests and stops it after them. |
+| Run every check (restore, formatting, tests, publish build) | `bash scripts/preflight.sh`, from the repository root. It starts the throwaway storage and the throwaway MariaDB before the tests and stops them after them. |
 | Build | `dotnet build minioasis.slnx` |
-| Test | `dotnet test minioasis.slnx`, with the throwaway storage running (below) |
+| Test | `dotnet test minioasis.slnx`, with the throwaway storage and the throwaway MariaDB running (below) |
 | Start the API | `dotnet run --project Minioasis.Api --no-launch-profile` (below) |
 
 Each test run warns that `VSTEST_ARTIFACTS_DIRECTORY` was not found and that `Microsoft.NET.Test.Sdk` may be outdated. The warning is harmless; do not downgrade the package to silence it.
@@ -47,18 +47,24 @@ The API refuses to start when a setting is missing or malformed, and names the s
 
 The API fetches a Koha token and the Cloudflare signing keys on the first request, and calls the storage only for a cover photo or a portrait, so it starts even when Koha, Cloudflare, or the storage is down.
 
-### The patrons' Telegram bot
+### The patrons' Telegram bot and its links
 
-The backend starts the patrons' Telegram bot (brief 038) only when `MINIOASIS_TELEGRAM_BOT_TOKEN` is set. Without it, the other three settings are ignored, and no bot runs. The API refuses to start when the token is set and a setting below is missing or malformed, and names the setting, never its value.
+A dedicated MariaDB holds the links between Telegram chats and patrons (brief 062). The bot and the staff page "Telegram" both read it. The backend starts the bot (brief 038) only when `MINIOASIS_TELEGRAM_BOT_TOKEN` is set. The page needs only the two settings of the database, so it works while the bot is off.
 
 | Setting | Value |
 | --- | --- |
-| `MINIOASIS_TELEGRAM_BOT_TOKEN` | The bot's token from Telegram's BotFather, of the form `<digits>:<text>`. A secret. |
-| `MINIOASIS_TELEGRAM_DB_PATH` | The path of the SQLite file that holds the links between Telegram chats and patrons, such as `/var/lib/minioasis-telegram/telegram.db`. Required with the token. The folder must exist and be writable; the bot creates the file and its table `telegram_chat` when the file is new. |
-| `MINIOASIS_TELEGRAM_API_URL` | Optional. The address of a server that answers in Telegram's place, such as `http://127.0.0.1:8081`. Unset, the bot calls Telegram's own server. Only the scheme, the host, and the port are used: the bot calls `<address>/bot<token>/<method>`, and sends `parse_mode` as `Html`. |
-| `MINIOASIS_TELEGRAM_REMINDER_DAYS` | Optional. The daily loan reminder lists the loans that are overdue or due within this many days. A whole number, 0 or more; 3 when unset. |
+| `MINIOASIS_TELEGRAM_DB_ADDRESS` | The address of the MariaDB, of the form `<host>:<port>`, such as `127.0.0.1:5306`. Required with the token. The database and its user are both named `minioasis_telegram`. |
+| `MINIOASIS_TELEGRAM_DB_PASSWORD` | The password of that user. A secret. Required with the token. |
+| `MINIOASIS_TELEGRAM_BOT_TOKEN` | Optional. The bot's token from Telegram's BotFather, of the form `<digits>:<text>`. A secret. |
+| `MINIOASIS_TELEGRAM_API_URL` | Optional, and read only with the token. The address of a server that answers in Telegram's place, such as `http://127.0.0.1:8081`. Unset, the bot calls Telegram's own server. Only the scheme, the host, and the port are used: the bot calls `<address>/bot<token>/<method>`, and sends `parse_mode` as `Html`. |
+| `MINIOASIS_TELEGRAM_REMINDER_DAYS` | Optional, and read only with the token. The daily loan reminder lists the loans that are overdue or due within this many days. A whole number, 0 or more; 3 when unset. |
 
-The bot fetches messages by long polling, so it needs no public address. It sends the daily reminders at 21:00 in `MINIOASIS_TIME_ZONE`. When the SQLite file cannot be opened, the bot logs the error and does not start, and the rest of the API runs on.
+- **With a token,** the API refuses to start when a setting of the database is missing, or when a setting in the table is malformed. It names the setting, never its value.
+- **Without a token,** the API also starts when one of the two settings of the database is missing. The routes of the page then answer 503, and the log names the two settings.
+
+At startup, the backend creates the table `telegram_chat` when the database does not hold it, whether or not the bot runs. When MariaDB does not answer, the backend starts all the same, logs the failure once, and tries again every 5 seconds. The bot starts when MariaDB has answered. When MariaDB stops answering later, the bot tells patrons that the library system is not available, the routes of the page answer 503, and everything else works.
+
+The bot fetches messages by long polling, so it needs no public address. It sends the daily reminders at 21:00 in `MINIOASIS_TIME_ZONE`.
 
 ### The throwaway file storage
 
@@ -78,6 +84,23 @@ To run the API by hand against the same storage, set the three storage settings 
 export MINIOASIS_STORAGE_URL=http://127.0.0.1:5101/s3
 export MINIOASIS_STORAGE_ACCESS_KEY_ID=minioasis-test-storage-key-id
 export MINIOASIS_STORAGE_SECRET_ACCESS_KEY=minioasis-test-storage-secret-not-a-real-secret
+```
+
+### The throwaway MariaDB
+
+The tests of `Minioasis.Telegram` run against a real MariaDB (brief 062, decision 7), and they fail when it is not running; they never skip. `scripts/test-telegram-db.sh` starts one in Docker, with the image of `docker-compose.yml`, the throwaway password written in the script, and no links, on `127.0.0.1:5307`. Port 5307 keeps it apart from a deployment's database on port 5306.
+
+```bash
+scripts/test-telegram-db.sh start   # waits until MariaDB answers; removes an earlier throwaway database first
+dotnet test Minioasis.Telegram.Tests   # in backend/
+scripts/test-telegram-db.sh stop    # removes the container and every link in it
+```
+
+To run the API by hand against the same database, set the two settings to the script's values:
+
+```bash
+export MINIOASIS_TELEGRAM_DB_ADDRESS=127.0.0.1:5307
+export MINIOASIS_TELEGRAM_DB_PASSWORD=minioasis-test-telegram-db-password
 ```
 
 ### Calling the API by hand
@@ -105,7 +128,7 @@ The script waits until the test Koha issues a token to the test client, so "read
 
 The script needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MINIOASIS_TEST_KOHA_EC2_ARN` (the machine's ARN, which holds its region and ID), and the five variables of `TS-013`, which tundx sets in the environment's settings. The AWS user may only start and stop the machine.
 
-The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md` lists (the patron types `FREE` and `SPIKE`, each with a membership length of 12 months, and the item type `TEST`), and they delete what they create. They create no patron type, because Koha's API cannot delete one, with these exceptions: the check of brief 023 creates the patron type `RESCHECK` when the test Koha lacks it, keeps it for later runs, and sets only its rules (the check of brief 055 uses the same type); and the checks of brief 029, rules 3 and 11, create the monthly patron type `MONTHCHECK` (1 month, fee 10.00) in the same way, because the test Koha has no type of 1 month; and the check of brief 030, rule 1, creates the patron type `DEPCHECK` (fee 0, deposit 50.00) in the same way; and the checks of brief 060 create the patron type `DEPHIGH` (12 months, fee 40.00, deposit 80.00) in the same way. The checks of briefs 030, 037, and 051 save the rules of `DEPCHECK` (book limit 3, fine cap 16.67, `cap_fine_to_replacement_price` 0), and the check of brief 051, rule 2, writes a fine cap for `SPIKE`, whose deposit must be 0, and restores `SPIKE`'s rules afterwards; `SPIKE` then also holds `cap_fine_to_replacement_price` 1. Every check that adds a patron through Minioasis needs the patron attribute types `IDNUMBER` and `TERM_FEE`. The checks of briefs 030 and 060, and every patron who is added with a type that has a deposit, need the debit types `DEPOSIT`, `DEPOSIT_OUT`, `DONATION`, and `DEPOSIT_KEPT` and the credit type `FROM_DEPOSIT`. The checks delete their patrons, but Koha keeps the account entries of a deleted patron, without a name. The checks of brief 029 also need the debit type `UPGRADE` and the attribute type `NEXT_TYPE`, the checks of brief 030 the attribute types `IDNUMBER` and `TERMINATED`, and the checks of brief 054 the attribute types `IDNUMBER` and `IC`, because they show that Minioasis neither reads nor matches an old `IC` and keeps it on an edit (`koha-config.md`).
+The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. The check of brief 062 also needs the throwaway MariaDB: run `scripts/test-telegram-db.sh start` before the checks. The checks need the test Koha records that `koha-config.md` lists (the patron types `FREE` and `SPIKE`, each with a membership length of 12 months, and the item type `TEST`), and they delete what they create. They create no patron type, because Koha's API cannot delete one, with these exceptions: the check of brief 023 creates the patron type `RESCHECK` when the test Koha lacks it, keeps it for later runs, and sets only its rules (the check of brief 055 uses the same type); and the checks of brief 029, rules 3 and 11, create the monthly patron type `MONTHCHECK` (1 month, fee 10.00) in the same way, because the test Koha has no type of 1 month; and the check of brief 030, rule 1, creates the patron type `DEPCHECK` (fee 0, deposit 50.00) in the same way; and the checks of brief 060 create the patron type `DEPHIGH` (12 months, fee 40.00, deposit 80.00) in the same way. The checks of briefs 030, 037, and 051 save the rules of `DEPCHECK` (book limit 3, fine cap 16.67, `cap_fine_to_replacement_price` 0), and the check of brief 051, rule 2, writes a fine cap for `SPIKE`, whose deposit must be 0, and restores `SPIKE`'s rules afterwards; `SPIKE` then also holds `cap_fine_to_replacement_price` 1. Every check that adds a patron through Minioasis needs the patron attribute types `IDNUMBER` and `TERM_FEE`. The checks of briefs 030 and 060, and every patron who is added with a type that has a deposit, need the debit types `DEPOSIT`, `DEPOSIT_OUT`, `DONATION`, and `DEPOSIT_KEPT` and the credit type `FROM_DEPOSIT`. The checks delete their patrons, but Koha keeps the account entries of a deleted patron, without a name. The checks of brief 029 also need the debit type `UPGRADE` and the attribute type `NEXT_TYPE`, the checks of brief 030 the attribute types `IDNUMBER` and `TERMINATED`, and the checks of brief 054 the attribute types `IDNUMBER` and `IC`, because they show that Minioasis neither reads nor matches an old `IC` and keeps it on an edit (`koha-config.md`).
 
 ## Koha clients
 
@@ -161,4 +184,4 @@ A patch release changes only the last part of a version number, such as 10.0.15 
 
 **Docker images.** Only `supabase/storage-api` in `docker-compose.yml` names a full version. Look up its tags on Docker Hub and change `v1.106.<n>` to the highest `v1.106.<n>`. The other images name only a major or minor version, such as `node:22-alpine` or `nginx:1.30-alpine`, so each build already takes their latest patch.
 
-**Check, then open a pull request.** From the repository's root, run `bash scripts/preflight.sh` (Docker must be running, for the throwaway storage). From `web/`, run every check in the table under "Frontend". Commit with a title such as `chore: update dependencies to their latest patches`, and open a pull request. CI runs the same checks again.
+**Check, then open a pull request.** From the repository's root, run `bash scripts/preflight.sh` (Docker must be running, for the throwaway storage and the throwaway MariaDB). From `web/`, run every check in the table under "Frontend". Commit with a title such as `chore: update dependencies to their latest patches`, and open a pull request. CI runs the same checks again.
