@@ -9405,7 +9405,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.unapplied_credit: as for payFines, checked first. deposits.nothing_to_finish: nothing is unfinished, with the title "Nothing to finish" and the detail "Every deposit movement is complete." deposits.cannot_finish: the outstanding DEPOSIT_OUT, DONATION, and DEPOSIT_KEPT debits together exceed the deposit held, with the title "Cannot be finished" and the detail "The unfinished deposit entries are more than the deposit held. Press Correct on the entry that was recorded twice. If it has no Correct button, tell the maintainer." */
+            /** @description Nothing is recorded. fines.unapplied_credit: as for payFines, checked first. deposits.nothing_to_finish: nothing is unfinished, with the title "Nothing to finish" and the detail "Every deposit movement is complete." deposits.cannot_finish: the outstanding DEPOSIT_OUT, DONATION, and DEPOSIT_KEPT debits together exceed the deposit held, or a terminated patron has a correction without its reversing credit (brief 061, rule 5), with the title "Cannot be finished" and the detail "The unfinished deposit entries are more than the deposit held. Press Correct on the entry that was recorded twice. If it has no Correct button, tell the maintainer." */
             409: {
                 headers: {
                     [name: string]: unknown;
