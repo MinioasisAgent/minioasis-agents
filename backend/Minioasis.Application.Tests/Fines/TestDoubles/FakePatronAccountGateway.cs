@@ -8,9 +8,15 @@ using System.Globalization;
 namespace Minioasis.Application.Tests.Fines.TestDoubles;
 
 /// <summary>A patron's account that answers with what the test sets, and records each call in order.</summary>
-internal sealed class FakePatronAccountGateway : IPatronAccountGateway
+/// <param name="log">The list that the calls are added to, so that a test can share it with another double; a new one unless given.</param>
+internal sealed class FakePatronAccountGateway(List<string>? log = null) : IPatronAccountGateway
 {
-    private readonly List<string> calls = [];
+    /// <summary>The number of the first charge that <see cref="AddChargeAsync"/> records; the next ones count up from it.</summary>
+    public const int FirstAddedCharge = 458;
+
+    private static readonly DateTimeOffset RecordedAt = DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture);
+
+    private readonly List<string> calls = log ?? [];
 
     public PatronAccount Account { get; set; } = AccountOf(5m, 0m);
 
@@ -30,21 +36,43 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
     /// <summary>The calls, by their names in <see cref="Calls"/>, that throw the failure given.</summary>
     public Dictionary<string, KohaFailedException> Failures { get; } = [];
 
-    /// <summary>Makes every write (pay, pay charges, and waive) throw the failure given.</summary>
+    /// <summary>The answer of the read of every deposit charge (brief 060, rule 1); none unless the test sets it.</summary>
+    public IReadOnlyList<AccountCharge> DepositCharges { get; set; } = [];
+
+    /// <summary>The answer of the read of every credit taken from the deposit (brief 060, rule 1); none unless the test sets it.</summary>
+    public IReadOnlyList<AccountCredit> TakenFromDeposit { get; set; } = [];
+
+    /// <summary>Makes every write throw the failure given.</summary>
     public void FailWrites(KohaFailedException failure)
     {
-        Failures["pay"] = failure;
-        Failures["pay charges"] = failure;
-        Failures["waive"] = failure;
+        foreach (var write in new[] { "add charge", "take", "pay", "waive" })
+        {
+            Failures[write] = failure;
+        }
     }
 
-    /// <summary>The calls in order: account, charges, credits, charge, owed, unreturned, pay, pay charges, and waive.</summary>
+    /// <summary>
+    /// The calls in order: account, charges, credits, charge, owed, unreturned, deposits, taken, add charge, take, pay,
+    /// and waive.
+    /// </summary>
     public IReadOnlyList<string> Calls => calls;
 
-    public int Writes => calls.Count(call => call is "pay" or "pay charges" or "waive");
+    public int Writes => calls.Count(call => call is "add charge" or "take" or "pay" or "waive");
+
+    /// <summary>The charges that were added, in order, also when the write failed (brief 060, part 3).</summary>
+    public List<(string DebitType, decimal Amount, string? Note)> Added { get; } = [];
+
+    /// <summary>Gives the patron a deposit of <paramref name="held"/>, collected and paid.</summary>
+    public void HoldDeposit(decimal held) => DepositCharges = held == 0m ? [] : [ChargeOf("DEPOSIT", held, 0m, id: 90)];
 
     /// <summary>The charges that the last payment named (brief 037, rule 5).</summary>
     public IReadOnlyList<int>? PaidChargeIds
+    {
+        get; private set;
+    }
+
+    /// <summary>The last credit taken from the deposit: its amount, and the charges that it named (brief 060, rules 3 and 5).</summary>
+    public (decimal Amount, IReadOnlyList<int> ChargeIds)? Taken
     {
         get; private set;
     }
@@ -91,7 +119,7 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
         int? itemId = null,
         string? status = null,
         int? checkoutId = null) =>
-        new(id, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), type, itemId, null, null, null, amount, owed, status, checkoutId);
+        new(id, RecordedAt, type, itemId, null, null, null, amount, owed, status, checkoutId);
 
     /// <summary>The fine of a book still on loan: type <c>OVERDUE</c>, status <c>UNRETURNED</c>, and a loan (brief 037, rule 2).</summary>
     public static AccountCharge GrowingFineOf(decimal amount, decimal owed, int id, int checkoutId) =>
@@ -127,10 +155,22 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
         return Record("unreturned", patronId, UnreturnedFines);
     }
 
-    public Task PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        Record("deposits", patronId, DepositCharges);
+
+    public Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        Record("taken", patronId, TakenFromDeposit);
+
+    public Task<int> AddChargeAsync(PatronId patronId, string debitType, decimal amount, string? note, CancellationToken cancellationToken)
     {
-        WrittenAmount = amount;
-        return Record("pay", patronId, true);
+        Added.Add((debitType, amount, note));
+        return Record("add charge", patronId, FirstAddedCharge + Added.Count - 1);
+    }
+
+    public Task TakeFromDepositAsync(PatronId patronId, decimal amount, IReadOnlyList<int> chargeIds, CancellationToken cancellationToken)
+    {
+        Taken = (amount, chargeIds);
+        return Record("take", patronId, true);
     }
 
     public Task PayChargesAsync(
@@ -141,7 +181,7 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
     {
         WrittenAmount = amount;
         PaidChargeIds = chargeIds;
-        return Record("pay charges", patronId, true);
+        return Record("pay", patronId, true);
     }
 
     public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, string reason, CancellationToken cancellationToken)

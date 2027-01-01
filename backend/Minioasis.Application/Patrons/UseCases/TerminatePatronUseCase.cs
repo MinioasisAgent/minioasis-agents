@@ -1,3 +1,5 @@
+using Minioasis.Application.Deposits.Errors;
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.UseCases;
@@ -17,20 +19,23 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
-/// Terminates a patron (brief 030, rules 6 and 7, and decision 7). Every check is made before the first write: the
-/// body, with the donated amount or the explanation that its reason needs; the patron, an earlier termination, loans
-/// and reservations, unapplied credit as for a payment (brief 022, rule 3), the amount owed against the amount that
-/// the dialog showed, in cents, and a donated amount against the deposit minus the amount owed. Then the attribute
-/// <c>TERMINATED</c> is stored, and only after it, for "deposit withdrawn" or "deposit donated" and an amount owed
-/// above 0, one payment of the whole amount owed. When the attribute fails, nothing is written; when the payment fails,
-/// the patron stays terminated (part 5). Only a termination that made every write is announced to the patron, with the
-/// deposit, the amount owed, and the amount donated (brief 038, step 13).
+/// Terminates a patron (brief 030, rules 6 and 7, and decision 7) and moves the whole deposit held (brief 060, rule 5).
+/// Every check is made before the first write: the body, with the donated amount or the explanation that its reason
+/// needs; the patron; unapplied credit as for a payment (brief 022, rule 3); an unfinished or unpaid deposit and an
+/// earlier termination (brief 060, part 3); loans and reservations; and the deposit held and the amount owed against
+/// the amounts that the dialog showed, in cents. Then the attribute <c>TERMINATED</c> is stored, then the entries of
+/// the deposit, and last, unless rules were broken, one payment of what the patron owes above the deposit held. When
+/// the attribute fails, nothing more is written; when a later write fails, the patron stays terminated, no further
+/// write is made, and the answer names the step (part 5). Only a termination that made every write is announced to the
+/// patron, with the deposit held, the amount owed, and the amount donated (brief 038, step 13).
 /// </summary>
 public sealed class TerminatePatronUseCase(
     FinesPatronReader patrons,
     IListPatronLoansGateway loans,
     IListPatronReservationsGateway reservations,
     IPatronAccountGateway accounts,
+    DepositReader deposits,
+    DepositWithdrawal withdrawal,
     IPatronMarkGateway marks,
     IPatronNoticeGateway notices,
     LibraryCalendar calendar) : IUseCase<TerminatePatronRequest, TerminationResponse>
@@ -57,25 +62,18 @@ public sealed class TerminatePatronUseCase(
         if (givenReason is not { } reason
             || request.Owed is not (>= 0m and var shownOwed)
             || FinesRules.Round(shownOwed) != shownOwed
-            || !TryReadDetail(reason, request, out var donated, out var explanation))
+            || request.Held is not (>= 0m and var shownHeld)
+            || FinesRules.Round(shownHeld) != shownHeld
+            || !TryReadDetail(reason, request, out var donated, out var explanation)
+            || donated > shownHeld - shownOwed)
         {
             return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
-        var (patron, deposit, patronError) = await patrons.ReadWithDepositAsync(patronId, cancellationToken);
+        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
-        }
-
-        if (patron!.Termination is not null)
-        {
-            return Failure(PatronErrorDefinitions.Terminated);
-        }
-
-        if (await LoansOrReservationsAsync(patronId, cancellationToken) is { } busy)
-        {
-            return Failure(busy, patronId);
         }
 
         var account = await accounts.ReadAccountAsync(patronId, cancellationToken);
@@ -87,39 +85,64 @@ public sealed class TerminatePatronUseCase(
                 new Dictionary<string, string> { ["amount"] = FinesRules.Format(unappliedCredit) }));
         }
 
+        var deposit = await deposits.ReadAsync(patronId, cancellationToken);
+        if (deposit.Refusal(patron!.Termination is not null) is { } refusal)
+        {
+            return Failure(refusal);
+        }
+
+        if (await LoansOrReservationsAsync(patronId, cancellationToken) is { } busy)
+        {
+            return Failure(busy, patronId);
+        }
+
+        var held = deposit.Held;
+        if (held != shownHeld)
+        {
+            return Failure(DepositErrorDefinitions.Changed);
+        }
+
         var owed = FinesRules.Round(account.Owed);
         if (owed != shownOwed)
         {
             return Failure(PatronErrorDefinitions.OwedChanged);
         }
 
-        // Rule 6: answered 400 and not 409, because the dialog limits the amount and only a change of the deposit while
-        // the dialog is open can cause it.
-        if (donated is { } amount && amount > deposit - owed)
-        {
-            return Failure(RequestErrorDefinitions.InvalidRequest);
-        }
+        var today = calendar.Today();
+        await marks.AddTerminationAsync(patronId, today, reason, donated, explanation, cancellationToken);
 
-        await marks.AddTerminationAsync(patronId, calendar.Today(), reason, donated, explanation, cancellationToken);
-
-        var payment = TerminationPayment.None;
-        if (reason != TerminationReason.RulesBroken && owed > 0m)
+        // Rule 5 of brief 060: the patron pays only what the deposit held does not cover, and nothing after broken rules.
+        var rest = reason == TerminationReason.RulesBroken ? 0m : Math.Max(owed - held, 0m);
+        var payment = rest > 0m ? TerminationPayment.NotConfirmed : TerminationPayment.None;
+        if (held > 0m)
         {
             try
             {
-                await accounts.PayAsync(patronId, owed, cancellationToken);
+                await withdrawal.CloseAsync(patronId, new PatronTermination(today, reason, explanation, donated), held, account.OwedCharges, cancellationToken);
             }
             catch (KohaFailedException)
             {
-                // Part 5: the patron stays terminated, and the answer names the payment as the step that failed.
-                return Answer(TerminationPayment.NotConfirmed, paymentFailed: true);
+                return Answer(payment, MoneyStep.Deposit);
+            }
+        }
+
+        if (rest > 0m)
+        {
+            try
+            {
+                // Koha passes over a named charge that the deposit has already settled (test Koha, 26.11, 2026-12-31).
+                await accounts.PayChargesAsync(patronId, rest, [.. account.OwedCharges.Select(charge => charge.Id)], cancellationToken);
+            }
+            catch (KohaFailedException)
+            {
+                return Answer(payment, MoneyStep.Payment);
             }
 
             payment = TerminationPayment.Recorded;
         }
 
-        notices.Send([new PatronNotice.MembershipEnded(patronId, patron.CardNumber, reason, deposit, owed, donated)]);
-        return Answer(payment, paymentFailed: false);
+        notices.Send([new PatronNotice.MembershipEnded(patronId, patron.CardNumber, reason, held, owed, donated)]);
+        return Answer(payment, stoppedAt: null);
     }
 
     /// <summary>
@@ -188,8 +211,8 @@ public sealed class TerminatePatronUseCase(
         return reservationList.Count > 0 ? PatronErrorDefinitions.LoansOrReservations : null;
     }
 
-    private static ApplicationResult<TerminationResponse> Answer(TerminationPayment payment, bool paymentFailed) =>
-        ApplicationResult<TerminationResponse>.Success(new TerminationResponse(payment, paymentFailed));
+    private static ApplicationResult<TerminationResponse> Answer(TerminationPayment payment, MoneyStep? stoppedAt) =>
+        ApplicationResult<TerminationResponse>.Success(new TerminationResponse(payment, stoppedAt));
 
     private static ApplicationResult<TerminationResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null)
     {

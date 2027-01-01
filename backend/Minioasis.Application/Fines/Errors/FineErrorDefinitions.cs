@@ -3,7 +3,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Fines.Errors;
 
 /// <summary>
-/// The errors of the fines capability that a client can act on (briefs 022, 030, and 037, part 3).
+/// The errors of the fines capability that a client can act on (briefs 022, 030, 037, and 060, part 3).
 /// </summary>
 public static class FineErrorDefinitions
 {
@@ -29,6 +29,10 @@ public static class FineErrorDefinitions
     /// <summary>The charge is the fine of a book still on loan, which is waived after the return (brief 037, rule 3).</summary>
     public static readonly ApplicationErrorDefinition BookNotReturned =
         new("fines.book_not_returned", ApplicationErrorCategory.Conflict);
+
+    /// <summary>The charge is a deposit entry, which is never waived (brief 060, part 3).</summary>
+    public static readonly ApplicationErrorDefinition NotWaivable =
+        new("fines.not_waivable", ApplicationErrorCategory.Conflict);
 
     /// <summary>The placeholder <c>{amount}</c> holds the unapplied credit, with two decimal places.</summary>
     public static readonly ApplicationErrorDefinition UnappliedCredit =

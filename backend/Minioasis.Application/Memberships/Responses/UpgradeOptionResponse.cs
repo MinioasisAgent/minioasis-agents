@@ -17,7 +17,7 @@ namespace Minioasis.Application.Memberships.Responses;
 /// </param>
 /// <param name="ExpiryDate">The expiration date after the upgrade.</param>
 /// <param name="ExpiryChanges">True from 1 month to 1 year, when a new year starts today.</param>
-/// <param name="DepositDifference">The new type's deposit minus the current one (brief 030, rule 9).</param>
+/// <param name="DepositDifference">The new type's deposit minus the deposit held (brief 060, rule 1).</param>
 public sealed record UpgradeOptionResponse(
     string PatronTypeId,
     string PatronTypeName,

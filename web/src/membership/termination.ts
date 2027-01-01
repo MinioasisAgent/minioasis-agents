@@ -3,14 +3,16 @@ import type { Outcome } from "@/api/settle";
 import { formatAmount } from "@/fines/fines";
 import type { PatronFines } from "@/fines/answers";
 import { scaledValue } from "@/patronTypes/patronTypes";
-import { sumOfAmounts } from "@/patrons/display";
+import { depositNotHandedBackWarning, sumOfAmounts } from "@/patrons/display";
 import type { Termination, TerminationResult } from "./answers";
 import type { MembershipAnswerView } from "./membership";
 
 /**
- * What the dialog "Terminate" says (brief 030, part 2, step 8, and part 5).
+ * What the dialog "Terminate" says (brief 030, part 2, step 8, and part 5,
+ * and brief 060, part 2, step 5). Its deposit is the deposit held, which the
+ * patron's account in Koha holds, and never the deposit of the patron type.
  * This is presentation only: whether the patron may be terminated, and every
- * check of the amount owed, are the backend's (rules 6 and 7).
+ * check of the amounts, are the backend's (rules 6 and 7).
  */
 
 export type TerminationReason = Termination["reason"];
@@ -23,20 +25,17 @@ export const terminationReasons: { value: TerminationReason; label: string }[] =
     { value: "rules_broken", label: "Rules broken" },
   ];
 
-/** What is left of the deposit after the fines: deposit − owed. */
-function depositLeft(deposit: number, owed: number): number {
-  return sumOfAmounts(deposit, -owed);
+/** What is left of the deposit held after the fines: held − owed. */
+function depositLeft({ deposit, owed }: PatronFines): number {
+  return sumOfAmounts(deposit.held, -owed);
 }
 
 /**
  * The reasons that the dialog offers. "Deposit donated" is not offered when
- * the patron owes at least the deposit, because nothing is left to donate.
+ * the patron owes at least the deposit held, because nothing is left to donate.
  */
-export function offeredReasons(
-  deposit: number,
-  owed: number,
-): typeof terminationReasons {
-  return depositLeft(deposit, owed) > 0
+export function offeredReasons(fines: PatronFines): typeof terminationReasons {
+  return depositLeft(fines) > 0
     ? terminationReasons
     : terminationReasons.filter((entry) => entry.value !== "deposit_donated");
 }
@@ -54,6 +53,21 @@ export interface TerminationFacts {
 export const loansOrReservationsLine =
   "Check in the patron's books and cancel the reservations first.";
 
+/** The line, and the disabled button, while the patron has an unpaid deposit charge (brief 060, part 2, step 5). */
+export const depositUnpaidLine =
+  "Take payment of the deposit on the Fines tab first.";
+
+/** What staff must do before the patron can be terminated, or undefined when nothing stands in the way. */
+export function terminationBlockedLine(
+  facts: TerminationFacts,
+): string | undefined {
+  const lines = [
+    ...(facts.loansOrReservations ? [loansOrReservationsLine] : []),
+    ...(facts.fines.deposit.unpaid > 0 ? [depositUnpaidLine] : []),
+  ];
+  return lines.length === 0 ? undefined : lines.join(" ");
+}
+
 export const chooseReasonLine = "Choose a reason.";
 export const typeTheRuleLine = "Type the rule that was broken.";
 export const correctFieldLine = "Correct the field marked in red.";
@@ -63,22 +77,28 @@ export const terminatingLine = "Terminating…";
 
 /**
  * The lines that the dialog shows for the chosen reason, above its field
- * (step 8). For "Deposit withdrawn", the fines are paid from the deposit:
+ * (step 8). For "Deposit withdrawn", the fines are paid from the deposit held:
  * staff hand back what is left, or collect what the deposit does not cover.
- * "Deposit donated" is offered only when the deposit covers the fines.
+ * "Deposit donated" is offered only when the deposit covers the fines. While a
+ * deposit charge is unpaid, there are no lines: the amount owed then holds
+ * that charge, and a line would tell staff to collect it here and not on the
+ * Fines tab (`depositUnpaidLine`).
  */
 export function terminationLines(
   reason: TerminationReason,
-  deposit: number,
-  owed: number,
+  fines: PatronFines,
 ): string[] {
-  if (reason === "rules_broken") {
-    return ["The library keeps the deposit. The fines stay owed."];
+  if (fines.deposit.unpaid > 0) {
+    return [];
   }
-  const left = depositLeft(deposit, owed);
+  const held = formatAmount(fines.deposit.held);
+  if (reason === "rules_broken") {
+    return [`The library keeps the deposit of ${held}. The fines stay owed.`];
+  }
+  const left = depositLeft(fines);
   return [
-    `Deposit: ${formatAmount(deposit)}`,
-    `Owes: ${formatAmount(owed)}`,
+    `Deposit: ${held}`,
+    `Owes: ${formatAmount(fines.owed)}`,
     reason === "deposit_donated"
       ? "The fines are paid from the deposit."
       : left < 0
@@ -87,9 +107,9 @@ export function terminationLines(
   ];
 }
 
-/** The prefilled text of the field "Donated": deposit − owed. */
-export function initialDonated(deposit: number, owed: number): string {
-  return formatAmount(depositLeft(deposit, owed));
+/** The prefilled text of the field "Donated": held − owed. */
+export function initialDonated(fines: PatronFines): string {
+  return formatAmount(depositLeft(fines));
 }
 
 /** What staff typed in the field of the chosen reason. */
@@ -103,7 +123,8 @@ const explanationMaxLength = 200;
 
 /**
  * The check of the dialog's field for the chosen reason (step 8, FE-007):
- * - `request`: the body to send, or `undefined` while the field is not valid;
+ * - `request`: the body to send, with the amounts that the dialog shows, or
+ *   `undefined` while the field is not valid;
  * - `message`: the message below the field;
  * - `blockedLine`: the line beside the disabled button;
  * - `handBack`: for "Deposit donated", the line below the field.
@@ -111,8 +132,7 @@ const explanationMaxLength = 200;
  */
 export function checkTermination(
   reason: TerminationReason,
-  deposit: number,
-  owed: number,
+  fines: PatronFines,
   input: TerminationInput,
 ): {
   request: Termination | undefined;
@@ -125,11 +145,12 @@ export function checkTermination(
     blockedLine: undefined,
     handBack: undefined,
   };
+  const amounts = { owed: fines.owed, held: fines.deposit.held };
   if (reason === "deposit_withdrawn") {
-    return { ...none, request: { reason, owed } };
+    return { ...none, request: { reason, ...amounts } };
   }
   if (reason === "deposit_donated") {
-    const left = depositLeft(deposit, owed);
+    const left = depositLeft(fines);
     const cents = scaledValue(input.donated.trim(), 2);
     if (
       cents === undefined ||
@@ -146,7 +167,7 @@ export function checkTermination(
     const donated = Number(cents) / 100;
     return {
       ...none,
-      request: { reason, owed, donated },
+      request: { reason, ...amounts, donated },
       handBack: `Hand back ${formatAmount(sumOfAmounts(left, -donated))}.`,
     };
   }
@@ -162,23 +183,27 @@ export function checkTermination(
       blockedLine: correctFieldLine,
     };
   }
-  return { ...none, request: { reason, owed, explanation } };
+  return { ...none, request: { reason, ...amounts, explanation } };
 }
 
 /**
- * What the dialog shows after "Terminate" (part 5):
- * - `done`: the patron is terminated, and every payment was recorded.
+ * What the dialog shows after "Terminate" (part 5, and brief 060, part 5):
+ * - `done`: the patron is terminated, and every entry was recorded. The line
+ *   names the payment of what the patron owed above the deposit held.
  * - `refused`: nothing was written. After a 409, such as
  *   `patrons.owed_changed`, the dialog reads the amounts again and shows the
  *   new ones.
  * - `stopped`: after a server failure or no answer, the attribute may have
- *   been written; after `stoppedAt` "payment", or a payment that Koha did not
- *   confirm, the patron is terminated but the fines are not recorded as paid.
- *   The dialog no longer offers "Terminate".
+ *   been written; after `stoppedAt` "deposit", the patron is terminated but
+ *   the deposit is not recorded in full; after `stoppedAt` "payment", or a
+ *   payment that Koha did not confirm, the patron is terminated but the fines
+ *   are not recorded as paid. The dialog no longer offers "Terminate".
+ *
+ * `amounts` are the amounts that the request sent.
  */
 export function terminationAnswerView(
   outcome: Outcome<TerminationResult>,
-  owed: number,
+  amounts: Pick<Termination, "owed" | "held">,
 ): MembershipAnswerView {
   if (!outcome.ok) {
     const { failure } = outcome;
@@ -192,10 +217,17 @@ export function terminationAnswerView(
     return {
       kind: "stopped",
       failure,
-      line: "Reload the page and check the status before you try again. If it shows Terminated, use Pay on the Fines tab before you hand back money.",
+      line: "Reload the page and check the status. If it shows Terminated, open the Fines tab and press Finish before you hand back money.",
     };
   }
   const result = outcome.data;
+  if (result.stoppedAt === "deposit") {
+    return {
+      kind: "stopped",
+      failure: undefined,
+      line: depositNotHandedBackWarning,
+    };
+  }
   if (result.stoppedAt === "payment" || result.payment === "not_confirmed") {
     return {
       kind: "stopped",
@@ -207,7 +239,7 @@ export function terminationAnswerView(
     kind: "done",
     line:
       result.payment === "recorded"
-        ? `Patron terminated. ${formatAmount(owed)} recorded as paid.`
+        ? `Patron terminated. ${formatAmount(sumOfAmounts(amounts.owed, -amounts.held))} recorded as paid.`
         : "Patron terminated.",
   };
 }

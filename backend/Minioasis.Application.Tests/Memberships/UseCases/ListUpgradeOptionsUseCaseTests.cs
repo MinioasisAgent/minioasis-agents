@@ -1,3 +1,4 @@
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
@@ -39,6 +40,7 @@ public sealed class ListUpgradeOptionsUseCaseTests
             Name = "Yearly"
         };
         var gateway = Gateway(new DateOnly(2026, 12, 23), "MONTH");
+        gateway.Accounts.HoldDeposit(0m);
 
         var result = await ExecuteAsync(gateway, Monthly, yearly);
 
@@ -272,6 +274,17 @@ public sealed class ListUpgradeOptionsUseCaseTests
         Assert.Equal(["PLAT"], result.Value!.Options.Select(option => option.PatronTypeId));
     }
 
+    [Fact]
+    public async Task Brief_060_decision_4_the_deposit_difference_uses_the_deposit_held_and_not_the_deposit_of_the_current_type()
+    {
+        var gateway = Gateway(new DateOnly(2027, 6, 29), "GOLD");
+        gateway.Accounts.HoldDeposit(30.50m);
+
+        var result = await ExecuteAsync(gateway, Gold, Platinum);
+
+        Assert.Equal(49.50m, Assert.Single(result.Value!.Options).DepositDifference);
+    }
+
     private static decimal Amount(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
     private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null, StoredPaidFee? paidFee = null) =>
@@ -284,6 +297,6 @@ public sealed class ListUpgradeOptionsUseCaseTests
         ExecuteAsync(gateway, types, "42");
 
     private static Task<ApplicationResult<UpgradeOptionsResponse>> ExecuteAsync(FakeMembershipGateway gateway, PatronCategory[] types, string patronId) =>
-        new ListUpgradeOptionsUseCase(new MembershipReader(new FakeListPatronCategoriesGateway(types), gateway), LibraryCalendars.On())
+        new ListUpgradeOptionsUseCase(new MembershipReader(new FakeListPatronCategoriesGateway(types), gateway), new DepositReader(gateway.Accounts), LibraryCalendars.On())
             .ExecuteAsync(new MembershipOptionsRequest(patronId), TestContext.Current.CancellationToken);
 }

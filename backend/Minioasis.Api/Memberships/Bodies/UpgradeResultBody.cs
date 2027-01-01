@@ -25,6 +25,7 @@ internal sealed record UpgradeResultBody(
             {
                 null => null,
                 UpgradeStep.PatronType => "patron_type",
+                UpgradeStep.Deposit => "deposit",
                 UpgradeStep.Payment => "payment",
                 _ => throw new ArgumentOutOfRangeException(nameof(response), response.StoppedAt, "No such step."),
             });

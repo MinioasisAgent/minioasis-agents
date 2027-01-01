@@ -1,3 +1,5 @@
+using Minioasis.Application.Deposits.Requests;
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Loans.Requests;
@@ -218,7 +220,7 @@ public sealed class DepositTestKohaChecks
     }
 
     [Fact]
-    public async Task Rules_6_to_8_deposit_withdrawn_terminates_then_pays_the_fines_the_edit_keeps_the_mark_and_a_rejoin_ends_the_termination()
+    public async Task Rules_6_to_8_deposit_withdrawn_terminates_then_the_deposit_settles_the_fines_the_edit_keeps_the_mark_and_a_rejoin_ends_the_termination()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -226,21 +228,22 @@ public sealed class DepositTestKohaChecks
         await using var patrons = new TestKohaPatrons(client);
         await TestKohaDepositType.EnsureAsync(host, client);
         var (patron, surname) = await CreatePatronAsync(client, patrons, DepositType);
+        await CollectDepositAsync(host, patron);
         await AddDebitAsync(client, patron, "MANUAL", 12.50m);
         var id = Text(patron);
         var terminate = host.Resolve<TerminatePatronUseCase>();
 
-        var changed = await terminate.ExecuteAsync(new TerminatePatronRequest(id, "deposit_withdrawn", 12.49m), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var changed = await terminate.ExecuteAsync(new TerminatePatronRequest(id, "deposit_withdrawn", 12.49m, Deposit), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("patrons.owed_changed", changed.Error?.Definition.Code);
         Assert.Empty(AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
 
-        var result = await terminate.ExecuteAsync(new TerminatePatronRequest(id, "deposit_withdrawn", 12.50m), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var result = await terminate.ExecuteAsync(new TerminatePatronRequest(id, "deposit_withdrawn", 12.50m, Deposit), Cancellation).WaitAsync(CheckLimit, Cancellation);
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
-        Assert.Equal(new TerminationResponse(TerminationPayment.Recorded, PaymentFailed: false), result.Value);
+        Assert.Equal(new TerminationResponse(TerminationPayment.None, StoppedAt: null), result.Value);
         Assert.Equal([$"{Today:yyyy-MM-dd} withdrawn"], AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
         Assert.Equal(0m, await patrons.BalanceAsync(patron));
-        var repeated = await terminate.ExecuteAsync(new TerminatePatronRequest(id, "deposit_withdrawn", 0m), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var repeated = await terminate.ExecuteAsync(new TerminatePatronRequest(id, "deposit_withdrawn", 0m, Held: 0m), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("patrons.terminated", repeated.Error?.Definition.Code);
         var secondMark = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<IPatronMarkGateway>()
             .AddTerminationAsync(Id(patron), Today, TerminationReason.RulesBroken, null, "Damaged a book", Cancellation)
@@ -270,7 +273,7 @@ public sealed class DepositTestKohaChecks
         var option = Assert.Single(options.Value!.Options, entry => entry.PatronTypeId == DepositType);
         Assert.Equal((Today, (decimal)Deposit), (option.Start, option.DepositDifference));
         var rejoined = await host.Resolve<RenewMembershipUseCase>()
-            .ExecuteAsync(new ChangeMembershipRequest(id, DepositType, 0m, Text(expiry)), Cancellation)
+            .ExecuteAsync(new ChangeMembershipRequest(id, DepositType, 0m, Deposit, Text(expiry)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
         Assert.True(rejoined.IsSuccess, rejoined.Error?.Definition.Code);
@@ -293,7 +296,7 @@ public sealed class DepositTestKohaChecks
         await AddDebitAsync(client, patron, "MANUAL", 3.25m);
 
         var result = await host.Resolve<TerminatePatronUseCase>()
-            .ExecuteAsync(new TerminatePatronRequest(Text(patron), "rules_broken", 3.25m, Explanation: "Damaged a book"), Cancellation)
+            .ExecuteAsync(new TerminatePatronRequest(Text(patron), "rules_broken", 3.25m, Held: 0m, Explanation: "Damaged a book"), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
@@ -303,12 +306,12 @@ public sealed class DepositTestKohaChecks
     }
 
     /// <summary>
-    /// Rule 6 and decision 3: "deposit donated" stores the donated amount with two decimal places, then pays the whole
-    /// amount owed, and the patron's record reads the amount back. An amount above the deposit minus the amount owed is
-    /// refused before any write.
+    /// Rule 6 and decision 3: "deposit donated" stores the donated amount with two decimal places, then the deposit
+    /// held settles the whole amount owed, and the patron's record reads the amount back. An amount above the deposit
+    /// held minus the amount owed is refused before any write.
     /// </summary>
     [Fact]
-    public async Task Rule_6_deposit_donated_stores_the_amount_then_pays_the_fines_and_the_record_reads_it_back()
+    public async Task Rule_6_deposit_donated_stores_the_amount_then_the_deposit_settles_the_fines_and_the_record_reads_it_back()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -316,22 +319,23 @@ public sealed class DepositTestKohaChecks
         await using var patrons = new TestKohaPatrons(client);
         await TestKohaDepositType.EnsureAsync(host, client);
         var (patron, _) = await CreatePatronAsync(client, patrons, DepositType);
+        await CollectDepositAsync(host, patron);
         await AddDebitAsync(client, patron, "MANUAL", 12.50m);
         var id = Text(patron);
         var terminate = host.Resolve<TerminatePatronUseCase>();
 
         var tooMuch = await terminate
-            .ExecuteAsync(new TerminatePatronRequest(id, "deposit_donated", 12.50m, Donated: Deposit - 12.49m), Cancellation)
+            .ExecuteAsync(new TerminatePatronRequest(id, "deposit_donated", 12.50m, Deposit, Donated: Deposit - 12.49m), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("invalid_request", tooMuch.Error?.Definition.Code);
         Assert.Empty(AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
 
         var result = await terminate
-            .ExecuteAsync(new TerminatePatronRequest(id, "deposit_donated", 12.50m, Donated: Deposit - 12.50m), Cancellation)
+            .ExecuteAsync(new TerminatePatronRequest(id, "deposit_donated", 12.50m, Deposit, Donated: Deposit - 12.50m), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
-        Assert.Equal(new TerminationResponse(TerminationPayment.Recorded, PaymentFailed: false), result.Value);
+        Assert.Equal(new TerminationResponse(TerminationPayment.None, StoppedAt: null), result.Value);
         Assert.Equal([$"{Today:yyyy-MM-dd} donated 37.50"], AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
         Assert.Equal(0m, await patrons.BalanceAsync(patron));
         var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
@@ -362,7 +366,7 @@ public sealed class DepositTestKohaChecks
         Assert.Equal(217, stored.Length);
 
         var result = await host.Resolve<TerminatePatronUseCase>()
-            .ExecuteAsync(new TerminatePatronRequest(id, "rules_broken", 0m, Explanation: $"  {explanation}\n"), Cancellation)
+            .ExecuteAsync(new TerminatePatronRequest(id, "rules_broken", 0m, Held: 0m, Explanation: $"  {explanation}\n"), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
@@ -378,6 +382,15 @@ public sealed class DepositTestKohaChecks
         var afterEdit = await patrons.GetAsync(patron);
         Assert.Equal("Edited", afterEdit.GetProperty("firstname").GetString());
         Assert.Equal([stored], AttributeValues(afterEdit, "TERMINATED"));
+    }
+
+    /// <summary>Collects the deposit of <c>DEPCHECK</c> from a patron who holds none (brief 060, rule 2).</summary>
+    private static async Task CollectDepositAsync(TestKohaHost host, int patron)
+    {
+        var collected = await host.Resolve<SettleDepositUseCase>()
+            .ExecuteAsync(new SettleDepositRequest(Text(patron), Deposit), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(collected.IsSuccess, collected.Error?.Definition.Code);
     }
 
     private static async Task<JsonElement> CategoryAsync(HttpClient client, string code)

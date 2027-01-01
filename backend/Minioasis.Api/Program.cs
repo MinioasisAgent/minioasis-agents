@@ -1,6 +1,7 @@
 using Minioasis.Api.Authentication;
 using Minioasis.Api.CatalogueLists.Endpoints;
 using Minioasis.Api.Covers.Endpoints;
+using Minioasis.Api.Deposits.Endpoints;
 using Minioasis.Api.Fines.Endpoints;
 using Minioasis.Api.History.Endpoints;
 using Minioasis.Api.Items.Endpoints;
@@ -54,6 +55,7 @@ app.MapHistoryEndpoints();
 app.MapTitleEndpoints();
 app.MapCatalogueListEndpoints();
 app.MapFineEndpoints();
+app.MapDepositEndpoints();
 app.MapReservationEndpoints();
 app.MapMembershipEndpoints();
 

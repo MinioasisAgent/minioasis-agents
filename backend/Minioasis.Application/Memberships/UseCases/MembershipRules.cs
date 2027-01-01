@@ -60,12 +60,14 @@ internal static class MembershipRules
     /// Rules 2 and 3 for an upgrade of <paramref name="membership"/>, which has not expired, from its type
     /// <paramref name="current"/> to <paramref name="candidate"/>, which must be an upgrade (<see cref="IsUpgrade"/>).
     /// The credit uses the fee paid (<see cref="FeePaid"/>). Each line is rounded, and the amount is the difference of
-    /// the rounded lines; it is below 0 when the credit is larger than the cost of the new type.
+    /// the rounded lines; it is below 0 when the credit is larger than the cost of the new type. The deposit difference
+    /// is the candidate's deposit minus <paramref name="depositHeld"/> (brief 060, decision 4).
     /// </summary>
     public static UpgradeOptionResponse Quote(
         StoredMembership membership,
         PatronCategory current,
         PatronCategory candidate,
+        decimal depositHeld,
         DateOnly today)
     {
         var expiryDate = membership.ExpiryDate;
@@ -95,6 +97,13 @@ internal static class MembershipRules
             newTypeCost - credit,
             newExpiry,
             ExpiryChanges: !sameLength,
-            DepositDifference: candidate.DepositOrZero - current.DepositOrZero);
+            DepositDifference: candidate.DepositOrZero - depositHeld);
     }
+
+    /// <summary>
+    /// The calculation of an upgrade as the note of its charge, such as "185 days left: 76.03 − 50.68" (brief 060, rule
+    /// 4).
+    /// </summary>
+    public static string Note(UpgradeOptionResponse quote) =>
+        string.Create(CultureInfo.InvariantCulture, $"{quote.DaysLeft} days left: {quote.NewTypeCost:0.00} \u2212 {quote.Credit:0.00}");
 }

@@ -207,8 +207,8 @@ test("cancelling a reservation asks staff to type confirm, with Keep to close (b
   expect(buttonTag(dialogs(html)[0] ?? "", "Keep")).toBeDefined();
 });
 
-test("waiving a charge asks staff to type confirm, and taking a payment does not (brief 022, part 2, step 5)", () => {
-  const dialog = (kind: "payment" | "waiver") =>
+test("waiving a charge asks staff to type confirm, and taking a payment and settling the deposit do not (brief 022, part 2, step 5, and brief 060, part 2, step 2)", () => {
+  const dialog = (kind: "payment" | "waiver" | "settlement") =>
     renderToStaticMarkup(
       createElement(ConfirmDialog, {
         title: "Title",
@@ -234,4 +234,9 @@ test("waiving a charge asks staff to type confirm, and taking a payment does not
   expect(payment).not.toContain(confirmWordLine);
   expect(payment).not.toContain("Type the reason.");
   expect(buttonTag(payment, "Record payment")).not.toMatch(/\sdisabled[=\s>]/);
+  const settlement = dialog("settlement");
+  expect(settlement).not.toContain(confirmWordLine);
+  expect(settlement).not.toContain("Type the reason.");
+  expect(buttonTag(settlement, "Record")).not.toMatch(/\sdisabled[=\s>]/);
+  expect(buttonTag(settlement, "Cancel")).toBeDefined();
 });

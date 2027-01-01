@@ -1,7 +1,7 @@
 namespace Minioasis.Application.Memberships.Models;
 
 /// <summary>
-/// The write at which a renewal stopped after an earlier write succeeded (brief 029, part 5).
+/// The write at which a renewal stopped after an earlier write succeeded (brief 029, part 5; brief 060, part 5).
 /// </summary>
 public enum RenewalStep
 {
@@ -14,6 +14,11 @@ public enum RenewalStep
     /// <summary>The deletion of the attribute <c>TERMINATED</c> when a terminated patron rejoins (brief 030, part 5).</summary>
     Termination,
 
-    /// <summary>The payment of the charge.</summary>
+    /// <summary>
+    /// A write of the deposit: the <c>DEPOSIT</c> charge, before the payment, or the hand-back, after the payment.
+    /// </summary>
+    Deposit,
+
+    /// <summary>The payment of the fee and the deposit.</summary>
     Payment,
 }

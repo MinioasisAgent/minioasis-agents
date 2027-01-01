@@ -348,7 +348,7 @@ public sealed partial class KohaAddPatronAdapterTests
     }
 
     [Fact]
-    public async Task Behavior_003_25_records_the_payment_with_exactly_amount_credit_type_and_library_id()
+    public async Task Behavior_003_25_and_brief_060_rule_2_record_the_payment_with_exactly_four_properties_naming_the_charges()
     {
         using var host = new KohaTestHost(api: Answer(KohaPatrons.PaymentRecorded));
 
@@ -361,7 +361,7 @@ public sealed partial class KohaAddPatronAdapterTests
         Assert.Equal("application/json", request.MediaType);
         Assert.True(
             JsonNode.DeepEquals(
-                JsonNode.Parse("""{"amount":30,"credit_type":"PAYMENT","library_id":"MAIN"}"""),
+                JsonNode.Parse("""{"amount":30,"credit_type":"PAYMENT","library_id":"MAIN","account_lines_ids":[7,8]}"""),
                 JsonNode.Parse(request.Body!)),
             request.Body);
     }
@@ -490,7 +490,7 @@ public sealed partial class KohaAddPatronAdapterTests
             return KohaPatrons.PaymentRecorded();
         });
 
-        var pending = host.Resolve<IAddPatronGateway>().RecordEnrolmentFeePaymentAsync(KohaPatrons.Id(51), 30m, CancellationToken.None);
+        var pending = host.Resolve<IAddPatronGateway>().RecordEnrolmentFeePaymentAsync(KohaPatrons.Id(51), 30m, [7, 8], CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
@@ -510,7 +510,7 @@ public sealed partial class KohaAddPatronAdapterTests
         });
         using var caller = new CancellationTokenSource();
 
-        var pending = host.Resolve<IAddPatronGateway>().RecordEnrolmentFeePaymentAsync(KohaPatrons.Id(51), 30m, caller.Token);
+        var pending = host.Resolve<IAddPatronGateway>().RecordEnrolmentFeePaymentAsync(KohaPatrons.Id(51), 30m, [7, 8], caller.Token);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         await caller.CancelAsync();
 
@@ -530,7 +530,7 @@ public sealed partial class KohaAddPatronAdapterTests
         await caller.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => host.Resolve<IAddPatronGateway>().RecordEnrolmentFeePaymentAsync(KohaPatrons.Id(51), 30m, caller.Token));
+            () => host.Resolve<IAddPatronGateway>().RecordEnrolmentFeePaymentAsync(KohaPatrons.Id(51), 30m, [7, 8], caller.Token));
 
         Assert.Empty(host.Api.Requests);
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
@@ -631,7 +631,7 @@ public sealed partial class KohaAddPatronAdapterTests
 
     private static Task<EnrolmentFeePayment> PayAsync(KohaTestHost host, int patronId, decimal amount) =>
         host.Resolve<IAddPatronGateway>()
-            .RecordEnrolmentFeePaymentAsync(KohaPatrons.Id(patronId), amount, TestContext.Current.CancellationToken)
+            .RecordEnrolmentFeePaymentAsync(KohaPatrons.Id(patronId), amount, [7, 8], TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     [GeneratedRegex("^mo-[0-9a-f]{32}$")]

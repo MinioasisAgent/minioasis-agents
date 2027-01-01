@@ -75,7 +75,7 @@ public sealed class PatronEndpointsTests
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         var body = await ReadJsonAsync(response);
         Assert.Equal(
-            ["cardNumber", "deposit", "enrolmentFee", "enrolmentFeePayment", "firstName", "id", "lastName"],
+            ["cardNumber", "deposit", "enrolmentFee", "enrolmentFeePayment", "firstName", "id", "lastName", "stoppedAt"],
             body.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal("42", body.GetProperty("id").GetString());
         Assert.Equal("1043", body.GetProperty("cardNumber").GetString());
@@ -85,6 +85,7 @@ public sealed class PatronEndpointsTests
         Assert.Equal(0m, body.GetProperty("enrolmentFee").GetDecimal());
         Assert.Equal("none", body.GetProperty("enrolmentFeePayment").GetString());
         Assert.Equal(JsonValueKind.Number, body.GetProperty("deposit").ValueKind);
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("stoppedAt").ValueKind);
 
         var patron = koha.LastNewPatron!;
         Assert.Equal("Mei Ling", patron.Details.FirstName);
@@ -149,11 +150,12 @@ public sealed class PatronEndpointsTests
     }
 
     [Theory]
-    [InlineData(EnrolmentFeePayment.Recorded, "recorded")]
-    [InlineData(EnrolmentFeePayment.NotConfirmed, "not_confirmed")]
+    [InlineData(EnrolmentFeePayment.Recorded, "recorded", null)]
+    [InlineData(EnrolmentFeePayment.NotConfirmed, "not_confirmed", "payment")]
     public async Task Behavior_003_25_returns_the_fee_of_the_patron_type_and_the_state_of_its_payment(
         EnrolmentFeePayment payment,
-        string expected)
+        string expected,
+        string? stoppedAt)
     {
         var koha = new FakePatronGateways { Payment = payment };
         await using var factory = HostWith(koha);
@@ -166,7 +168,39 @@ public sealed class PatronEndpointsTests
         var body = await ReadJsonAsync(response);
         Assert.Equal(30m, body.GetProperty("enrolmentFee").GetDecimal());
         Assert.Equal(expected, body.GetProperty("enrolmentFeePayment").GetString());
+        Assert.Equal(stoppedAt, body.GetProperty("stoppedAt").GetString());
         Assert.Equal(30m, koha.LastPaymentAmount);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_2_one_payment_covers_the_fee_and_the_deposit()
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha);
+        var request = ValidBody();
+        request["patronTypeId"] = "DEP";
+
+        using var response = await PostAsync(factory, request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(80m, koha.LastPaymentAmount);
+        Assert.Equal([7, 8], koha.LastPaidChargeIds);
+    }
+
+    [Fact]
+    public async Task Brief_060_part_5_a_failed_deposit_charge_still_answers_201_and_names_the_step_deposit()
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha, new FakeStandingGateways { ChargeFailure = KohaFailure.Unavailable() });
+        var request = ValidBody();
+        request["patronTypeId"] = "DEP";
+
+        using var response = await PostAsync(factory, request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await ReadJsonAsync(response);
+        Assert.Equal(("not_confirmed", "deposit"), (body.GetProperty("enrolmentFeePayment").GetString(), body.GetProperty("stoppedAt").GetString()));
+        Assert.Null(koha.LastPaymentAmount);
     }
 
     [Fact]

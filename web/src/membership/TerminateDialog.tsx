@@ -18,10 +18,10 @@ import {
   donatedLabel,
   explanationLabel,
   initialDonated,
-  loansOrReservationsLine,
   offeredReasons,
   terminatingLine,
   terminationAnswerView,
+  terminationBlockedLine,
   terminationLines,
   terminationReasons,
   type TerminationFacts,
@@ -29,14 +29,16 @@ import {
 } from "./termination";
 
 /**
- * The dialog "Terminate" (brief 030, part 2, step 8, and part 5). The
- * patron's page mounts it when staff choose "Terminate" and removes it when
- * it closes, so that each opening reads the amounts again. The deposit is
- * the one of the patron's status, and the amount owed is the one of brief
- * 022, which the request sends (rule 7). After a refusal with 409, such as
- * `patrons.owed_changed`, the dialog reads the patron and the amounts again
- * and shows the new ones. The field "Donated" follows deposit − owed until
- * staff change it.
+ * The dialog "Terminate" (brief 030, part 2, step 8, and part 5, and brief
+ * 060, part 2, step 5). The patron's page mounts it when staff choose
+ * "Terminate" and removes it when it closes, so that each opening reads the
+ * amounts again. The deposit held and the amount owed come together from
+ * `getPatronFines`, and the request sends both as the dialog shows them (rule
+ * 7). After a refusal with 409, such as `patrons.owed_changed` or
+ * `deposits.changed`, the dialog reads the patron and the amounts again and
+ * shows the new ones. While the amounts load, and when they cannot be read,
+ * the button is disabled. The field "Donated" follows held − owed until staff
+ * change it.
  */
 export function TerminateDialog(props: MembershipDialogProps) {
   const { patronId, patronTypes, onRecordRead, onClose } = props;
@@ -56,42 +58,34 @@ export function TerminateDialog(props: MembershipDialogProps) {
   const fieldId = useId();
   const messageId = useId();
 
-  const facts = choices.state === "loaded" ? choices : undefined;
-  const deposit = facts?.record.status.deposit;
-  const owed = facts?.options.fines.owed;
-  const blocked = facts?.options.loansOrReservations === true;
+  const facts = choices.state === "loaded" ? choices.options : undefined;
+  const fines = facts?.fines;
+  const blocked =
+    facts === undefined ? undefined : terminationBlockedLine(facts);
   const reasons =
-    deposit === undefined || owed === undefined
-      ? terminationReasons
-      : offeredReasons(deposit, owed);
+    fines === undefined ? terminationReasons : offeredReasons(fines);
   // A reason that the amounts read again no longer offer is no longer chosen.
   const reason = reasons.some((entry) => entry.value === picked)
     ? picked
     : undefined;
   const lines =
-    deposit === undefined || owed === undefined || reason === undefined
+    fines === undefined || reason === undefined
       ? []
-      : terminationLines(reason, deposit, owed);
+      : terminationLines(reason, fines);
   const donated =
-    donatedText ??
-    (deposit === undefined || owed === undefined
-      ? ""
-      : initialDonated(deposit, owed));
+    donatedText ?? (fines === undefined ? "" : initialDonated(fines));
   const check =
-    deposit === undefined || owed === undefined || reason === undefined
+    fines === undefined || reason === undefined
       ? undefined
-      : checkTermination(reason, deposit, owed, { donated, explanation });
+      : checkTermination(reason, fines, { donated, explanation });
   const request = check?.request;
 
   function act() {
-    if (request === undefined || blocked) {
+    if (request === undefined || blocked !== undefined) {
       return;
     }
     void write.run(async () =>
-      terminationAnswerView(
-        await terminatePatron(patronId, request),
-        request.owed,
-      ),
+      terminationAnswerView(await terminatePatron(patronId, request), request),
     );
   }
 
@@ -192,8 +186,8 @@ export function TerminateDialog(props: MembershipDialogProps) {
   }
 
   let blockedLine: string | undefined;
-  if (blocked) {
-    blockedLine = loansOrReservationsLine;
+  if (blocked !== undefined) {
+    blockedLine = blocked;
   } else if (facts !== undefined && reason === undefined) {
     blockedLine = chooseReasonLine;
   } else {
@@ -208,7 +202,7 @@ export function TerminateDialog(props: MembershipDialogProps) {
       answer={write.answer}
       running={write.running}
       runningLine={terminatingLine}
-      enabled={request !== undefined && !blocked}
+      enabled={request !== undefined && blocked === undefined}
       blockedLine={blockedLine}
       onAct={act}
       onClose={onClose}

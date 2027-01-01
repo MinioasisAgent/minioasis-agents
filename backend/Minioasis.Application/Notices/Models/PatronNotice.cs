@@ -81,7 +81,7 @@ public abstract record PatronNotice
 
     /// <summary>
     /// Staff renewed the patron's membership (brief 029). <paramref name="RejoiningDeposit"/> is the deposit that a
-    /// terminated patron paid to rejoin (brief 030, rules 8 and 9), and <c>null</c> for any other renewal.
+    /// terminated patron paid to rejoin (brief 060, rule 10), and <c>null</c> for any other renewal.
     /// </summary>
     public sealed record MembershipRenewed(PatronId PatronId, decimal Fee, DateOnly ExpiryDate, decimal? RejoiningDeposit) : PatronNotice;
 
@@ -89,8 +89,8 @@ public abstract record PatronNotice
     public sealed record MembershipUpgraded(PatronId PatronId, string PatronType, decimal Fee, DateOnly ExpiryDate) : PatronNotice;
 
     /// <summary>
-    /// Staff terminated the patron (brief 030). <paramref name="Donated"/> is the amount donated, for "deposit donated"
-    /// only.
+    /// Staff terminated the patron (brief 030). <paramref name="Deposit"/> is the deposit held before the termination
+    /// (brief 060, rule 10). <paramref name="Donated"/> is the amount donated, for "deposit donated" only.
     /// </summary>
     public sealed record MembershipEnded(
         PatronId PatronId,

@@ -1,4 +1,4 @@
-using Minioasis.Application.Fines.Models;
+using Minioasis.Api.Tests.Fines.TestDoubles;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Patrons.Abstractions;
@@ -10,10 +10,21 @@ namespace Minioasis.Api.Tests.Memberships.TestDoubles;
 /// <summary>
 /// The gateways of the membership capability, answering with what the test sets and recording what reached them. Koha
 /// holds the yearly types <c>GOLD</c> (100.00) and <c>PLAT</c> (150.00) unless the test sets others; patron 42 is
-/// <c>GOLD</c> until 29/06/2027.
+/// <c>GOLD</c> until 29/06/2027. The entries of the patron's account are recorded among the other calls.
 /// </summary>
 internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMembershipGateway
 {
+    public FakeMembershipGateways()
+    {
+        Account = new FakeFinesGateways(Calls);
+    }
+
+    /// <summary>The patron's account, with no deposit held unless the test sets it.</summary>
+    public FakeFinesGateways Account
+    {
+        get;
+    }
+
     /// <summary>The membership that the read returns; <c>null</c> is a patron that Koha does not have.</summary>
     public StoredMembership? Membership { get; set; } = new("Tan", "MAIN", "GOLD", new DateOnly(2027, 6, 29), null);
 
@@ -34,12 +45,6 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
 
     /// <summary>The failure that the update step throws; <c>null</c> is a step that succeeds.</summary>
     public KohaFailedException? UpdateFailure
-    {
-        get; set;
-    }
-
-    /// <summary>The failure that the pay step throws; <c>null</c> is a step that succeeds.</summary>
-    public KohaFailedException? PayFailure
     {
         get; set;
     }
@@ -72,12 +77,6 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
         return Task.FromResult(Membership);
     }
 
-    public Task<ChargeId> ChargeAsync(PatronId patronId, MembershipCharge kind, decimal amount, CancellationToken cancellationToken)
-    {
-        Record($"charge {kind} {amount}", patronId);
-        return Task.FromResult(ChargeId.TryCreate("458", out var id) ? id : throw new InvalidOperationException());
-    }
-
     public Task BookPatronTypeAsync(PatronId patronId, string patronTypeId, DateOnly from, CancellationToken cancellationToken)
     {
         Record($"book {patronTypeId} {from:yyyy-MM-dd}", patronId);
@@ -94,12 +93,6 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
     {
         Record($"remove {bookingId}", patronId);
         return Step(RemoveFailure);
-    }
-
-    public Task RecordPaymentAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken)
-    {
-        Record($"pay {chargeId} {amount}", patronId);
-        return Step(PayFailure);
     }
 
     public Task AddPaidFeeAsync(PatronId patronId, PaidFee paidFee, CancellationToken cancellationToken)

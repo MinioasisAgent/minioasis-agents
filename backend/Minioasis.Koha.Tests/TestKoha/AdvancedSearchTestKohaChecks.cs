@@ -87,7 +87,7 @@ public sealed class AdvancedSearchTestKohaChecks
         var terminated = await CreatePatronAsync(client, patrons, unique, "Ann", address, "2026-12-05", $"MT{unique}");
         var active = await CreatePatronAsync(client, patrons, unique, "Ben", address, "2026-12-05", idNumber: null);
         var termination = await host.Resolve<TerminatePatronUseCase>()
-            .ExecuteAsync(new TerminatePatronRequest(Id(terminated), "rules_broken", 0m), Cancellation)
+            .ExecuteAsync(new TerminatePatronRequest(Id(terminated), "rules_broken", 0m, Held: 0m, Explanation: "Damaged a book"), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(termination.IsSuccess, $"Expected a termination, got {termination.Error?.Definition.Code}.");
 

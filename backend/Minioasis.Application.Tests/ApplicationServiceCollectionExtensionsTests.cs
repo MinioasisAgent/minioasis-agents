@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Minioasis.Application.CatalogueLists.UseCases;
 using Minioasis.Application.Covers.UseCases;
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.History.UseCases;
 using Minioasis.Application.Items.UseCases;
@@ -161,6 +162,8 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(ListPatronCreditsUseCase))]
     [InlineData(typeof(PayFinesUseCase))]
     [InlineData(typeof(WaiveChargeUseCase))]
+    [InlineData(typeof(SettleDepositUseCase))]
+    [InlineData(typeof(FinishDepositUseCase))]
     public void Registers_each_fines_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
@@ -202,6 +205,9 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(FinesPatronReader))]
     [InlineData(typeof(LostLoanReader))]
     [InlineData(typeof(MembershipReader))]
+    [InlineData(typeof(MembershipSettlement))]
+    [InlineData(typeof(DepositReader))]
+    [InlineData(typeof(DepositWithdrawal))]
     public void Registers_each_step_that_use_cases_share_per_request(Type step)
     {
         var services = new ServiceCollection().AddApplication();

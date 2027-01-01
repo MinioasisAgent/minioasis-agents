@@ -2,8 +2,14 @@ import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { formatAmount } from "@/fines/fines";
 import type { PatronRecord, PatronType } from "@/patrons/answers";
-import { dash, sumOfAmounts } from "@/patrons/display";
+import {
+  dash,
+  depositNotCollectedWarning,
+  depositNotHandedBackWarning,
+  sumOfAmounts,
+} from "@/patrons/display";
 import type {
+  MembershipChange,
   RenewalOption,
   RenewalOptions,
   RenewalResult,
@@ -101,20 +107,64 @@ export function upgradeCalculationRows(
  * The lines above "Upgrade and record payment" (step 3). When the new type
  * has a higher deposit, staff collect the amount and the extra deposit
  * together (brief 030, part 2, step 3); otherwise the line of brief 029 says
- * to collect the amount, and there is none when it is 0.
+ * to collect the amount, and there is none when it is 0. A lower deposit is
+ * handed back (brief 060, part 2, step 1).
  */
 export function upgradeCollectLines(option: UpgradeOption): string[] {
-  if (option.depositDifference > 0) {
+  return collectLines(option.amount, option.depositDifference, "Upgrade");
+}
+
+/** The lines of an upgrade or a renewal about the money that staff collect or hand back. `action` is the word for the button that records the payment. */
+function collectLines(
+  amount: number,
+  difference: number,
+  action: "Upgrade" | "Renew",
+): string[] {
+  if (difference > 0) {
     return [
-      `Extra deposit: ${formatAmount(option.depositDifference)}`,
-      `Collect ${formatAmount(sumOfAmounts(option.amount, option.depositDifference))} from the patron.`,
+      `Extra deposit: ${formatAmount(difference)}`,
+      `Collect ${formatAmount(sumOfAmounts(amount, difference))} from the patron.`,
     ];
   }
-  return option.amount > 0
-    ? [
-        `Collect ${formatAmount(option.amount)} from the patron. Upgrade records it as paid.`,
-      ]
-    : [];
+  const lines =
+    amount > 0
+      ? [
+          `Collect ${formatAmount(amount)} from the patron. ${action} records it as paid.`,
+        ]
+      : [];
+  return difference < 0
+    ? [...lines, `Hand back ${formatAmount(-difference)} of the deposit.`]
+    : lines;
+}
+
+/**
+ * The body of an upgrade: the type that staff chose, with the amounts and the
+ * expiration date that the dialog showed (brief 029, rule 4, and brief 060,
+ * part 3).
+ */
+export function upgradeRequest(
+  option: UpgradeOption,
+  record: PatronRecord,
+): MembershipChange {
+  return {
+    patronTypeId: option.patronTypeId,
+    amount: option.amount,
+    depositDifference: option.depositDifference,
+    expiryDate: record.expiryDate ?? "",
+  };
+}
+
+/** The body of a renewal, as `upgradeRequest` for an upgrade. */
+export function renewalRequest(
+  option: RenewalOption,
+  record: PatronRecord,
+): MembershipChange {
+  return {
+    patronTypeId: option.patronTypeId,
+    amount: option.fee,
+    depositDifference: option.depositDifference,
+    expiryDate: record.expiryDate ?? "",
+  };
 }
 
 /** The type that the list of the dialog "Renew membership" starts with: the type of the last booked term, when the list holds it (step 4). */
@@ -174,26 +224,11 @@ function renewalCollectLines(
   option: RenewalOption,
   terminated: boolean,
 ): string[] {
-  const difference = option.depositDifference;
-  const total = formatAmount(sumOfAmounts(option.fee, difference));
   if (terminated) {
-    return [`Collect ${total}: the fee and the deposit.`];
+    const total = sumOfAmounts(option.fee, option.depositDifference);
+    return [`Collect ${formatAmount(total)}: the fee and the deposit.`];
   }
-  if (difference > 0) {
-    return [
-      `Extra deposit: ${formatAmount(difference)}`,
-      `Collect ${total} from the patron.`,
-    ];
-  }
-  const lines =
-    option.fee > 0
-      ? [
-          `Collect ${formatAmount(option.fee)} from the patron. Renew records it as paid.`,
-        ]
-      : [];
-  return difference < 0
-    ? [...lines, `Hand back ${formatAmount(-difference)} of the deposit.`]
-    : lines;
+  return collectLines(option.fee, option.depositDifference, "Renew");
 }
 
 /**
@@ -205,7 +240,7 @@ function renewalCollectLines(
  *   reads the patron and the choices again, so that it shows the new
  *   calculation.
  * - `stopped`: Koha may hold a part of the action. The dialog shows the text
- *   of part 5, after the failure of the first write when there is one, and
+ *   of part 5, or of brief 060, part 5, after the failure of the first write when there is one, and
  *   no longer offers the action, so that a second press cannot charge the
  *   patron twice.
  */
@@ -256,17 +291,39 @@ function notPaidView(action: Action): {
   };
 }
 
-/** "{amount} recorded as paid.", or nothing when there was nothing to pay. */
-function paidSentence(amount: number, payment: "none" | "recorded"): string {
+/**
+ * What the dialogs show after a write of the deposit failed (brief 060, part
+ * 5). `difference` is the deposit difference that the request sent: above 0,
+ * staff collected it; below 0, they hand it back.
+ */
+function depositNotRecordedView(difference: number): MembershipAnswerView {
+  return {
+    kind: "stopped",
+    failure: undefined,
+    line:
+      difference > 0 ? depositNotCollectedWarning : depositNotHandedBackWarning,
+  };
+}
+
+/**
+ * "{amount} recorded as paid.", or nothing when there was nothing to pay. One
+ * payment covers the fee and the deposit that staff collected (brief 060,
+ * rule 2), so the amount is the one that the dialog said to collect.
+ */
+function paidSentence(
+  fee: number,
+  difference: number,
+  payment: "none" | "recorded",
+): string {
   return payment === "recorded"
-    ? ` ${formatAmount(amount)} recorded as paid.`
+    ? ` ${formatAmount(sumOfAmounts(fee, Math.max(difference, 0)))} recorded as paid.`
     : "";
 }
 
-/** `typeName` is the name of the type that staff chose. */
+/** `option` is the type that staff chose, with the deposit difference that the request sent. */
 export function upgradeAnswerView(
   outcome: Outcome<UpgradeResult>,
-  typeName: string,
+  option: Pick<UpgradeOption, "patronTypeName" | "depositDifference">,
 ): MembershipAnswerView {
   if (!outcome.ok) {
     return failedView("upgrade", outcome.failure);
@@ -275,17 +332,22 @@ export function upgradeAnswerView(
   if (result.stoppedAt === "patron_type") {
     return notSavedView("upgrade");
   }
+  if (result.stoppedAt === "deposit") {
+    return depositNotRecordedView(option.depositDifference);
+  }
   if (result.stoppedAt === "payment" || result.payment === "not_confirmed") {
     return notPaidView("upgrade");
   }
   return {
     kind: "done",
-    line: `Upgraded to ${typeName}.${paidSentence(result.amount, result.payment)}`,
+    line: `Upgraded to ${option.patronTypeName}.${paidSentence(result.amount, option.depositDifference, result.payment)}`,
   };
 }
 
+/** `option` is as for `upgradeAnswerView`. */
 export function renewalAnswerView(
   outcome: Outcome<RenewalResult>,
+  option: Pick<RenewalOption, "depositDifference">,
 ): MembershipAnswerView {
   if (!outcome.ok) {
     return failedView("renewal", outcome.failure);
@@ -295,25 +357,33 @@ export function renewalAnswerView(
     return notSavedView("renewal");
   }
   if (result.stoppedAt === "termination") {
-    // A rejoin that could not delete TERMINATED (brief 030, part 5). When
-    // the fee was not recorded as paid either, staff are also told to pay.
+    // A rejoin that could not delete TERMINATED (brief 030, part 5). The
+    // text then names what staff must still take: the fee and the deposit,
+    // which waits for the maintainer (brief 060, part 5), or the fee alone.
     const stillTerminated =
       "The membership was renewed, but the patron is still terminated. Tell the maintainer.";
     const notPaid = result.payment !== "recorded" && result.fee > 0;
+    let next = "";
+    if (option.depositDifference > 0) {
+      next = ` When the maintainer has corrected this, press ${notPaid ? "Pay and then Collect" : "Collect"} on the Fines tab.`;
+    } else if (notPaid) {
+      next = ` ${notPaidView("renewal").line}`;
+    }
     return {
       kind: "stopped",
       failure: undefined,
-      line: notPaid
-        ? `${stillTerminated} ${notPaidView("renewal").line}`
-        : stillTerminated,
+      line: `${stillTerminated}${next}`,
     };
+  }
+  if (result.stoppedAt === "deposit") {
+    return depositNotRecordedView(option.depositDifference);
   }
   if (result.stoppedAt === "payment" || result.payment === "not_confirmed") {
     return notPaidView("renewal");
   }
   return {
     kind: "done",
-    line: `Membership renewed to ${result.expiryDate}.${paidSentence(result.fee, result.payment)}`,
+    line: `Membership renewed to ${result.expiryDate}.${paidSentence(result.fee, option.depositDifference, result.payment)}`,
   };
 }
 

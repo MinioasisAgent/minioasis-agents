@@ -7,11 +7,12 @@ namespace Minioasis.Application.Tests.Patrons.TestDoubles;
 
 internal sealed class FakeAddPatronGateway(
     AddPatronGatewayResult result,
-    EnrolmentFeePayment payment = EnrolmentFeePayment.Recorded) : IAddPatronGateway
+    EnrolmentFeePayment payment = EnrolmentFeePayment.Recorded,
+    List<string>? log = null) : IAddPatronGateway
 {
-    private readonly List<string> calls = [];
+    private readonly List<string> calls = log ?? [];
 
-    /// <summary>The calls in the order they were made: "add" and "payment".</summary>
+    /// <summary>The calls in the order they were made: "add" and "payment", with those of a double that shares the list.</summary>
     public IReadOnlyList<string> Calls => calls;
 
     public NewPatron? LastPatron
@@ -39,6 +40,12 @@ internal sealed class FakeAddPatronGateway(
         get; private set;
     }
 
+    /// <summary>The charges that the payment named (brief 060, rule 2).</summary>
+    public IReadOnlyList<int>? PaidChargeIds
+    {
+        get; private set;
+    }
+
     public Task<AddPatronGatewayResult> AddPatronAsync(
         NewPatron patron,
         PatronMembership membership,
@@ -55,9 +62,11 @@ internal sealed class FakeAddPatronGateway(
     public Task<EnrolmentFeePayment> RecordEnrolmentFeePaymentAsync(
         PatronId patronId,
         decimal amount,
+        IReadOnlyList<int> chargeIds,
         CancellationToken cancellationToken)
     {
         calls.Add("payment");
+        PaidChargeIds = chargeIds;
         PaymentPatronId = patronId;
         PaymentAmount = amount;
         return Task.FromResult(payment);

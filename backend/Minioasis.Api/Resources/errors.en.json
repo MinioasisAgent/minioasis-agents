@@ -530,9 +530,33 @@
     "title": "Book not checked in",
     "detail": "This fine is still growing, because the book has not been checked in. Waive it after it is checked in."
   },
+  "fines.not_waivable": {
+    "title": "Cannot be waived",
+    "detail": "A deposit entry cannot be waived."
+  },
   "fines.unapplied_credit": {
     "title": "Credit not applied",
     "detail": "This patron has {amount} of credit that has not been set against the charges. Tell the maintainer."
+  },
+  "deposits.unfinished": {
+    "title": "Deposit not finished",
+    "detail": "A deposit movement was not finished. Press Finish on the Fines tab first."
+  },
+  "deposits.unpaid": {
+    "title": "Deposit not paid",
+    "detail": "Take payment of the deposit on the Fines tab first."
+  },
+  "deposits.changed": {
+    "title": "The deposit has changed",
+    "detail": "Check the new amounts."
+  },
+  "deposits.nothing_to_finish": {
+    "title": "Nothing to finish",
+    "detail": "Every deposit movement is complete."
+  },
+  "deposits.cannot_finish": {
+    "title": "Cannot be finished",
+    "detail": "The unfinished deposit entries are more than the deposit held. Tell the maintainer."
   },
   "reservations.invalid_identifier": {
     "title": "Invalid identifier",

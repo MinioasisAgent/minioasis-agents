@@ -1,3 +1,5 @@
+using Minioasis.Application.Deposits.Errors;
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Memberships.Errors;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Requests;
@@ -8,6 +10,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Memberships.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Shared.TestDoubles;
@@ -74,10 +77,11 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
         Assert.Equal(new RenewalResponse(new DateOnly(2028, 6, 28), null, null, 100m, MembershipPayment.Recorded, null), result.Value);
-        Assert.Equal(["read", "charge", "update", "pay", "save fee"], gateway.Calls);
-        Assert.Equal((MembershipCharge.Renewal, 100m), gateway.Charged);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "pay", "save fee"], gateway.Calls);
+        Assert.Equal([("ACCOUNT_RENEW", 100m, null)], gateway.Accounts.Added);
         Assert.Equal(new MembershipUpdate("GOLD", new DateOnly(2028, 6, 28), LibraryCalendars.Today), gateway.Updated!.Value.Update);
-        Assert.Equal(100m, gateway.Paid!.Value.Amount);
+        Assert.Equal(100m, gateway.Accounts.WrittenAmount);
+        Assert.Equal([FakePatronAccountGateway.FirstAddedCharge], gateway.Accounts.PaidChargeIds);
     }
 
     [Fact]
@@ -88,7 +92,7 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
 
         Assert.Equal(new RenewalResponse(new DateOnly(2028, 6, 28), "SILVER", Start, 50m, MembershipPayment.Recorded, null), result.Value);
-        Assert.Equal(["read", "charge", "book", "update", "pay", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "book", "update", "pay", "add charge", "take", "save fee"], gateway.Calls);
         Assert.Equal(("SILVER", Start), gateway.Booked);
         Assert.Equal(new MembershipUpdate("GOLD", new DateOnly(2028, 6, 28), LibraryCalendars.Today), gateway.Updated!.Value.Update);
     }
@@ -101,7 +105,7 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "MONTH", 10m, "2026-12-01");
 
         Assert.Equal(new RenewalResponse(new DateOnly(2027, 1, 10), null, null, 10m, MembershipPayment.Recorded, null), result.Value);
-        Assert.Equal(["read", "charge", "update", "pay", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "pay", "add charge", "take", "save fee"], gateway.Calls);
         Assert.Equal(new MembershipUpdate("MONTH", new DateOnly(2027, 1, 10), LibraryCalendars.Today), gateway.Updated!.Value.Update);
     }
 
@@ -113,7 +117,7 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "SILVER", 50m, "2028-06-28");
 
         Assert.Equal(new RenewalResponse(new DateOnly(2029, 6, 28), "SILVER", Start, 50m, MembershipPayment.Recorded, null), result.Value);
-        Assert.Equal(["read", "charge", "update", "pay", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "pay", "add charge", "take", "save fee"], gateway.Calls);
     }
 
     [Fact]
@@ -125,7 +129,7 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
 
         Assert.Equal(new RenewalResponse(new DateOnly(2028, 6, 28), "SILVER", Start, 50m, MembershipPayment.Recorded, null), result.Value);
-        Assert.Equal(["read", "charge", "update", "pay", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "pay", "add charge", "take", "save fee"], gateway.Calls);
     }
 
     [Theory]
@@ -170,7 +174,7 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "FREE", 0m, "2027-06-29", [Gold, free]);
 
         Assert.Equal(new RenewalResponse(new DateOnly(2028, 6, 28), "FREE", Start, 0m, MembershipPayment.None, null), result.Value);
-        Assert.Equal(["read", "book", "update", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "book", "update", "save fee"], gateway.Calls);
     }
 
     [Fact]
@@ -192,11 +196,11 @@ public sealed class RenewalUseCaseTests
     public async Task Part_5_when_the_charge_fails_the_answer_is_the_koha_error_and_nothing_else_is_written()
     {
         var gateway = Gateway(Expiry, "GOLD");
-        gateway.Failures["charge"] = KohaFailure.Unavailable();
+        gateway.Accounts.Failures["add charge"] = KohaFailure.Unavailable();
 
         await Assert.ThrowsAsync<KohaFailedException>(() => RenewAsync(gateway, "SILVER", 50m, "2027-06-29"));
 
-        Assert.Equal(["read", "charge"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge"], gateway.Calls);
     }
 
     [Fact]
@@ -208,7 +212,7 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
 
         Assert.Equal((MembershipPayment.NotConfirmed, RenewalStep.NextType), (result.Value!.Payment, result.Value.StoppedAt));
-        Assert.Equal(["read", "charge", "book"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "book"], gateway.Calls);
     }
 
     [Fact]
@@ -220,14 +224,14 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
         Assert.Equal((MembershipPayment.NotConfirmed, RenewalStep.Membership), (result.Value!.Payment, result.Value.StoppedAt));
-        Assert.Equal(["read", "charge", "update"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update"], gateway.Calls);
     }
 
     [Fact]
     public async Task Part_5_when_the_payment_fails_the_answer_is_200_stopped_at_payment()
     {
         var gateway = Gateway(Expiry, "GOLD");
-        gateway.Failures["pay"] = KohaFailure.Unavailable();
+        gateway.Accounts.Failures["pay"] = KohaFailure.Unavailable();
 
         var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
@@ -248,7 +252,7 @@ public sealed class RenewalUseCaseTests
 
         await Assert.ThrowsAsync<KohaFailedException>(() => RenewAsync(gateway, "FREE", 0m, "2027-06-29", [Gold, free]));
 
-        Assert.Equal(["read", "book"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "book"], gateway.Calls);
     }
 
     [Fact]
@@ -265,7 +269,7 @@ public sealed class RenewalUseCaseTests
 
         await Assert.ThrowsAsync<KohaFailedException>(() => RenewAsync(gateway, "FREE", 0m, "2027-06-29", [Gold, free]));
 
-        Assert.Equal(["read", "update"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "update"], gateway.Calls);
     }
 
     [Fact]
@@ -320,9 +324,12 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
 
         Assert.Equal(new RenewalResponse(new DateOnly(2027, 12, 11), null, null, 50m, MembershipPayment.Recorded, null), result.Value);
-        Assert.Equal(["read", "charge", "update", "remove", "pay", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "remove", "add charge", "pay", "save fee"], gateway.Calls);
         Assert.Equal(new MembershipUpdate("SILVER", new DateOnly(2027, 12, 11), LibraryCalendars.Today), gateway.Updated!.Value.Update);
         Assert.Equal([77], gateway.RemovedAttributes);
+        Assert.Equal([("ACCOUNT_RENEW", 50m, null), ("DEPOSIT", 30m, null)], gateway.Accounts.Added);
+        Assert.Equal(80m, gateway.Accounts.WrittenAmount);
+        Assert.Equal([FakePatronAccountGateway.FirstAddedCharge, FakePatronAccountGateway.FirstAddedCharge + 1], gateway.Accounts.PaidChargeIds);
     }
 
     [Fact]
@@ -336,8 +343,8 @@ public sealed class RenewalUseCaseTests
 
         var result = await RenewAsync(gateway, "GOLD", 0m, "2027-06-29", [free]);
 
-        Assert.Equal(new RenewalResponse(new DateOnly(2027, 12, 11), null, null, 0m, MembershipPayment.None, null), result.Value);
-        Assert.Equal(["read", "update", "remove", "save fee"], gateway.Calls);
+        Assert.Equal(new RenewalResponse(new DateOnly(2027, 12, 11), null, null, 0m, MembershipPayment.Recorded, null), result.Value);
+        Assert.Equal(["read", "deposits", "taken", "update", "remove", "add charge", "pay", "save fee"], gateway.Calls);
     }
 
     [Fact]
@@ -349,7 +356,7 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
         Assert.Equal(new RenewalResponse(new DateOnly(2027, 12, 11), null, null, 100m, MembershipPayment.NotConfirmed, RenewalStep.Termination), result.Value);
-        Assert.Equal(["read", "charge", "update", "remove"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "remove"], gateway.Calls);
     }
 
     [Fact]
@@ -361,14 +368,19 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
         Assert.Equal(RenewalStep.Membership, result.Value!.StoppedAt);
-        Assert.Equal(["read", "charge", "update"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update"], gateway.Calls);
     }
 
-    private static FakeMembershipGateway Terminated(DateOnly expiryDate) =>
-        new()
+    /// <summary>A terminated patron whose whole deposit has left the account.</summary>
+    private static FakeMembershipGateway Terminated(DateOnly expiryDate)
+    {
+        var gateway = new FakeMembershipGateway
         {
             Read = FakeMembershipGateway.Membership(expiryDate, "GOLD", terminationId: 77)
         };
+        gateway.Accounts.HoldDeposit(0m);
+        return gateway;
+    }
 
     [Fact]
     public async Task Brief_038_step_13_a_finished_renewal_is_announced_with_its_fee_and_expiration_date()
@@ -398,7 +410,7 @@ public sealed class RenewalUseCaseTests
     public async Task Brief_038_step_13_a_renewal_that_stopped_half_way_sends_no_notice()
     {
         var gateway = Gateway(Expiry, "GOLD");
-        gateway.Failures["pay"] = KohaFailure.Unavailable();
+        gateway.Accounts.Failures["pay"] = KohaFailure.Unavailable();
         var notices = new RecordingPatronNoticeGateway();
 
         await RenewAsync(gateway, "GOLD", 100m, "2027-06-29", notices: notices);
@@ -413,7 +425,7 @@ public sealed class RenewalUseCaseTests
 
         await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
-        Assert.Equal(["read", "charge", "update", "pay", "remove", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "pay", "remove", "save fee"], gateway.Calls);
         Assert.Equal([501], gateway.RemovedAttributes);
         Assert.Equal(new PaidFee("GOLD", 100m), gateway.SavedFee);
     }
@@ -425,7 +437,7 @@ public sealed class RenewalUseCaseTests
 
         await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
 
-        Assert.Equal(["read", "charge", "book", "update", "pay", "remove", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "book", "update", "pay", "add charge", "take", "remove", "save fee"], gateway.Calls);
         Assert.Equal(new PaidFee("SILVER", 50m), gateway.SavedFee);
     }
 
@@ -452,7 +464,7 @@ public sealed class RenewalUseCaseTests
 
         await RenewAsync(gateway, "FREE", 0m, "2027-06-29", [free]);
 
-        Assert.Equal(["read", "update", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "update", "save fee"], gateway.Calls);
         Assert.Equal(new PaidFee("FREE", 0m), gateway.SavedFee);
     }
 
@@ -463,10 +475,11 @@ public sealed class RenewalUseCaseTests
         {
             Read = FakeMembershipGateway.Membership(Expiry, terminationId: 77, paidFee: new StoredPaidFee(501, new PaidFee("GOLD", 100m)))
         };
+        gateway.Accounts.HoldDeposit(0m);
 
         await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
 
-        Assert.Equal(["read", "charge", "update", "remove", "pay", "remove", "save fee"], gateway.Calls);
+        Assert.Equal(["read", "deposits", "taken", "add charge", "update", "remove", "add charge", "pay", "remove", "save fee"], gateway.Calls);
         Assert.Equal([77, 501], gateway.RemovedAttributes);
         Assert.Equal(new PaidFee("SILVER", 50m), gateway.SavedFee);
     }
@@ -492,15 +505,94 @@ public sealed class RenewalUseCaseTests
     [InlineData("book")]
     [InlineData("update")]
     [InlineData("pay")]
+    [InlineData("take")]
     public async Task Rule_11_and_part_5_a_renewal_that_stopped_half_way_leaves_the_fee_paid_unchanged(string failed)
     {
         var gateway = Gateway(Expiry, "GOLD", paidFee: new StoredPaidFee(501, new PaidFee("GOLD", 100m)));
         gateway.Failures[failed] = KohaFailure.Unavailable();
+        gateway.Accounts.Failures[failed] = KohaFailure.Unavailable();
 
         await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
 
         Assert.Empty(gateway.RemovedAttributes);
         Assert.Null(gateway.SavedFee);
+    }
+
+    /// <summary>The patron holds 50, and SILVER has a deposit of 30.</summary>
+    [Fact]
+    public async Task Brief_060_rules_3_and_4_a_renewal_to_a_lower_deposit_hands_the_difference_back_last()
+    {
+        var gateway = Gateway(Expiry, "GOLD");
+
+        await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
+
+        Assert.Equal([("ACCOUNT_RENEW", 50m, null), ("DEPOSIT_OUT", 20m, null)], gateway.Accounts.Added);
+        Assert.Equal(50m, gateway.Accounts.WrittenAmount);
+        Assert.Equal([FakePatronAccountGateway.FirstAddedCharge], gateway.Accounts.PaidChargeIds);
+        Assert.Equal(20m, gateway.Accounts.Taken!.Value.Amount);
+        Assert.Equal([FakePatronAccountGateway.FirstAddedCharge + 1], gateway.Accounts.Taken.Value.ChargeIds);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_4_without_a_fee_a_lower_deposit_is_handed_back_and_no_payment_is_recorded()
+    {
+        var free = Silver with
+        {
+            EnrolmentFee = 0m
+        };
+        var gateway = Gateway(new DateOnly(2026, 12, 1), "GOLD");
+
+        var result = await RenewAsync(gateway, "SILVER", 0m, "2026-12-01", [Gold, free]);
+
+        Assert.Equal((MembershipPayment.None, null), (result.Value!.Payment, result.Value.StoppedAt));
+        Assert.Equal(["read", "deposits", "taken", "update", "add charge", "take", "save fee"], gateway.Calls);
+    }
+
+    /// <summary>The deposit was raised to 50 after the patron paid 30, so the renewal with the same type collects 20 (decision 4).</summary>
+    [Fact]
+    public async Task Brief_060_decision_4_the_difference_uses_the_deposit_held_and_not_the_deposit_of_the_current_type()
+    {
+        var gateway = Gateway(Expiry, "GOLD");
+        gateway.Accounts.HoldDeposit(30m);
+
+        var options = await ListAsync(gateway);
+        var fromTheType = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29", depositDifference: 0m);
+        var fromTheLedger = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29", depositDifference: 20m);
+
+        Assert.Equal([20m, 50m, 0m, -30m], options.Value!.Options.Select(option => option.DepositDifference));
+        Assert.Same(MembershipErrorDefinitions.Changed, fromTheType.Error!.Definition);
+        Assert.True(fromTheLedger.IsSuccess);
+        Assert.Equal([("ACCOUNT_RENEW", 100m, null), ("DEPOSIT", 20m, null)], gateway.Accounts.Added);
+        Assert.Equal(120m, gateway.Accounts.WrittenAmount);
+    }
+
+    /// <summary>Another type is booked, so these cases also show that the deposit is refused before every other conflict.</summary>
+    [Theory]
+    [InlineData("DEPOSIT_OUT", "deposits.unfinished")]
+    [InlineData("DONATION", "deposits.unfinished")]
+    [InlineData("DEPOSIT_KEPT", "deposits.unfinished")]
+    [InlineData("DEPOSIT", "deposits.unpaid")]
+    public async Task Brief_060_part_3_an_unfinished_or_unpaid_deposit_is_refused_without_a_write(string owedDebitType, string code)
+    {
+        var gateway = Gateway(Expiry, "GOLD", SilverBooking);
+        gateway.Accounts.DepositCharges = [FakePatronAccountGateway.ChargeOf(owedDebitType, 20m, 20m)];
+
+        var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
+
+        Assert.Equal(code, result.Error!.Definition.Code);
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_6_a_terminated_patron_with_a_deposit_held_cannot_rejoin_yet()
+    {
+        var gateway = Terminated(Expiry);
+        gateway.Accounts.HoldDeposit(50m);
+
+        var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
+
+        Assert.Same(DepositErrorDefinitions.Unfinished, result.Error!.Definition);
+        Assert.Equal(0, gateway.Writes);
     }
 
     private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null, StoredPaidFee? paidFee = null) =>
@@ -510,7 +602,10 @@ public sealed class RenewalUseCaseTests
         };
 
     private static Task<ApplicationResult<RenewalOptionsResponse>> ListAsync(FakeMembershipGateway gateway) =>
-        new ListRenewalOptionsUseCase(new MembershipReader(new FakeListPatronCategoriesGateway(All), gateway), LibraryCalendars.On())
+        new ListRenewalOptionsUseCase(
+                new MembershipReader(new FakeListPatronCategoriesGateway(All), gateway),
+                new DepositReader(gateway.Accounts),
+                LibraryCalendars.On())
             .ExecuteAsync(new MembershipOptionsRequest("42"), TestContext.Current.CancellationToken);
 
     private static Task<ApplicationResult<RenewalResponse>> RenewAsync(
@@ -519,12 +614,21 @@ public sealed class RenewalUseCaseTests
         decimal amount,
         string expiryDate,
         PatronCategory[]? types = null,
-        RecordingPatronNoticeGateway? notices = null) =>
+        RecordingPatronNoticeGateway? notices = null,
+        decimal? depositDifference = null) =>
         new RenewMembershipUseCase(
                 new MembershipReader(new FakeListPatronCategoriesGateway(types ?? All), gateway),
                 gateway,
+                gateway.Accounts,
+                new DepositReader(gateway.Accounts),
+                new MembershipSettlement(gateway.Accounts, new DepositWithdrawal(gateway.Accounts)),
                 new PaidFeeSaving(gateway),
                 notices ?? new RecordingPatronNoticeGateway(),
                 LibraryCalendars.On())
-            .ExecuteAsync(new ChangeMembershipRequest("42", patronTypeId, amount, expiryDate), TestContext.Current.CancellationToken);
+            .ExecuteAsync(
+                new ChangeMembershipRequest("42", patronTypeId, amount, depositDifference ?? DepositDifference(gateway, types ?? All, patronTypeId), expiryDate),
+                TestContext.Current.CancellationToken);
+
+    private static decimal DepositDifference(FakeMembershipGateway gateway, PatronCategory[] types, string patronTypeId) =>
+        (types.FirstOrDefault(type => type.Code == patronTypeId)?.DepositOrZero ?? 0) - gateway.Accounts.DepositCharges.Sum(charge => charge.Amount - charge.Owed);
 }

@@ -10,8 +10,8 @@ namespace Minioasis.Application.Memberships.Responses;
 /// <c>null</c> when the type is the current one; today when it changes at once; otherwise the day it is booked from.
 /// </param>
 /// <param name="DepositDifference">
-/// The type's deposit minus the deposit of the current type, or the type's whole deposit for a terminated patron
-/// (brief 030, rule 9).
+/// The type's deposit minus the deposit held, which is 0 for a terminated patron (brief 060, rule 1; brief 030, rule
+/// 9).
 /// </param>
 public sealed record RenewalOptionResponse(
     string PatronTypeId,

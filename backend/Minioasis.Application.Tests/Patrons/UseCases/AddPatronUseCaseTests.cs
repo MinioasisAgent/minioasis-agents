@@ -8,7 +8,9 @@ using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.UseCases;
@@ -18,10 +20,14 @@ public sealed class AddPatronUseCaseTests
     private static readonly PatronCategory FreeType = new("M3", "3-book patron", 0m, IsStaff: false, MembershipMonths: 12);
     private static readonly PatronCategory PaidType = new("M5", "5-book patron", 30m, IsStaff: false, MembershipMonths: 12);
     private static readonly PatronCategory MonthlyType = new("M1", "Monthly patron", 0m, IsStaff: false, MembershipMonths: 1);
+    private static readonly PatronCategory DepositType = new("M8", "8-book patron", 30m, IsStaff: false, MembershipMonths: 12, Deposit: 50);
     private static readonly PatronCategory StaffType = new("STAFF", "Staff", 0m, IsStaff: true, MembershipMonths: 12);
 
-    private FakeListPatronCategoriesGateway categories = new(FreeType, PaidType, MonthlyType, StaffType);
+    private FakeListPatronCategoriesGateway categories = new(FreeType, PaidType, MonthlyType, DepositType, StaffType);
     private FakeAddPatronGateway patrons = new(Added(42, "1043", "Mei Ling", "Tan"));
+
+    /// <summary>The account of the new patron, which holds the charge of 30.00 that Koha creates for the type M5.</summary>
+    private readonly FakePatronAccountGateway accounts = new() { OwedCharges = [FakePatronAccountGateway.ChargeOf("ACCOUNT", 30m, 30m, id: 7)] };
 
     [Fact]
     public async Task Behavior_01_adds_a_patron_of_a_type_without_a_fee_and_answers_with_the_patron()
@@ -29,7 +35,7 @@ public sealed class AddPatronUseCaseTests
         var result = await ExecuteAsync(PatronRequests.Valid());
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 0m, EnrolmentFeePayment.None, 0m), result.Value);
+        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 0m, EnrolmentFeePayment.None, 0m, null), result.Value);
         Assert.Equal(["add"], patrons.Calls);
         Assert.Equal("Mei Ling", patrons.LastPatron!.Details.FirstName);
         Assert.Equal("900101011234", patrons.LastPatron.Details.IdNumber);
@@ -92,6 +98,7 @@ public sealed class AddPatronUseCaseTests
         Assert.Equal(EnrolmentFeePayment.None, result.Value!.EnrolmentFeePayment);
         Assert.Equal(0m, result.Value.EnrolmentFee);
         Assert.DoesNotContain("payment", patrons.Calls);
+        Assert.Empty(accounts.Calls);
     }
 
     [Fact]
@@ -105,6 +112,7 @@ public sealed class AddPatronUseCaseTests
         Assert.Equal(["add", "payment"], patrons.Calls);
         Assert.Equal(42, patrons.PaymentPatronId!.Value);
         Assert.Equal(30m, patrons.PaymentAmount);
+        Assert.Equal([7], patrons.PaidChargeIds);
     }
 
     [Fact]
@@ -115,8 +123,55 @@ public sealed class AddPatronUseCaseTests
         var result = await ExecuteAsync(WithPatronType("M5"));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 30m, EnrolmentFeePayment.NotConfirmed, 0m), result.Value);
+        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 30m, EnrolmentFeePayment.NotConfirmed, 0m, MoneyStep.Payment), result.Value);
         Assert.Equal(["add", "payment"], patrons.Calls);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_2_the_deposit_is_charged_and_one_payment_names_it_and_the_fee()
+    {
+        var calls = new List<string>();
+        patrons = new FakeAddPatronGateway(Added(42, "1043", "Mei Ling", "Tan"), log: calls);
+        var account = AccountWithDeposit(calls);
+
+        var result = await ExecuteAsync(WithPatronType("M8"), account);
+
+        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 30m, EnrolmentFeePayment.Recorded, 50m, null), result.Value);
+        Assert.Equal(["add", "add charge", "owed", "payment"], calls);
+        Assert.Equal([("DEPOSIT", 50m, null)], account.Added);
+        Assert.Equal(80m, patrons.PaymentAmount);
+        Assert.Equal([7, 8], patrons.PaidChargeIds);
+    }
+
+    [Fact]
+    public async Task Brief_060_rule_2_a_deposit_without_a_fee_is_charged_and_paid()
+    {
+        categories = new FakeListPatronCategoriesGateway(DepositType with
+        {
+            EnrolmentFee = 0m
+        });
+        var account = new FakePatronAccountGateway { OwedCharges = [FakePatronAccountGateway.ChargeOf("DEPOSIT", 50m, 50m, id: 8)] };
+
+        var result = await ExecuteAsync(WithPatronType("M8"), account);
+
+        Assert.Equal((EnrolmentFeePayment.Recorded, null), (result.Value!.EnrolmentFeePayment, result.Value.StoppedAt));
+        Assert.Equal((50m, 8), (patrons.PaymentAmount, Assert.Single(patrons.PaidChargeIds!)));
+    }
+
+    [Theory]
+    [InlineData("add charge", MoneyStep.Deposit)]
+    [InlineData("owed", MoneyStep.Payment)]
+    public async Task Brief_060_part_5_after_a_failure_the_patron_is_added_the_answer_names_the_step_and_nothing_more_is_written(
+        string failed,
+        MoneyStep stoppedAt)
+    {
+        var account = AccountWithDeposit();
+        account.Failures[failed] = KohaFailure.Unavailable();
+
+        var result = await ExecuteAsync(WithPatronType("M8"), account);
+
+        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 30m, EnrolmentFeePayment.NotConfirmed, 50m, stoppedAt), result.Value);
+        Assert.Equal(["add"], patrons.Calls);
     }
 
     [Fact]
@@ -205,8 +260,14 @@ public sealed class AddPatronUseCaseTests
         Assert.Equal(ApplicationErrorCategory.Conflict, result.Error.Definition.Category);
     }
 
-    private Task<ApplicationResult<AddPatronResponse>> ExecuteAsync(AddPatronRequest request) =>
-        new AddPatronUseCase(categories, patrons, LibraryCalendars.On()).ExecuteAsync(request, TestContext.Current.CancellationToken);
+    private static FakePatronAccountGateway AccountWithDeposit(List<string>? log = null) =>
+        new(log)
+        {
+            OwedCharges = [FakePatronAccountGateway.ChargeOf("ACCOUNT", 30m, 30m, id: 7), FakePatronAccountGateway.ChargeOf("DEPOSIT", 50m, 50m, id: 8)],
+        };
+
+    private Task<ApplicationResult<AddPatronResponse>> ExecuteAsync(AddPatronRequest request, FakePatronAccountGateway? account = null) =>
+        new AddPatronUseCase(categories, patrons, account ?? accounts, LibraryCalendars.On()).ExecuteAsync(request, TestContext.Current.CancellationToken);
 
     private void AssertNoKohaCall()
     {
