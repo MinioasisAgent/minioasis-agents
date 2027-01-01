@@ -90,9 +90,8 @@ public sealed class KohaMoneyLogRowTests
         Assert.Null(Read(KohaMoneyLog.Charge(1, type, note: "'DEPOSIT'")));
     }
 
-    public static TheoryData<string?> Unreadable =>
+    public static TheoryData<string> Unreadable =>
     [
-        null,
         "",
         "biblio",
         "$VAR1 = {};",
@@ -115,7 +114,7 @@ public sealed class KohaMoneyLogRowTests
 
     [Theory]
     [MemberData(nameof(Unreadable))]
-    public void Rule_7_a_text_that_cannot_be_read_is_reported_and_not_passed_over(string? info)
+    public void Rule_7_a_text_that_cannot_be_read_is_reported_and_not_passed_over(string info)
     {
         Assert.False(KohaMoneyLogRow.TryRead(Json(KohaMoneyLog.Row(1, info)), out var entry));
         Assert.Null(entry);
@@ -128,6 +127,7 @@ public sealed class KohaMoneyLogRowTests
     [InlineData("object", "0")]
     [InlineData("object", "\"5523\"")]
     [InlineData("info", "5")]
+    [InlineData("info", null)]
     public void Rule_7_a_row_without_a_time_a_patron_number_or_a_text_cannot_be_read(string field, string? json)
     {
         var row = KohaMoneyLog.Charge(1, "DEPOSIT");
