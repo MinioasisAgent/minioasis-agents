@@ -21,7 +21,8 @@ internal sealed class TelegramDatabaseSetup(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        for (var failures = 0; ; failures++)
+        string? lastFailure = null;
+        while (true)
         {
             try
             {
@@ -32,9 +33,11 @@ internal sealed class TelegramDatabaseSetup(
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
-                // Only the first failure is logged, because MariaDB can stay away for hours.
-                if (failures == 0)
+                // MariaDB can stay away for hours, so the same failure is logged once. A different one is logged again:
+                // a wrong password shows up only after MariaDB can be reached.
+                if (exception.Message != lastFailure)
                 {
+                    lastFailure = exception.Message;
                     logger.LogError(
                         exception,
                         "The database of the Telegram links is not available. The backend tries again every 5 seconds, and the Telegram bot starts when the database answers.");

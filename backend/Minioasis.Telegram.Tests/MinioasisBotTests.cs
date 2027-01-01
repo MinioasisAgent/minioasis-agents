@@ -391,17 +391,24 @@ public sealed class MinioasisBotTests : IAsyncLifetime
         await chats.AddAsync(10, 77, Now, CancellationToken.None);
         koha.Patrons.Add(FakeKoha.Patron(77, "415", "0124444333"));
         koha.Loans[77] = [FakeKoha.Loan(1, "Dune", At(Today.AddDays(1)))];
+        PatronNotice[] checkedIn = [new PatronNotice.CheckedIn(Patron(77), null, "Dune")];
+
+        // The chat uses each path once before the removal, so that a bot that remembers the link fails the test.
+        await SendAsync(10, "/due");
+        await bot.SendNoticesAsync(checkedIn, CancellationToken.None);
         await bot.SendRemindersAsync(Today, CancellationToken.None);
-        Assert.Single(telegram.TextsTo(10));
+        var before = telegram.TextsTo(10);
+        Assert.Equal(3, before.Count);
+        Assert.DoesNotContain(MinioasisBot.MemberNotFound, before);
 
         await chats.RemoveAsync(10, CancellationToken.None);
         await bot.SendRemindersAsync(Today, CancellationToken.None);
-        await bot.SendNoticesAsync([new PatronNotice.CheckedIn(Patron(77), null, "Dune")], CancellationToken.None);
-        Assert.Single(telegram.TextsTo(10));
+        await bot.SendNoticesAsync(checkedIn, CancellationToken.None);
+        Assert.Equal(before, telegram.TextsTo(10));
         await SendAsync(10, "/due");
         await SendAsync(10, "reg#0415#0124444333");
 
-        Assert.Equal([MinioasisBot.MemberNotFound, MinioasisBot.RegistrationSuccessful], telegram.TextsTo(10).Skip(1));
+        Assert.Equal([.. before, MinioasisBot.MemberNotFound, MinioasisBot.RegistrationSuccessful], telegram.TextsTo(10));
     }
 
     [Fact]
