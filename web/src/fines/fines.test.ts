@@ -3,10 +3,13 @@ import { noAnswer, type Failure } from "@/api/failure";
 import { PaymentIcon, WaiverIcon } from "@/components/ColourIcons";
 import { notLoaded } from "@/lib/load";
 import { dash } from "@/patrons/display";
-import type { Charge, PatronFines } from "./answers";
+import type { Charge, Credit, PatronFines } from "./answers";
 import {
   chargeRows,
-  checkWaiverReason,
+  checkCorrectionAmount,
+  checkReason,
+  correctionQuestion,
+  correctionsOffered,
   creditRows,
   depositDueLine,
   depositHeldLine,
@@ -15,6 +18,7 @@ import {
   finesTabLabel,
   finishOffered,
   notReturnedPart,
+  offeredCorrection,
   owesNotice,
   paidAfterReturnLine,
   payableAmount,
@@ -27,6 +31,8 @@ import {
   unfinishedDepositWarning,
   waiverOffered,
   waiverQuestion,
+  type CorrectionsOffered,
+  type EntryCorrection,
   type FinesState,
 } from "./fines";
 
@@ -70,6 +76,16 @@ const charge: Charge = {
     checkinDate: "2026-12-11T10:15:00+08:00",
   },
   note: null,
+  correctable: false,
+};
+
+const credit: Credit = {
+  id: "80",
+  date: "2026-12-11T10:20:00+08:00",
+  kind: "payment",
+  amount: 30,
+  reason: null,
+  correctable: 30,
 };
 
 const problem = (status: number, code: string): Failure => ({
@@ -351,7 +367,7 @@ describe("the dialogs (steps 3 and 5)", () => {
   });
 
   test.each(["", "   "])("the reason %j is still to be typed", (text) => {
-    expect(checkWaiverReason(text)).toEqual({
+    expect(checkReason(text)).toEqual({
       reason: undefined,
       line: "Type the reason.",
       tooLong: false,
@@ -361,15 +377,15 @@ describe("the dialogs (steps 3 and 5)", () => {
   test("a reason of 1 to 200 characters is sent without the spaces around it", () => {
     const longest = "a".repeat(200);
 
-    expect(checkWaiverReason(" x ")).toEqual({ reason: "x", tooLong: false });
-    expect(checkWaiverReason(` ${longest} `)).toEqual({
+    expect(checkReason(" x ")).toEqual({ reason: "x", tooLong: false });
+    expect(checkReason(` ${longest} `)).toEqual({
       reason: longest,
       tooLong: false,
     });
   });
 
   test("a reason above 200 characters is too long", () => {
-    expect(checkWaiverReason("a".repeat(201))).toEqual({
+    expect(checkReason("a".repeat(201))).toEqual({
       reason: undefined,
       line: "Type at most 200 characters.",
       tooLong: true,
@@ -476,6 +492,7 @@ describe("the tables (steps 8 and 9)", () => {
       {
         id: "71",
         date: "2026-12-11 10:15",
+        kind: "overdue",
         charge: "Overdue fine",
         book: { link: "/titles/233", text: "The Little Prince (MO-0001)" },
         title: "The Little Prince",
@@ -487,6 +504,7 @@ describe("the tables (steps 8 and 9)", () => {
         owed: "2.50",
         owedAmount: 2.5,
         waivable: true,
+        correction: undefined,
       },
     ]);
   });
@@ -595,6 +613,8 @@ describe("the tables (steps 8 and 9)", () => {
     ["deposit_handed_back", "Deposit handed back"],
     ["donation", "Donation"],
     ["deposit_kept", "Deposit kept"],
+    ["payment_reversed", "Payment reversed"],
+    ["waiver_reversed", "Waiver reversed"],
     ["other", "Other charge"],
   ] as const)("the kind %s is shown as %s", (kind, label) => {
     expect(chargeRows([{ ...charge, kind }])[0]?.charge).toBe(label);
@@ -623,8 +643,16 @@ describe("the tables (steps 8 and 9)", () => {
     expect(notes).toEqual([calculation, "Books were torn.", dash]);
   });
 
-  test("the credits of the deposit have their own kinds (brief 060, step 4)", () => {
-    const kinds = (["from_deposit", "opening_deposit"] as const).map(
+  test("the credits of the deposit have their own kinds (brief 060, step 4, and brief 061, part 3)", () => {
+    const kinds = (
+      [
+        "from_deposit",
+        "opening_deposit",
+        "hand_back_reversed",
+        "donation_reversed",
+        "deposit_kept_reversed",
+      ] as const
+    ).map(
       (kind) =>
         creditRows([
           {
@@ -633,6 +661,7 @@ describe("the tables (steps 8 and 9)", () => {
             kind,
             amount: 50,
             reason: null,
+            correctable: 0,
           },
         ])[0]?.kind,
     );
@@ -640,6 +669,9 @@ describe("the tables (steps 8 and 9)", () => {
     expect(kinds).toEqual([
       "Taken from the deposit",
       "Deposit held at opening",
+      "Hand-back reversed",
+      "Donation reversed",
+      "Kept deposit reversed",
     ]);
   });
 
@@ -652,6 +684,7 @@ describe("the tables (steps 8 and 9)", () => {
           kind: "payment",
           amount: 5,
           reason: null,
+          correctable: 5,
         },
         {
           id: "81",
@@ -659,6 +692,7 @@ describe("the tables (steps 8 and 9)", () => {
           kind: "waiver",
           amount: 1,
           reason: "Checked in on time.",
+          correctable: 0,
         },
         {
           id: "83",
@@ -666,6 +700,7 @@ describe("the tables (steps 8 and 9)", () => {
           kind: "waiver",
           amount: 3,
           reason: null,
+          correctable: 3,
         },
         {
           id: "82",
@@ -673,6 +708,7 @@ describe("the tables (steps 8 and 9)", () => {
           kind: "other",
           amount: 2,
           reason: null,
+          correctable: 0,
         },
       ]),
     ).toEqual([
@@ -683,6 +719,12 @@ describe("the tables (steps 8 and 9)", () => {
         icon: PaymentIcon,
         amount: "5.00",
         reason: dash,
+        correction: {
+          id: "80",
+          kind: "payment",
+          correctable: 5,
+          waitsForCredit: false,
+        },
       },
       {
         id: "81",
@@ -691,6 +733,7 @@ describe("the tables (steps 8 and 9)", () => {
         icon: WaiverIcon,
         amount: "1.00",
         reason: "Checked in on time.",
+        correction: undefined,
       },
       {
         id: "83",
@@ -699,6 +742,12 @@ describe("the tables (steps 8 and 9)", () => {
         icon: WaiverIcon,
         amount: "3.00",
         reason: dash,
+        correction: {
+          id: "83",
+          kind: "waiver",
+          correctable: 3,
+          waitsForCredit: false,
+        },
       },
       {
         id: "82",
@@ -707,6 +756,7 @@ describe("the tables (steps 8 and 9)", () => {
         icon: undefined,
         amount: "2.00",
         reason: dash,
+        correction: undefined,
       },
     ]);
   });
@@ -738,5 +788,208 @@ describe("fines of books not yet returned (brief 037, part 2)", () => {
     expect(owesNotice(loaded({ owed: 0, payable: 0 }))).toBeUndefined();
     expect(owesNotice(notLoaded)).toBeUndefined();
     expect(owesNotice(failed)).toBeUndefined();
+  });
+});
+
+describe("corrections (brief 061, part 2, steps 6 to 9)", () => {
+  const depositKinds = [
+    "deposit_handed_back",
+    "donation",
+    "deposit_kept",
+  ] as const;
+  const entry = (
+    kind: EntryCorrection["kind"],
+    waitsForCredit = false,
+  ): EntryCorrection => ({ id: "71", kind, correctable: 20, waitsForCredit });
+  const entries = [
+    entry("payment"),
+    entry("waiver"),
+    entry("deposit_collected"),
+    ...depositKinds.map((kind) => entry(kind)),
+    ...depositKinds.map((kind) => entry(kind, true)),
+  ];
+  const unfinished = { held: 70, unfinished: true };
+
+  test("only the entries that the backend calls correctable can be corrected", () => {
+    const correctable = (kind: Charge["kind"]) =>
+      chargeRows([{ ...charge, kind, correctable: true }])[0]?.correction?.kind;
+    for (const kind of ["deposit_collected", ...depositKinds] as const) {
+      expect(correctable(kind)).toBe(kind);
+      expect(
+        chargeRows([{ ...charge, kind, correctable: false }])[0]?.correction,
+      ).toBeUndefined();
+    }
+    expect(creditRows([{ ...credit, correctable: 0 }])[0]?.correction).toBe(
+      undefined,
+    );
+    expect(
+      creditRows([{ ...credit, correctable: 12.5 }])[0]?.correction,
+    ).toEqual({
+      id: "80",
+      kind: "payment",
+      correctable: 12.5,
+      waitsForCredit: false,
+    });
+  });
+
+  test("an entry waits for its credit while its whole amount is owed, and a deposit that is not paid does not", () => {
+    const waits = (kind: Charge["kind"], owed: number) =>
+      chargeRows([{ ...charge, kind, amount: 20, owed, correctable: true }])[0]
+        ?.correction?.waitsForCredit;
+
+    for (const kind of depositKinds) {
+      expect(waits(kind, 20)).toBe(true);
+      expect(waits(kind, 5)).toBe(false);
+      expect(waits(kind, 0)).toBe(false);
+    }
+    expect(waits("deposit_collected", 20)).toBe(false);
+  });
+
+  test.each<[string, FinesState, boolean, boolean, CorrectionsOffered]>([
+    ["nothing stands in the way", loaded(), false, false, "all"],
+    ["the amounts are not known, as Waive", notLoaded, false, false, "all"],
+    [
+      "credit is not applied",
+      loaded({ unappliedCredit: 3 }),
+      false,
+      false,
+      "payments and waivers",
+    ],
+    [
+      "Finish is offered",
+      withDeposit(unfinished),
+      false,
+      false,
+      "waiting for credit",
+    ],
+    ["Finish runs", withDeposit(unfinished), false, true, "none"],
+    [
+      "a movement is unfinished and the amounts load again, so that Finish is hidden",
+      {
+        state: "loading",
+        data: { ...fines, deposit: { ...fines.deposit, ...unfinished } },
+      },
+      false,
+      false,
+      "none",
+    ],
+    ["a failure was less than a minute ago", loaded(), true, false, "none"],
+    [
+      "a failure was less than a minute ago, with credit that is not applied",
+      loaded({ unappliedCredit: 3 }),
+      true,
+      false,
+      "none",
+    ],
+    [
+      "a failure was less than a minute ago, with an unfinished movement",
+      withDeposit(unfinished),
+      true,
+      false,
+      "none",
+    ],
+  ])(
+    "when %s, the right entries show Correct (step 6)",
+    (_, state, held, finishing, offered) => {
+      expect(correctionsOffered(state, held, finishing)).toBe(offered);
+    },
+  );
+
+  test.each<[CorrectionsOffered, EntryCorrection[]]>([
+    ["all", entries],
+    ["payments and waivers", entries.slice(0, 2)],
+    ["waiting for credit", entries.slice(-3)],
+    ["none", []],
+  ])("the offer %s shows Correct on its entries only", (offered, shown) => {
+    expect(
+      entries.filter((each) => offeredCorrection(each, offered) === each),
+    ).toEqual(shown);
+    expect(offeredCorrection(undefined, offered)).toBeUndefined();
+  });
+
+  test.each([
+    [
+      "payment",
+      "Use this when the money was not received, or when you give it back. Mei Ling Tan will owe the amount again.",
+    ],
+    ["waiver", "Mei Ling Tan will owe 20.00 again."],
+    [
+      "deposit_collected",
+      "Use this when the deposit was recorded by mistake. Mei Ling Tan will no longer owe it.",
+    ],
+    ["deposit_handed_back", "Use this when the money was not handed back."],
+    ["donation", "Use this when the entry is wrong."],
+    ["deposit_kept", "Use this when the entry is wrong."],
+  ] as const)(
+    "the dialog of the kind %s has its own text (step 7)",
+    (kind, question) => {
+      expect(correctionQuestion(entry(kind), "Mei Ling Tan")).toEqual({
+        title: "Correct entry 71",
+        question,
+      });
+    },
+  );
+
+  test("a patron without a name is named at the start of a sentence", () => {
+    expect(
+      correctionQuestion(entry("waiver"), payerName(null, null)).question,
+    ).toBe("The patron will owe 20.00 again.");
+  });
+
+  test.each([
+    ["30.00", 30],
+    ["30", 30],
+    ["0.01", 0.01],
+    [" 12.5 ", 12.5],
+  ])("the amount %j of 30.00 can be corrected (step 7)", (text, amount) => {
+    expect(checkCorrectionAmount(text, 30)).toEqual({
+      amount,
+      line: undefined,
+    });
+  });
+
+  test.each(["", "0", "0.00", "-1", "30.01", "1.005", "abc"])(
+    "the amount %j of 30.00 cannot be corrected (step 7)",
+    (text) => {
+      expect(checkCorrectionAmount(text, 30)).toEqual({
+        amount: undefined,
+        line: "Type an amount from 0.01 to 30.00.",
+      });
+    },
+  );
+
+  test("the amount is compared in cents, without floating-point error", () => {
+    expect(checkCorrectionAmount("0.30", 0.1 + 0.2).amount).toBe(0.3);
+    expect(checkCorrectionAmount("1.15", 1.15).amount).toBe(1.15);
+    expect(checkCorrectionAmount("1.16", 1.15).amount).toBeUndefined();
+  });
+
+  test("a reversed payment and a reversed waiver can be waived, and only the dialog of the payment warns about a deposit (step 9)", () => {
+    const question = (kind: Charge["kind"]) => {
+      const [row] = chargeRows([
+        { ...charge, kind, itemId: null, title: null },
+      ]);
+      expect(row?.waivable).toBe(true);
+      return row && waiverQuestion(row);
+    };
+
+    expect(question("payment_reversed")).toBe(
+      "Waive 2.50 for Payment reversed? The patron will not have to pay it. Do not waive it if the payment was for a deposit. Use Hand back or Terminate to give back a deposit.",
+    );
+    expect(question("waiver_reversed")).toBe(
+      "Waive 2.50 for Waiver reversed? The patron will not have to pay it.",
+    );
+  });
+
+  test("the note of a correcting entry shows in Note and in Reason (part 3)", () => {
+    const note = "Corrects entry 80: Recorded twice";
+
+    expect(
+      chargeRows([{ ...charge, kind: "payment_reversed", note }])[0]?.note,
+    ).toBe(note);
+    expect(
+      creditRows([{ ...credit, kind: "hand_back_reversed", reason: note }])[0]
+        ?.reason,
+    ).toBe(note);
   });
 });

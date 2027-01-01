@@ -76,6 +76,10 @@ const actions: FinesAction[] = [
   { kind: "waiver", amount: 2.5, chargeId: "71" },
   { kind: "settlement", difference: 20 },
   { kind: "settlement", difference: -20 },
+  {
+    kind: "correction",
+    entry: { id: "80", kind: "payment", correctable: 5, waitsForCredit: false },
+  },
   { kind: "completion" },
 ];
 

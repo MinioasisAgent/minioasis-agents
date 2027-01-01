@@ -8,6 +8,7 @@ import {
   CheckInIcon,
   HistoryIcon,
   HomeIcon,
+  MoneyIcon,
   PatronsIcon,
   PatronTypesIcon,
   ReadyForPickupIcon,
@@ -87,6 +88,12 @@ export function Sidebar() {
             <NavLink to="/history" className={entryClassName}>
               <HistoryIcon className="size-5" />
               History
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/money" className={entryClassName}>
+              <MoneyIcon className="size-5" />
+              Money
             </NavLink>
           </li>
         </ul>

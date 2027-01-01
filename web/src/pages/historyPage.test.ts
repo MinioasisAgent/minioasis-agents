@@ -26,7 +26,7 @@ const html = () =>
     ),
   );
 
-test("History is the last entry of the group Circulation (step 1)", () => {
+test("History follows Ready for pickup in the group Circulation, before Money (step 1, and brief 061, part 2)", () => {
   const sidebar = renderToStaticMarkup(
     createElement(MemoryRouter, null, createElement(Sidebar)),
   );
@@ -35,10 +35,10 @@ test("History is the last entry of the group Circulation (step 1)", () => {
   const history = sidebar.search(
     /<a\b[^>]*href="\/history"[^>]*>.*?History<\/a>/,
   );
-  const catalogue = sidebar.indexOf(">Catalogue<");
+  const money = sidebar.indexOf('href="/money"');
   expect(history).toBeGreaterThan(ready);
-  expect(history).toBeLessThan(catalogue);
-  expect(sidebar.slice(ready, catalogue).match(/<li\b/g) ?? []).toHaveLength(1);
+  expect(history).toBeLessThan(money);
+  expect(sidebar.slice(ready, money).match(/<li\b/g) ?? []).toHaveLength(2);
 });
 
 test("the page draws the filters and the table's headings at once (brief 034, steps 2 and 4, brief 035, steps 7 and 8, and brief 053, step 1)", () => {
