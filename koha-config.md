@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2027-01-01
+- **Last Updated:** 2027-01-02
 
 # Koha configuration
 
@@ -27,6 +27,7 @@ Search for each name at `/cgi-bin/koha/admin/preferences.pl`.
 - `ExtendedPatronAttributes` → Enable (default). Patron attributes hold the patron's ID and Minioasis's marks.
 - `RequirePaymentType` → Don't require (default). Minioasis records payments without a payment type.
 - `FeeOnChangePatronCategory` → Don't charge. Minioasis charges an upgrade itself.
+- `uppercasesurnames` → Don't (default). Koha's surname holds the whole English name, which Koha would otherwise turn into capital letters (brief 063).
 
 **Debt**
 
