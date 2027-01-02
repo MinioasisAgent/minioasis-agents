@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2027-01-01
+- **Last Updated:** 2027-01-02
 
 # Roadmap
 
@@ -69,6 +69,7 @@ The order below is a proposal. The maintainer decides it.
 | 060 | Record every deposit movement | `docs/briefs/060-record-deposits.md` | The maintainer's request of 2026-12-31 for a permanent ledger of patron money. Every deposit collected, handed back, kept, or donated gets its own entry in the patron's account in Koha. Built on 2026-12-31. A later brief adds the page "Money", with totals, the deposits held, and corrections by opposite entries. Both are built before the library opens. |
 | 061 | The page "Money", and corrections | `docs/briefs/061-money-and-corrections.md` | The maintainer's request of 2026-12-31. Staff see the cash received and handed back in any period and the deposits held on any date, and repair a wrong entry with an opposite entry. Approved on 2027-01-01. |
 | 062 | Telegram links in MariaDB, and the page "Telegram" | `docs/briefs/062-telegram-links.md` | The maintainer's request of 2027-01-01. The links between Telegram chats and patrons move from a SQLite file to a dedicated MariaDB, because the bot is long term. Staff list, search, and remove links on a new page, as in the old system. |
+| 063 | One English name for every patron | `docs/briefs/063-one-english-name.md` | The maintainer's request of 2027-01-02. One field, "English name", replaces the first name and the last name on every page. Patrons imported from the old system already have the whole name in one part. Build after brief 061. |
 
 ## Ideas not yet scheduled
 
