@@ -1,3 +1,4 @@
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Requests;
@@ -13,10 +14,11 @@ using System.Globalization;
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
-/// Lists one page of a patron's payments, waivers, and other credits in Koha's order, each with its kind, and each
-/// waiver with its reason (brief 022, step 9, and rule 8).
+/// Lists one page of a patron's payments, waivers, and other credits in Koha's order, each with its kind, the
+/// reason of a waiver or the note of a correction (brief 022, step 9, and rule 8), and what can still be corrected of it
+/// (brief 061, rule 1).
 /// </summary>
-public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
+public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts, DepositReader deposits)
     : IUseCase<ListPatronCreditsRequest, CreditPageResponse>
 {
     public async Task<ApplicationResult<CreditPageResponse>> ExecuteAsync(
@@ -41,6 +43,8 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
 
         var credits = await accounts.ListCreditsAsync(patronId, page, cancellationToken);
 
+        // A correction of a credit on this page is a charge anywhere in the account.
+        var deposit = await deposits.ReadAsync(patronId, cancellationToken);
         return ApplicationResult<CreditPageResponse>.Success(new CreditPageResponse(
             credits.Total,
             [
@@ -49,7 +53,8 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
                     credit.Date,
                     FinesRules.CreditKind(credit.CreditType),
                     FinesRules.Round(credit.Amount),
-                    FinesRules.WaiverReason(credit))),
+                    FinesRules.CreditReason(credit),
+                    CorrectionRules.Correctable(credit, deposit))),
             ]));
     }
 

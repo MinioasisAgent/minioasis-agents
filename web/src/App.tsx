@@ -12,6 +12,7 @@ import { CatalogueListsPage } from "@/pages/CatalogueListsPage";
 import { EditTitlePage } from "@/pages/EditTitlePage";
 import { HistoryPage } from "@/pages/HistoryPage";
 import { HomePage } from "@/pages/HomePage";
+import { MoneyPage } from "@/pages/MoneyPage";
 import { PatronPage } from "@/pages/PatronPage";
 import { PatronsPage } from "@/pages/PatronsPage";
 import { PatronTypesPage } from "@/pages/PatronTypesPage";
@@ -37,6 +38,7 @@ export const pageRoutes = (
     <Route path="returns" element={<ReturnBooksPage />} />
     <Route path="ready-for-pickup" element={<ReadyForPickupPage />} />
     <Route path="history" element={<HistoryPage />} />
+    <Route path="money" element={<MoneyPage />} />
     <Route path="titles" element={<TitlesPage />} />
     <Route path="titles/new" element={<AddTitlePage />} />
     <Route path="titles/:id" element={<TitlePage />} />

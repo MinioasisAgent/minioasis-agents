@@ -74,17 +74,17 @@ public sealed class FineEndpointsTests
                   { "id": "153", "date": "2026-12-11T10:08:42+08:00", "kind": "overdue", "itemId": "232",
                     "titleId": "233", "title": "The Little Prince", "barcode": "MO-0001", "amount": 1.5, "owed": 1.5,
                     "stillOnLoan": true,
-                    "loan": { "checkoutDate": "2026-11-20T09:00:00+08:00", "dueDate": "2026-12-04T23:59:00+08:00", "checkinDate": null }, "note": null },
+                    "loan": { "checkoutDate": "2026-11-20T09:00:00+08:00", "dueDate": "2026-12-04T23:59:00+08:00", "checkinDate": null }, "note": null, "correctable": false },
                   { "id": "154", "date": "2026-12-11T10:09:00+08:00", "kind": "processing", "itemId": "300",
                     "titleId": "301", "title": "Le Petit Prince", "barcode": "MO-0002", "amount": 2, "owed": 0,
                     "stillOnLoan": false,
-                    "loan": { "checkoutDate": "2026-11-01T09:00:00+08:00", "dueDate": "2026-11-15T23:59:00+08:00", "checkinDate": "2026-11-14T16:00:00+08:00" }, "note": null },
+                    "loan": { "checkoutDate": "2026-11-01T09:00:00+08:00", "dueDate": "2026-11-15T23:59:00+08:00", "checkinDate": "2026-11-14T16:00:00+08:00" }, "note": null, "correctable": false },
                   { "id": "155", "date": "2026-12-01T08:00:00+08:00", "kind": "enrolment", "itemId": null,
                     "titleId": null, "title": null, "barcode": null, "amount": 10, "owed": 0,
-                    "stillOnLoan": false, "loan": null, "note": null },
+                    "stillOnLoan": false, "loan": null, "note": null, "correctable": false },
                   { "id": "156", "date": "2026-12-01T08:00:00+08:00", "kind": "deposit_kept", "itemId": null,
                     "titleId": null, "title": null, "barcode": null, "amount": 50, "owed": 0,
-                    "stillOnLoan": false, "loan": null, "note": "Damaged a book" }] }
+                    "stillOnLoan": false, "loan": null, "note": "Damaged a book", "correctable": true }] }
                 """),
             body), body?.ToJsonString());
         Assert.Equal((2, 10), (koha.LastPage!.Number, koha.LastPage.Size));
@@ -249,8 +249,8 @@ public sealed class FineEndpointsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
                 { "total": 2, "credits": [
-                  { "id": "171", "date": "2026-12-29T10:09:30+08:00", "kind": "waiver", "amount": 1.25, "reason": "Checked in on time." },
-                  { "id": "170", "date": "2026-12-11T10:09:30+08:00", "kind": "payment", "amount": 5, "reason": null }] }
+                  { "id": "171", "date": "2026-12-29T10:09:30+08:00", "kind": "waiver", "amount": 1.25, "reason": "Checked in on time.", "correctable": 1.25 },
+                  { "id": "170", "date": "2026-12-11T10:09:30+08:00", "kind": "payment", "amount": 5, "reason": null, "correctable": 5 }] }
                 """),
             body), body?.ToJsonString());
     }

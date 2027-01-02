@@ -8,20 +8,14 @@ import {
   type RefObject,
 } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
-import {
-  ChargesIcon,
-  PaymentIcon,
-  WaiverIcon,
-  type ColourIcon,
-} from "@/components/ColourIcons";
-import { SectionHeading } from "@/components/IconHeading";
+import { ChargesIcon, PaymentIcon, WaiverIcon } from "@/components/ColourIcons";
 import { IconText } from "@/components/IconText";
 import { ConfirmByTyping } from "@/components/ConfirmByTyping";
 import { FailureAlert } from "@/components/FailureAlert";
 import { RequiredMark } from "@/components/FormParts";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
-import { PagingLine } from "@/components/PagingLine";
+import { PagedSection } from "@/components/PagedSection";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -36,7 +30,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
-import { shownData } from "@/lib/load";
 import { useHolds } from "@/lib/holds";
 import { useLoad, usePagedLoad } from "@/lib/useLoad";
 import { useWindowPageSize } from "@/lib/useWindowPageSize";
@@ -51,7 +44,10 @@ import {
   buttonsHiddenLine,
   chargeRows,
   chargesTotalLine,
-  checkWaiverReason,
+  checkCorrectionAmount,
+  checkReason,
+  correctionQuestion,
+  correctionsOffered,
   creditRows,
   creditsTotalLine,
   depositDueLine,
@@ -62,6 +58,7 @@ import {
   finishOffered,
   formatAmount,
   notReturnedPart,
+  offeredCorrection,
   paidAfterReturnLine,
   payableAmount,
   paymentQuestion,
@@ -74,8 +71,11 @@ import {
   waiverQuestion,
   type ChargeRow,
   type ConfirmedAction,
+  type CorrectionsOffered,
+  type EntryCorrection,
   type FinesAnswerView,
   type FinesState,
+  type TypedInput,
 } from "./fines";
 
 /**
@@ -201,13 +201,14 @@ export function finesSummaryRows(fines: FinesState): [string, ReactNode][] {
   ];
 }
 
-/** The height of a row of "Charges", with the small button "Waive" (32px), the cell's 6px above and below, and the row's line. */
+/** The height of a row of "Charges", with the small button "Waive" or "Correct" (32px), the cell's 6px above and below, and the row's line. */
 const chargeRowHeight = 32 + 2 * 6 + 1;
 
 /**
- * The Fines tab (brief 022, part 2, steps 3 to 13, and brief 060, part 2,
- * steps 2 to 4). `payer` is the name in the dialogs "Take payment", "Collect
- * deposit", and "Hand back deposit". `terminated` is undefined until the
+ * The Fines tab (brief 022, part 2, steps 3 to 13, brief 060, part 2, steps 2
+ * to 4, and brief 061, part 2, steps 6 to 9). `payer` is the name in the
+ * dialogs "Take payment", "Collect deposit", "Hand back deposit", and "Correct
+ * entry". `terminated` is undefined until the
  * patron's record has arrived.
  */
 export function FinesTab({
@@ -239,6 +240,7 @@ export function FinesTab({
 
   const payable = payableAmount(fines, held);
   const waivable = waiverOffered(fines, held);
+  const corrections = correctionsOffered(fines, held, state.finishing);
   const warning = unappliedCreditWarning(fines);
   const summary = finesSummary(fines);
   const afterReturn = paidAfterReturnLine(fines);
@@ -247,15 +249,14 @@ export function FinesTab({
   const depositDue = depositDueLine(fines, terminated);
   const difference = settlementDifference(fines, held, terminated);
 
-  /** `reason` is the trimmed reason of a waiver; the other actions have none. */
-  async function confirm(reason: string) {
+  async function confirm(typed: TypedInput) {
     if (runningNow.current || confirming === undefined) {
       return;
     }
     runningNow.current = true;
     setRunning(true);
     const { action } = confirming;
-    const outcome = await sendConfirmedAction(patronId, action, reason);
+    const outcome = await sendConfirmedAction(patronId, action, typed);
     runningNow.current = false;
     setRunning(false);
     setConfirming(undefined);
@@ -267,6 +268,13 @@ export function FinesTab({
       action: { kind: "waiver", amount: row.owedAmount, chargeId: row.id },
       title: "Waive charge",
       question: waiverQuestion(row),
+    });
+  }
+
+  function askToCorrect(entry: EntryCorrection) {
+    setConfirming({
+      action: { kind: "correction", entry },
+      ...correctionQuestion(entry, payer),
     });
   }
 
@@ -369,20 +377,24 @@ export function FinesTab({
         listArea={listArea}
         waivable={waivable}
         onWaive={askToWaive}
+        corrections={corrections}
+        onCorrect={askToCorrect}
       />
       <CreditsSection
         key={`credits-${tablesKey}`}
         patronId={patronId}
         pageSize={pageSize}
+        corrections={corrections}
+        onCorrect={askToCorrect}
       />
 
       {confirming !== undefined && (
         <ConfirmDialog
           title={confirming.title}
           question={confirming.question}
-          kind={confirming.action.kind}
+          action={confirming.action}
           running={running}
-          onConfirm={(reason) => void confirm(reason)}
+          onConfirm={(typed) => void confirm(typed)}
           onCancel={() => {
             if (!runningNow.current) {
               setConfirming(undefined);
@@ -423,33 +435,42 @@ function AnswerPanel({ answer }: { answer: FinesAnswerView }) {
   }
 }
 
+/** What a dialog says while its request runs (FE-007). */
+const runningLines: Record<ConfirmedAction["kind"], string> = {
+  payment: "Recording…",
+  waiver: "Waiving…",
+  settlement: "Recording…",
+  correction: "Correcting…",
+};
+
 /**
- * The dialogs "Take payment" and "Waive charge" (steps 3 and 5), and
- * "Collect deposit" and "Hand back deposit" (brief 060, part 2, step 2).
- * Staff give the reason of a waiver and confirm it by typing "confirm" (brief
- * 014, part 2, step 7); the others keep the plain question. `onConfirm` gets
- * the trimmed reason, which is empty for the others. While the request runs,
- * the dialog says what is happening, cannot be closed, and ignores a further
- * press (FE-007).
+ * The dialogs "Take payment" and "Waive charge" (steps 3 and 5), "Collect
+ * deposit" and "Hand back deposit" (brief 060, part 2, step 2), and "Correct
+ * entry" (brief 061, part 2, step 7). Staff give the reason of a waiver or a
+ * correction and confirm it by typing "confirm" (brief 014, part 2, step 7);
+ * the others keep the plain question. `onConfirm` gets what staff typed. While
+ * the request runs, the dialog says what is happening, cannot be closed, and
+ * ignores a further press (FE-007).
  */
 export function ConfirmDialog({
   title,
   question,
-  kind,
+  action,
   running,
   onConfirm,
   onCancel,
 }: {
   title: string;
   question: string;
-  kind: ConfirmedAction["kind"];
+  action: ConfirmedAction;
   running: boolean;
-  onConfirm: (reason: string) => void;
+  onConfirm: (typed: TypedInput) => void;
   onCancel: () => void;
 }) {
+  const { kind } = action;
   const status = (
     <p role="status" className="text-small text-muted-foreground">
-      {running ? (kind === "waiver" ? "Waiving…" : "Recording…") : ""}
+      {running ? runningLines[kind] : ""}
     </p>
   );
   return (
@@ -469,8 +490,18 @@ export function ConfirmDialog({
           </DialogTitle>
           <DialogDescription>{question}</DialogDescription>
         </DialogHeader>
-        {kind === "waiver" ? (
-          <WaiverForm running={running} status={status} onWaive={onConfirm} />
+        {kind === "waiver" || kind === "correction" ? (
+          <ReasonForm
+            actionLabel={kind === "waiver" ? "Waive" : "Correct"}
+            amountLeft={
+              kind === "correction" && action.entry.kind === "payment"
+                ? action.entry.correctable
+                : undefined
+            }
+            running={running}
+            status={status}
+            onConfirm={onConfirm}
+          />
         ) : (
           <DialogFooter className="items-center">
             {status}
@@ -479,7 +510,7 @@ export function ConfirmDialog({
             </Button>
             <Button
               onClick={() => {
-                onConfirm("");
+                onConfirm({ reason: "" });
               }}
             >
               {kind === "payment" ? "Record payment" : "Record"}
@@ -492,63 +523,115 @@ export function ConfirmDialog({
 }
 
 /**
- * The fields and the buttons of the dialog "Waive charge" (step 5). The
- * dialog draws them anew each time it opens, so "Reason" starts empty.
+ * The fields and the buttons of the dialogs "Waive charge" (step 5) and
+ * "Correct entry" (brief 061, part 2, step 7). The dialog draws them anew each
+ * time it opens, so "Reason" starts empty. `amountLeft` is the part of a
+ * payment that is not yet corrected, at which the field "Amount" starts;
+ * without it, there is no such field.
  */
-function WaiverForm({
+function ReasonForm({
+  actionLabel,
+  amountLeft,
   running,
   status,
-  onWaive,
+  onConfirm,
 }: {
+  actionLabel: string;
+  amountLeft: number | undefined;
   running: boolean;
   status: ReactNode;
-  onWaive: (reason: string) => void;
+  onConfirm: (typed: TypedInput) => void;
 }) {
-  const fieldId = useId();
-  const lineId = `${fieldId}-line`;
-  const [text, setText] = useState("");
-  const { reason, line, tooLong } = checkWaiverReason(text);
+  const reasonId = useId();
+  const reasonLineId = `${reasonId}-line`;
+  const amountId = useId();
+  const amountLineId = `${amountId}-line`;
+  const [reasonText, setReasonText] = useState("");
+  const [amountText, setAmountText] = useState(
+    amountLeft === undefined ? "" : formatAmount(amountLeft),
+  );
+  const { reason, line: reasonLine, tooLong } = checkReason(reasonText);
+  const { amount, line: amountLine } =
+    amountLeft === undefined
+      ? { amount: undefined, line: undefined }
+      : checkCorrectionAmount(amountText, amountLeft);
+  const blockingLines = [
+    ...(amountLine === undefined ? [] : [amountLineId]),
+    ...(reasonLine === undefined ? [] : [reasonLineId]),
+  ];
 
   return (
     <ConfirmByTyping
-      actionLabel="Waive"
+      actionLabel={actionLabel}
       cancelDisabled={running}
       status={status}
-      blockedBy={line === undefined ? undefined : lineId}
+      blockedBy={
+        blockingLines.length === 0 ? undefined : blockingLines.join(" ")
+      }
       onConfirm={() => {
         if (reason !== undefined) {
-          onWaive(reason);
+          onConfirm({ reason, amount });
         }
       }}
     >
+      {amountLeft !== undefined && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={amountId}>
+            Amount
+            <RequiredMark />
+          </Label>
+          <Input
+            id={amountId}
+            type="number"
+            inputMode="decimal"
+            step="any"
+            className="max-w-40"
+            aria-required
+            aria-invalid={amountLine !== undefined}
+            aria-describedby={
+              amountLine === undefined ? undefined : amountLineId
+            }
+            readOnly={running}
+            value={amountText}
+            onChange={(event) => {
+              setAmountText(event.target.value);
+            }}
+          />
+          {amountLine !== undefined && (
+            <p id={amountLineId} className="text-small text-destructive">
+              {amountLine}
+            </p>
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={fieldId}>
+        <Label htmlFor={reasonId}>
           Reason
           <RequiredMark />
         </Label>
         <Input
-          id={fieldId}
+          id={reasonId}
           type="text"
           autoComplete="off"
           aria-required
           aria-invalid={tooLong}
-          aria-describedby={line === undefined ? undefined : lineId}
+          aria-describedby={reasonLine === undefined ? undefined : reasonLineId}
           readOnly={running}
-          value={text}
+          value={reasonText}
           onChange={(event) => {
-            setText(event.target.value);
+            setReasonText(event.target.value);
           }}
         />
-        {line !== undefined && (
+        {reasonLine !== undefined && (
           <p
-            id={lineId}
+            id={reasonLineId}
             className={
               tooLong
                 ? "text-small text-destructive"
                 : "text-small text-muted-foreground"
             }
           >
-            {line}
+            {reasonLine}
           </p>
         )}
       </div>
@@ -556,71 +639,48 @@ function WaiverForm({
   );
 }
 
-/** One page of a table of the tab, with its rows as staff see them. */
-interface RowsPage<Row> {
-  total: number;
-  rows: Row[];
-}
-
-/**
- * A paged table of the tab with its heading, its total, its paging line, and,
- * in place of the table, the line for an empty list or the failure with "Try
- * again" (steps 8, 9, 11, and 12).
- */
-function PagedSection<Row>({
-  icon,
-  heading,
-  totalLine,
-  emptyLine,
-  paged,
-  listArea,
-  table,
+/** The button "Correct" of an entry, or nothing when the entry does not show it at the moment (brief 061, part 2, step 6). */
+function CorrectButton({
+  entry,
+  offered,
+  onCorrect,
 }: {
-  icon: ColourIcon;
-  heading: string;
-  totalLine: (total: number) => string;
-  emptyLine: string;
-  paged: ReturnType<typeof usePagedLoad<RowsPage<Row>>>;
-  listArea?: RefObject<HTMLDivElement | null>;
-  table: (rows: Row[], busy: boolean) => ReactNode;
+  entry: EntryCorrection | undefined;
+  offered: CorrectionsOffered;
+  onCorrect: (entry: EntryCorrection) => void;
 }) {
-  const headingId = useId();
-  const { state } = paged;
-  const list = shownData(state);
-
-  let content: ReactNode;
-  if (state.state === "failed") {
-    content = <LoadFailure failure={state.failure} onTryAgain={paged.reload} />;
-  } else if (list !== undefined && list.total === 0) {
-    content = <p className="text-body">{emptyLine}</p>;
-  } else {
-    content = (
-      <div className="flex flex-col gap-4">
-        {table(list?.rows ?? [], state.state === "loading")}
-        {list !== undefined && (
-          <PagingLine
-            list={{ ...list, rowCount: list.rows.length }}
-            onPage={paged.setPage}
-          />
-        )}
-      </div>
-    );
-  }
-
+  const correction = offeredCorrection(entry, offered);
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <SectionHeading id={headingId} icon={icon}>
-        {heading}
-      </SectionHeading>
-      <p className="text-body text-muted-foreground tabular-nums">
-        {list !== undefined ? totalLine(list.total) : ""}
-      </p>
-      <div ref={listArea}>{content}</div>
-    </section>
+    correction !== undefined && (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          onCorrect(correction);
+        }}
+      >
+        Correct
+      </Button>
+    )
   );
 }
 
+/** The column "No.", Koha's number of the entry, which is the first of both tables (brief 061, part 2, step 6). */
+const numberColumn: TableColumn = {
+  key: "number",
+  header: "No.",
+  className: "text-right",
+};
+
+/**
+ * The last column of "Charges" stays in sight while the table scrolls
+ * sideways: a book and the note of a correcting entry together make the table
+ * wider than the window, and "Waive" and "Correct" would be out of it.
+ */
+const actionColumnClassName = "sticky right-0 z-10 bg-card";
+
 const chargeColumns: TableColumn[] = [
+  numberColumn,
   { key: "date", header: "Date" },
   { key: "charge", header: "Charge" },
   { key: "book", header: "Book" },
@@ -630,12 +690,13 @@ const chargeColumns: TableColumn[] = [
   { key: "checkedIn", header: "Checked in" },
   { key: "amount", header: "Amount", className: "text-right" },
   { key: "owed", header: "Owed", className: "text-right" },
-  { key: "action", header: "" },
+  { key: "action", header: "", className: actionColumnClassName },
 ];
 
 /**
  * "Charges" (steps 5 and 8). `waivable` says whether "Waive" shows at all, and
- * `ChargeRow.waivable` which charges have it.
+ * `ChargeRow.waivable` which charges have it. `corrections` says which entries
+ * show "Correct" at the moment (brief 061, part 2, step 6).
  */
 function ChargesSection({
   patronId,
@@ -643,12 +704,16 @@ function ChargesSection({
   listArea,
   waivable,
   onWaive,
+  corrections,
+  onCorrect,
 }: {
   patronId: string;
   pageSize: number | undefined;
   listArea: RefObject<HTMLDivElement | null>;
   waivable: boolean;
   onWaive: (row: ChargeRow) => void;
+  corrections: CorrectionsOffered;
+  onCorrect: (entry: EntryCorrection) => void;
 }) {
   const load = useCallback(
     async (page: number, size: number, signal: AbortSignal) => {
@@ -684,6 +749,9 @@ function ChargesSection({
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.id}>
+                <TableCell className="text-right tabular-nums">
+                  {row.id}
+                </TableCell>
                 <TableCell className="tabular-nums">{row.date}</TableCell>
                 <TableCell>{row.charge}</TableCell>
                 <TableCell>
@@ -699,18 +767,25 @@ function ChargesSection({
                 <TableCell className="text-right tabular-nums">
                   {row.owed}
                 </TableCell>
-                <TableCell>
-                  {waivable && row.waivable && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        onWaive(row);
-                      }}
-                    >
-                      Waive
-                    </Button>
-                  )}
+                <TableCell className={actionColumnClassName}>
+                  <span className="flex gap-2">
+                    {waivable && row.waivable && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          onWaive(row);
+                        }}
+                      >
+                        Waive
+                      </Button>
+                    )}
+                    <CorrectButton
+                      entry={row.correction}
+                      offered={corrections}
+                      onCorrect={onCorrect}
+                    />
+                  </span>
                 </TableCell>
               </TableRow>
             ))}
@@ -722,19 +797,25 @@ function ChargesSection({
 }
 
 const creditColumns: TableColumn[] = [
+  numberColumn,
   { key: "date", header: "Date" },
   { key: "kind", header: "Kind" },
   { key: "amount", header: "Amount", className: "text-right" },
   { key: "reason", header: "Reason" },
+  { key: "action", header: "" },
 ];
 
-/** "Payments and waivers" (step 9). */
+/** "Payments and waivers" (step 9, and brief 061, part 2, step 6). */
 function CreditsSection({
   patronId,
   pageSize,
+  corrections,
+  onCorrect,
 }: {
   patronId: string;
   pageSize: number | undefined;
+  corrections: CorrectionsOffered;
+  onCorrect: (entry: EntryCorrection) => void;
 }) {
   const load = useCallback(
     async (page: number, size: number, signal: AbortSignal) => {
@@ -769,6 +850,9 @@ function CreditsSection({
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.id}>
+                <TableCell className="text-right tabular-nums">
+                  {row.id}
+                </TableCell>
                 <TableCell className="tabular-nums">{row.date}</TableCell>
                 <TableCell>
                   <IconText icon={row.icon} text={row.kind} />
@@ -777,6 +861,13 @@ function CreditsSection({
                   {row.amount}
                 </TableCell>
                 <TableCell>{row.reason}</TableCell>
+                <TableCell>
+                  <CorrectButton
+                    entry={row.correction}
+                    offered={corrections}
+                    onCorrect={onCorrect}
+                  />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

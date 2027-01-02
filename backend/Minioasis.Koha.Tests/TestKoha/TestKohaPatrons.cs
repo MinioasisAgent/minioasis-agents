@@ -9,8 +9,10 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <summary>
 /// The patrons that one check creates on the test Koha, and the handwritten calls that read and remove them
 /// (TS-013). The paths and fields come from the official contract: getPatron, listPatrons, getPatronAccount,
-/// addPatronCredit, and deletePatron. Koha refuses to delete a patron who owes money, so the clean-up first pays
-/// what is still owed. The application never makes the clean-up calls.
+/// listPatronDebits, listPatronCredits, addPatronDebit, addPatronCredit, and deletePatron. Koha refuses to delete a patron
+/// who owes money, so the clean-up first pays what is still owed. It then hands back the deposit that is left, because
+/// the log of Koha keeps the entries, and the page "Money" would show the deposit of a deleted patron for ever (brief
+/// 061). The application never makes the clean-up calls.
 /// </summary>
 internal sealed class TestKohaPatrons(HttpClient client) : IAsyncDisposable
 {
@@ -80,7 +82,7 @@ internal sealed class TestKohaPatrons(HttpClient client) : IAsyncDisposable
     }
 
     /// <summary>
-    /// Pays what the patron still owes, then deletes the patron. A patron that is already gone is skipped. Returns
+    /// Pays what the patron still owes, hands back the deposit, and deletes the patron. A patron that is already gone is skipped. Returns
     /// the failure, or <c>null</c>.
     /// </summary>
     private async Task<string?> RemoveAsync(int patronId)
@@ -92,16 +94,19 @@ internal sealed class TestKohaPatrons(HttpClient client) : IAsyncDisposable
                 return null;
             }
 
-            var balance = (await account.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None))
-                .GetProperty("balance")
+            // Koha also refuses a patron whose unapplied credit is as large as what is owed (26.11, 2027-01-01), so the
+            // owed charges decide and not the balance.
+            var owed = (await account.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None))
+                .GetProperty("outstanding_debits")
+                .GetProperty("total")
                 .GetDecimal();
-            if (balance > 0)
+            if (owed > 0)
             {
                 using var payment = await client.PostAsJsonAsync(
                     $"patrons/{patronId}/account/credits",
                     new
                     {
-                        amount = balance,
+                        amount = owed,
                         credit_type = "PAYMENT",
                         library_id = TestKohaHost.LibraryId
                     },
@@ -109,9 +114,50 @@ internal sealed class TestKohaPatrons(HttpClient client) : IAsyncDisposable
             }
         }
 
+        await HandBackDepositAsync(patronId);
         using var deleted = await client.DeleteAsync($"patrons/{patronId}", CancellationToken.None);
         return deleted.StatusCode == HttpStatusCode.NoContent
             ? null
             : $"test patron {patronId}: Koha answered {(int)deleted.StatusCode}";
+    }
+
+    /// <summary>Brings every <c>DEPOSIT</c> minus every <c>FROM_DEPOSIT</c> of the patron to 0, as a hand-back does.</summary>
+    private async Task HandBackDepositAsync(int patronId)
+    {
+        var held = await SumAsync(patronId, "debits", "DEPOSIT") - await SumAsync(patronId, "credits", "FROM_DEPOSIT");
+        if (held <= 0m)
+        {
+            return;
+        }
+
+        using var charge = await client.PostAsJsonAsync(
+            $"patrons/{patronId}/account/debits",
+            new
+            {
+                type = "DEPOSIT_OUT",
+                amount = held,
+                library_id = TestKohaHost.LibraryId
+            },
+            CancellationToken.None);
+        var handedBack = (await charge.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None)).GetProperty("account_line_id").GetInt32();
+        using var credit = await client.PostAsJsonAsync(
+            $"patrons/{patronId}/account/credits",
+            new
+            {
+                credit_type = "FROM_DEPOSIT",
+                amount = held,
+                account_lines_ids = new[] { handedBack },
+                library_id = TestKohaHost.LibraryId
+            },
+            CancellationToken.None);
+    }
+
+    private async Task<decimal> SumAsync(int patronId, string list, string type)
+    {
+        using var response = await client.GetAsync($"patrons/{patronId}/account/{list}?_per_page=-1", CancellationToken.None);
+        var lines = await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
+        return lines.EnumerateArray()
+            .Where(line => line.GetProperty("type").GetString() == type)
+            .Sum(line => Math.Abs(line.GetProperty("amount").GetDecimal()));
     }
 }

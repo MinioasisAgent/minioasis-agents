@@ -30,9 +30,6 @@ public sealed class WaiveChargeUseCase(
     DepositReader deposits,
     IPatronNoticeGateway notices) : IUseCase<WaiveChargeRequest, FinesRecordedResponse>
 {
-    /// <summary>The most characters of a reason after trimming (brief 022, decision 13).</summary>
-    private const int MaxReasonLength = 200;
-
     public async Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(
         WaiveChargeRequest request,
         CancellationToken cancellationToken)
@@ -47,7 +44,7 @@ public sealed class WaiveChargeUseCase(
             return Failure(FineErrorDefinitions.InvalidIdentifier);
         }
 
-        if (request.Reason?.Trim() is not { Length: >= 1 and <= MaxReasonLength } reason)
+        if (FinesRules.TypedReason(request.Reason) is not { } reason)
         {
             return Failure(RequestErrorDefinitions.InvalidRequest);
         }

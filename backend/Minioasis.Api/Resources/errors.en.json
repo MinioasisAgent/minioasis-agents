@@ -338,6 +338,14 @@
     "title": "Too many copies",
     "detail": "More than 50 copies match. Type more words of the title."
   },
+  "money.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "money.invalid_date_range": {
+    "title": "Invalid dates",
+    "detail": "The \"from\" date must not be after the \"to\" date."
+  },
   "not_found": {
     "title": "Not found",
     "detail": "The requested resource does not exist."
@@ -514,6 +522,18 @@
     "title": "Charge not found",
     "detail": "This patron has no such charge."
   },
+  "fines.credit_not_found": {
+    "title": "Entry not found",
+    "detail": "This patron has no such payment or waiver."
+  },
+  "fines.not_correctable": {
+    "title": "Cannot be corrected",
+    "detail": "This entry cannot be corrected, or it was corrected already."
+  },
+  "fines.correction_changed": {
+    "title": "Amount changed",
+    "detail": "{amount} of this entry can still be corrected. Check the entries."
+  },
   "fines.nothing_owed": {
     "title": "Nothing owed",
     "detail": "This patron has nothing to pay now. Fines of books not yet checked in are paid after they are checked in."
@@ -556,7 +576,7 @@
   },
   "deposits.cannot_finish": {
     "title": "Cannot be finished",
-    "detail": "The unfinished deposit entries are more than the deposit held. Tell the maintainer."
+    "detail": "The unfinished deposit entries are more than the deposit held. Press Correct on the entry that was recorded twice. If it has no Correct button, tell the maintainer."
   },
   "reservations.invalid_identifier": {
     "title": "Invalid identifier",

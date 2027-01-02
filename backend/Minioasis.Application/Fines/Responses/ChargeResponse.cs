@@ -7,8 +7,9 @@ namespace Minioasis.Application.Fines.Responses;
 /// <paramref name="StillOnLoan"/> says whether it is the fine of a book still on loan (brief 037, rule 2).
 /// <paramref name="TitleId"/> is the title of the charge's item, or <c>null</c> exactly when <paramref name="Title"/> is (brief 052, rule 1).
 /// <paramref name="Loan"/> is the loan that the charge comes from, or <c>null</c> (rule 9).
-/// <paramref name="Note"/> is the calculation of an upgrade fee or the broken rule of a kept deposit, or <c>null</c>
-/// (brief 060, part 3).
+/// <paramref name="Note"/> is the calculation of an upgrade fee, the broken rule of a kept deposit, or the note of a
+/// correcting charge, or <c>null</c> (brief 060, part 3; brief 061, rule 2).
+/// <paramref name="Correctable"/> says whether the charge can be corrected (brief 061, rule 1).
 /// </summary>
 public sealed record ChargeResponse(
     string Id,
@@ -22,4 +23,5 @@ public sealed record ChargeResponse(
     decimal Owed,
     bool StillOnLoan,
     ChargeLoan? Loan,
-    string? Note);
+    string? Note,
+    bool Correctable);

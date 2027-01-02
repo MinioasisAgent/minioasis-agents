@@ -2,6 +2,8 @@ using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
+using Minioasis.Application.Money.Abstractions;
+using Minioasis.Application.Money.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
@@ -17,12 +19,13 @@ namespace Minioasis.Application.Tests.Deposits.TestDoubles;
 
 /// <summary>
 /// One patron and the patron's account, kept in memory as Koha keeps them, so that a test can stop an action at any
-/// write and then run the next action on what Koha really holds (brief 060, part 5). A credit settles the charges that
-/// it names, in the order in which it names them, and what is left of it settles the other owed charges, as the test
-/// Koha showed (26.11, 2026-12-31).
+/// write and then run the next action on what Koha really holds (brief 060, part 5; brief 061, part 5). A credit settles
+/// the charges that it names, the oldest first whatever their order in the request (test Koha, 26.11, 2027-01-01), and
+/// what is left of it settles the other owed charges (test Koha, 26.11, 2026-12-31). A new charge does not use an older
+/// unapplied credit. The log holds every entry, also one that a failed write left behind.
 /// </summary>
 internal sealed class InMemoryKoha :
-    IPatronAccountGateway, IMembershipGateway, IGetPatronGateway, IPatronMarkGateway, IAddPatronGateway
+    IPatronAccountGateway, IMembershipGateway, IGetPatronGateway, IPatronMarkGateway, IAddPatronGateway, IMoneyGateway
 {
     /// <summary>The names of the writes that are not entries of the account; an entry has the name of its Koha type.</summary>
     public const string Patron = "patron", Membership = "membership", NextType = "NEXT_TYPE", Terminated = "TERMINATED", Rejoined = "delete TERMINATED";
@@ -72,11 +75,44 @@ internal sealed class InMemoryKoha :
     /// Records a charge without counting it in <see cref="Writes"/>: a fine of Koha's own jobs, or an entry that Koha
     /// records after the backend stopped waiting for it (brief 060, part 5).
     /// </summary>
-    public void Charge(string type, decimal amount) => debits.Add(new Debit(++lastId, type, amount, Note: null) { Owed = amount });
+    public int Charge(string type, decimal amount, string? note = null)
+    {
+        debits.Add(new Debit(++lastId, type, amount, note) { Owed = amount });
+        return lastId;
+    }
+
+    /// <summary>As <see cref="Charge"/>, for a credit, which settles the charges that it names and then the others.</summary>
+    public int RecordCredit(string type, decimal amount, IReadOnlyList<int> chargeIds, string? note = null)
+    {
+        var credit = new Credit(++lastId, type, amount, chargeIds, note) { Unapplied = amount };
+        credits.Add(credit);
+        Apply(credit);
+        return lastId;
+    }
 
     /// <summary>Gives the patron a deposit held of <paramref name="amount"/> that was collected before the test.</summary>
-    public void HoldDeposit(decimal amount) =>
+    public int HoldDeposit(decimal amount)
+    {
         debits.Add(new Debit(++lastId, "DEPOSIT", amount, Note: null) { Owed = 0m });
+        return lastId;
+    }
+
+    /// <summary>
+    /// Every entry of the account in Koha's order, such as <c>DEPOSIT 30.00 [Corrects entry 15: Wrong]</c>.
+    /// </summary>
+    public IReadOnlyList<string> Entries =>
+    [
+        .. debits.Select(debit => (debit.Id, debit.Type, debit.Amount, debit.Note))
+            .Concat(credits.Select(credit => (credit.Id, credit.Type, credit.Amount, credit.Note)))
+            .OrderBy(entry => entry.Id)
+            .Select(entry => FormattableString.Invariant($"{entry.Type} {entry.Amount:0.00}{(entry.Note is null ? "" : $" [{entry.Note}]")}")),
+    ];
+
+    /// <summary>The number of the newest entry of the type.</summary>
+    public int Newest(string type) =>
+        debits.Where(debit => debit.Type == type).Select(debit => debit.Id)
+            .Concat(credits.Where(credit => credit.Type == type).Select(credit => credit.Id))
+            .Max();
 
     /// <summary>What the maintainer does in Koha when a credit was stored but not applied: it settles the charges that it named.</summary>
     public void ApplyCredits() => credits.ForEach(Apply);
@@ -101,15 +137,17 @@ internal sealed class InMemoryKoha :
             ? Task.FromException<IReadOnlyList<AccountCharge>>(KohaFailure.Unavailable())
             : Charges(debit => debit.Owed > 0m);
 
-    public Task<IReadOnlyList<AccountCharge>> ListDepositChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
-        Charges(debit => debit.Type is "DEPOSIT" or "DEPOSIT_OUT" or "DONATION" or "DEPOSIT_KEPT");
+    public Task<IReadOnlyList<AccountCharge>> ListLedgerChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        Charges(debit => debit.Type is "DEPOSIT" or "DEPOSIT_OUT" or "DONATION" or "DEPOSIT_KEPT" or "PAYMENT_REVERSED" or "WAIVER_REVERSED");
 
-    public Task<IReadOnlyList<AccountCredit>> ListTakenFromDepositAsync(PatronId patronId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCredit>> ListLedgerCreditsAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AccountCredit>>(
         [
-            .. credits.Where(credit => credit.Type == "FROM_DEPOSIT")
-                .Select(credit => new AccountCredit(credit.Id, RecordedAt, credit.Type, credit.Amount, null)),
+            .. credits.Where(credit => credit.Type is "FROM_DEPOSIT" or "OUT_REVERSED" or "DONATION_REVERSED" or "KEPT_REVERSED").Select(ToAccountCredit),
         ]);
+
+    public Task<AccountCredit?> ReadCreditAsync(PatronId patronId, ChargeId creditId, CancellationToken cancellationToken) =>
+        Task.FromResult(credits.Where(credit => credit.Id == creditId.Value).Select(ToAccountCredit).SingleOrDefault());
 
     public async Task<AccountCharge?> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
         (await Charges(debit => debit.Id == chargeId.Value)).SingleOrDefault();
@@ -126,6 +164,12 @@ internal sealed class InMemoryKoha :
         return Task.CompletedTask;
     }
 
+    public Task CreditChargeAsync(PatronId patronId, string creditType, decimal amount, int chargeId, string note, CancellationToken cancellationToken)
+    {
+        WriteCredit(creditType, amount, [chargeId], note);
+        return Task.CompletedTask;
+    }
+
     public Task PayChargesAsync(PatronId patronId, decimal amount, IReadOnlyList<int> chargeIds, CancellationToken cancellationToken)
     {
         WriteCredit("PAYMENT", amount, chargeIds);
@@ -134,7 +178,7 @@ internal sealed class InMemoryKoha :
 
     public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, string reason, CancellationToken cancellationToken)
     {
-        WriteCredit("WRITEOFF", amount, [chargeId.Value]);
+        WriteCredit("WRITEOFF", amount, [chargeId.Value], reason);
         return Task.CompletedTask;
     }
 
@@ -230,11 +274,32 @@ internal sealed class InMemoryKoha :
         }
     }
 
-    public Task<ListedPage<AccountCharge>> ListChargesAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+    public async Task<ListedPage<AccountCharge>> ListChargesAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken)
+    {
+        var all = (await Charges(_ => true)).OrderByDescending(charge => charge.Owed).ThenByDescending(charge => charge.Id).ToList();
+        return new ListedPage<AccountCharge>(all.Count, [.. all.Skip((page.Number - 1) * page.Size).Take(page.Size)]);
+    }
 
     public Task<ListedPage<AccountCredit>> ListCreditsAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken) =>
+        Task.FromResult(new ListedPage<AccountCredit>(
+            credits.Count,
+            [.. credits.OrderByDescending(credit => credit.Id).Skip((page.Number - 1) * page.Size).Take(page.Size).Select(ToAccountCredit)]));
+
+    public Task<IReadOnlyList<LoggedMoneyEntry>> ReadEntriesAsync(DateTimeOffset? since, DateTimeOffset? before, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<LoggedMoneyEntry>>(
+        [
+            .. debits.Select(debit => (debit.Id, debit.Type, debit.Amount))
+                .Concat(credits.Select(credit => (credit.Id, credit.Type, credit.Amount)))
+                .Where(entry => MoneyEntryTypes.All.Contains(entry.Type))
+                .OrderBy(entry => entry.Id)
+                .Select(entry => new LoggedMoneyEntry(RecordedAt, entry.Type, entry.Amount, 42)),
+        ]);
+
+    public Task<IReadOnlyList<LoggedMoneyEntry>> ReadDepositMovementsAsync(DateTimeOffset? before, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
+
+    public Task<IReadOnlyList<MoneyPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MoneyPerson>>([]);
 
     public Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
@@ -251,12 +316,14 @@ internal sealed class InMemoryKoha :
                 debit.Id, RecordedAt, debit.Type, null, null, null, null, debit.Amount, debit.Owed, null, null, Note: debit.Note)),
         ]);
 
-    private void WriteCredit(string type, decimal amount, IReadOnlyList<int> chargeIds)
+    private static AccountCredit ToAccountCredit(Credit credit) => new(credit.Id, RecordedAt, credit.Type, credit.Amount, credit.Note);
+
+    private void WriteCredit(string type, decimal amount, IReadOnlyList<int> chargeIds, string? note = null)
     {
         var applied = Faults.GetValueOrDefault(type) != WriteFault.CreditNotApplied;
         Write(type, amount, () =>
         {
-            var credit = new Credit(++lastId, type, amount, chargeIds) { Unapplied = amount };
+            var credit = new Credit(++lastId, type, amount, chargeIds, note) { Unapplied = amount };
             credits.Add(credit);
             if (applied)
             {
@@ -266,7 +333,7 @@ internal sealed class InMemoryKoha :
     }
 
     private void Apply(Credit credit) =>
-        Apply(credit, credit.ChargeIds.Select(id => debits.Single(debit => debit.Id == id)).Concat(debits));
+        Apply(credit, credit.ChargeIds.Order().Select(id => debits.Single(debit => debit.Id == id)).Concat(debits));
 
     private static void Apply(Credit credit, IEnumerable<Debit> inOrder)
     {
@@ -307,7 +374,7 @@ internal sealed class InMemoryKoha :
         }
     }
 
-    private sealed record Credit(int Id, string Type, decimal Amount, IReadOnlyList<int> ChargeIds)
+    private sealed record Credit(int Id, string Type, decimal Amount, IReadOnlyList<int> ChargeIds, string? Note)
     {
         public decimal Unapplied
         {

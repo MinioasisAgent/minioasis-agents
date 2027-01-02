@@ -9,14 +9,15 @@ import { shownData, type Loaded } from "@/lib/load";
 import { dateOfDateTime, dateTimeText } from "@/lib/dateTime";
 import { titlePageLink, type LinkCell } from "@/lib/links";
 import { formatCount } from "@/lib/paging";
+import { scaledValue } from "@/patronTypes/patronTypes";
 import { dash, sumOfAmounts } from "@/patrons/display";
 import type { Charge, Credit, PatronFines } from "./answers";
 
 /**
- * What the patron's page shows about money (briefs 022, 037, and 060, part 2).
- * This is presentation only: the amounts, the order of the lists, which charges
- * are still on loan, and every check of a payment or a waiver are the
- * backend's.
+ * What the patron's page shows about money (briefs 022, 037, 060, and 061,
+ * part 2). This is presentation only: the amounts, the order of the lists,
+ * which charges are still on loan, which entries can be corrected, and every
+ * check of a payment, a waiver, or a correction are the backend's.
  */
 
 /** An amount with two decimal places and no currency sign. */
@@ -144,6 +145,34 @@ export function waiverOffered(state: FinesState, held: boolean): boolean {
   );
 }
 
+/** Which entries show "Correct" at the moment (`offeredCorrection`). */
+export type CorrectionsOffered =
+  "all" | "payments and waivers" | "waiting for credit" | "none";
+
+/**
+ * Which of the entries that can be corrected show "Correct" (brief 061, part
+ * 2, step 6). It is hidden whenever "Waive" is, with two exceptions: while
+ * the warning of step 13 shows, payments and waivers keep it, and while
+ * "Finish" is offered, the entries that wait for their credit keep it. While
+ * "Finish" runs, no entry has it, because both would add the missing credit.
+ */
+export function correctionsOffered(
+  state: FinesState,
+  held: boolean,
+  finishing: boolean,
+): CorrectionsOffered {
+  if (held || finishing) {
+    return "none";
+  }
+  if (unappliedCreditWarning(state) !== undefined) {
+    return "payments and waivers";
+  }
+  if (finishOffered(state, held)) {
+    return "waiting for credit";
+  }
+  return waiverOffered(state, held) ? "all" : "none";
+}
+
 /** The warning of step 13, or undefined when Koha has applied every credit. */
 export function unappliedCreditWarning(state: FinesState): string | undefined {
   const credit = shownData(state)?.unappliedCredit ?? 0;
@@ -253,6 +282,8 @@ export const finishingLine = "Finishing…";
 export const leaveWhileFinishingQuestion =
   "The deposit movement is still being finished. Leave this page?";
 
+const unnamedPatron = "the patron";
+
 /** "{first name} {last name}" for the dialogs of the Fines tab, or "the patron" when Koha holds neither. */
 export function payerName(
   firstName: string | null | undefined,
@@ -261,7 +292,7 @@ export function payerName(
   const name = [firstName, lastName]
     .filter((part) => part !== null && part !== undefined && part !== "")
     .join(" ");
-  return name === "" ? "the patron" : name;
+  return name === "" ? unnamedPatron : name;
 }
 
 /** The text of the dialog "Take payment" (brief 037, part 2, step 3). */
@@ -269,22 +300,84 @@ export function paymentQuestion(amount: number, name: string): string {
   return `Record a payment of ${formatAmount(amount)} from ${name}? This pays every charge below that is owed, except the fines of books not yet checked in.`;
 }
 
-/** The text of the dialog "Waive charge" (step 5). */
+/**
+ * The text of the dialog "Waive charge" (step 5). For a payment that was
+ * reversed, it also warns against waiving what the patron owes for a deposit
+ * (brief 061, part 2, step 9).
+ */
 export function waiverQuestion(row: ChargeRow): string {
   const book = row.title === null ? "" : ` for ${row.title}`;
-  return `Waive ${formatAmount(row.owedAmount)} for ${row.charge}${book}? The patron will not have to pay it.`;
+  const question = `Waive ${formatAmount(row.owedAmount)} for ${row.charge}${book}? The patron will not have to pay it.`;
+  return row.kind === "payment_reversed"
+    ? `${question} Do not waive it if the payment was for a deposit. Use Hand back or Terminate to give back a deposit.`
+    : question;
 }
 
-/** The longest reason of a waiver, in characters after trimming (rule 5). */
-const waiverReasonMaxLength = 200;
+/** The title and the text of the dialog that "Correct" opens (brief 061, part 2, step 7). */
+export function correctionQuestion(
+  entry: EntryCorrection,
+  name: string,
+): { title: string; question: string } {
+  return {
+    title: `Correct entry ${entry.id}`,
+    question: correctionText(
+      entry,
+      name === unnamedPatron ? "The patron" : name,
+    ),
+  };
+}
+
+function correctionText(entry: EntryCorrection, name: string): string {
+  switch (entry.kind) {
+    case "payment":
+      return `Use this when the money was not received, or when you give it back. ${name} will owe the amount again.`;
+    case "waiver":
+      return `${name} will owe ${formatAmount(entry.correctable)} again.`;
+    case "deposit_collected":
+      return `Use this when the deposit was recorded by mistake. ${name} will no longer owe it.`;
+    case "deposit_handed_back":
+      return "Use this when the money was not handed back.";
+    case "donation":
+    case "deposit_kept":
+      return "Use this when the entry is wrong.";
+  }
+}
 
 /**
- * The check of the field "Reason" of the dialog "Waive charge" (step 5,
- * FE-007). `reason` is the trimmed text to send, or undefined while the field
+ * The check of the field "Amount" of a payment's correction (brief 061, part
+ * 2, step 7, FE-007): above 0, with at most two decimal places, and at most
+ * `left`, the part of the payment not yet corrected. `amount` is undefined
+ * while the field is not valid; `line` then says below the field what to
+ * type. The backend repeats the check.
+ */
+export function checkCorrectionAmount(
+  text: string,
+  left: number,
+): { amount: number | undefined; line: string | undefined } {
+  const cents = scaledValue(text.trim(), 2);
+  if (
+    cents === undefined ||
+    cents < 1n ||
+    cents > BigInt(Math.round(left * 100))
+  ) {
+    return {
+      amount: undefined,
+      line: `Type an amount from 0.01 to ${formatAmount(left)}.`,
+    };
+  }
+  return { amount: Number(cents) / 100, line: undefined };
+}
+
+/** The longest reason of a waiver or a correction, in characters after trimming (rule 5, and brief 061, part 3). */
+const reasonMaxLength = 200;
+
+/**
+ * The check of the field "Reason" of the dialogs "Waive charge" (step 5) and
+ * "Correct entry" (brief 061, part 2, step 7, FE-007). `reason` is the trimmed text to send, or undefined while the field
  * is not valid; `line` then says below the field what to type. The backend
  * repeats the check (rule 5).
  */
-export function checkWaiverReason(text: string): {
+export function checkReason(text: string): {
   reason: string | undefined;
   line: string | undefined;
   tooLong: boolean;
@@ -293,21 +386,29 @@ export function checkWaiverReason(text: string): {
   if (reason === "") {
     return { reason: undefined, line: "Type the reason.", tooLong: false };
   }
-  if (reason.length > waiverReasonMaxLength) {
+  if (reason.length > reasonMaxLength) {
     return {
       reason: undefined,
-      line: `Type at most ${String(waiverReasonMaxLength)} characters.`,
+      line: `Type at most ${String(reasonMaxLength)} characters.`,
       tooLong: true,
     };
   }
   return { reason, line: undefined, tooLong: false };
 }
 
-/** What staff confirm in a dialog: a payment of every charge that can be paid now, a waiver of one charge, or the deposit difference that they collect or hand back. */
+/** What staff confirm in a dialog: a payment of every charge that can be paid now, a waiver of one charge, the deposit difference that they collect or hand back, or the correction of one entry. */
 export type ConfirmedAction =
   | { kind: "payment"; amount: number }
   | { kind: "waiver"; amount: number; chargeId: string }
-  | { kind: "settlement"; difference: number };
+  | { kind: "settlement"; difference: number }
+  | { kind: "correction"; entry: EntryCorrection };
+
+/** What staff type in a dialog before they confirm. The reason is trimmed, and empty for an action without the field "Reason". */
+export interface TypedInput {
+  reason: string;
+  /** Only for the correction of a payment, which has the field "Amount". */
+  amount?: number | undefined;
+}
 
 /** What staff asked for on the tab. "Finish" is a `completion`, which asks no question. */
 export type FinesAction = ConfirmedAction | { kind: "completion" };
@@ -335,6 +436,11 @@ function actionLines(action: FinesAction): { done: string; may: string } {
         may: "The deposit may have been recorded.",
       };
     }
+    case "correction":
+      return {
+        done: `Entry ${action.entry.id} corrected.`,
+        may: "The correction may have been recorded.",
+      };
     case "completion":
       return {
         done: "Deposit movement finished.",
@@ -398,7 +504,8 @@ function shown(value: string | null): string {
   return value === null || value === "" ? dash : value;
 }
 
-const chargeKindLabels: Record<Charge["kind"], string> = {
+/** The words of each kind of charge (step 8, and briefs 060 and 061). The page "Money" uses them too. */
+export const chargeKindLabels: Record<Charge["kind"], string> = {
   overdue: "Overdue fine",
   lost: "Lost book",
   enrolment: "Enrolment fee",
@@ -410,6 +517,8 @@ const chargeKindLabels: Record<Charge["kind"], string> = {
   deposit_handed_back: "Deposit handed back",
   donation: "Donation",
   deposit_kept: "Deposit kept",
+  payment_reversed: "Payment reversed",
+  waiver_reversed: "Waiver reversed",
   other: "Other charge",
 };
 
@@ -421,28 +530,111 @@ const depositKinds: ReadonlySet<Charge["kind"]> = new Set([
   "deposit_kept",
 ]);
 
-/** The words and the icon of each kind of credit (brief 015, part 2, step 8, and brief 060, part 2, step 4). */
-const creditKinds: Record<
-  Credit["kind"],
-  { text: string; icon: ColourIcon | undefined }
-> = {
-  payment: { text: "Payment", icon: PaymentIcon },
-  waiver: { text: "Waiver", icon: WaiverIcon },
-  from_deposit: { text: "Taken from the deposit", icon: undefined },
-  opening_deposit: { text: "Deposit held at opening", icon: undefined },
-  other: { text: "Other credit", icon: undefined },
+/** The words of each kind of credit (step 9, and briefs 060 and 061). The page "Money" uses them too. */
+export const creditKindLabels: Record<Credit["kind"], string> = {
+  payment: "Payment",
+  waiver: "Waiver",
+  from_deposit: "Taken from the deposit",
+  opening_deposit: "Deposit held at opening",
+  hand_back_reversed: "Hand-back reversed",
+  donation_reversed: "Donation reversed",
+  deposit_kept_reversed: "Kept deposit reversed",
+  other: "Other credit",
 };
+
+/** The icon of a kind of entry; the other kinds have none (brief 015, part 2, step 8). */
+export const entryIcons: Partial<
+  Record<Charge["kind"] | Credit["kind"], ColourIcon>
+> = {
+  payment: PaymentIcon,
+  waiver: WaiverIcon,
+};
+
+/** An entry that the backend allows staff to correct (brief 061, rule 1). */
+export interface EntryCorrection {
+  /** Koha's number of the entry. */
+  id: string;
+  kind:
+    | "payment"
+    | "waiver"
+    | "deposit_collected"
+    | "deposit_handed_back"
+    | "donation"
+    | "deposit_kept";
+  /** The amount that can still be corrected, as the backend sent it. For a charge, it is the whole charge. */
+  correctable: number;
+  /** Whether the entry is a charge of an unfinished deposit movement, which waits for its whole credit. */
+  waitsForCredit: boolean;
+}
+
+/** The correction of a charge, or undefined when it cannot be corrected. */
+function chargeCorrection(charge: Charge): EntryCorrection | undefined {
+  const { id, kind, amount, owed } = charge;
+  if (!charge.correctable) {
+    return undefined;
+  }
+  switch (kind) {
+    case "deposit_collected":
+      return { id, kind, correctable: amount, waitsForCredit: false };
+    case "deposit_handed_back":
+    case "donation":
+    case "deposit_kept":
+      return {
+        id,
+        kind,
+        correctable: amount,
+        waitsForCredit: owed > 0 && owed === amount,
+      };
+    default:
+      return undefined;
+  }
+}
+
+/** The correction of a payment or a waiver, or undefined when nothing of it is left to correct. */
+function creditCorrection(credit: Credit): EntryCorrection | undefined {
+  const { id, kind, correctable } = credit;
+  return correctable > 0 && (kind === "payment" || kind === "waiver")
+    ? { id, kind, correctable, waitsForCredit: false }
+    : undefined;
+}
+
+/** The correction that the button "Correct" of an entry opens, or undefined when the entry does not show the button (brief 061, part 2, step 6). */
+export function offeredCorrection(
+  entry: EntryCorrection | undefined,
+  offered: CorrectionsOffered,
+): EntryCorrection | undefined {
+  if (entry === undefined) {
+    return undefined;
+  }
+  let shows: boolean;
+  switch (offered) {
+    case "all":
+      shows = true;
+      break;
+    case "payments and waivers":
+      shows = entry.kind === "payment" || entry.kind === "waiver";
+      break;
+    case "waiting for credit":
+      shows = entry.waitsForCredit;
+      break;
+    case "none":
+      shows = false;
+  }
+  return shows ? entry : undefined;
+}
 
 /** One row of "Charges" (step 8), with every value as staff see it. */
 export interface ChargeRow {
+  /** Koha's number of the entry, which the column "No." shows (brief 061, part 2, step 6). */
   id: string;
   date: string;
+  kind: Charge["kind"];
   charge: string;
   /** "{title} ({barcode})", one link to the title's page (brief 052, part 2, step 6). */
   book: LinkCell;
   /** The title, for the dialog "Waive charge"; null when the charge names no book or the book was deleted. */
   title: string | null;
-  /** The calculation of an upgrade fee or the broken rule of a kept deposit, and "—" otherwise (brief 060, part 2, step 3). */
+  /** The calculation of an upgrade fee, the broken rule of a kept deposit, or the note of a correcting entry, and "—" otherwise (brief 060, part 2, step 3, and brief 061, part 3). */
   note: string;
   /**
    * The dates of the loan that the charge comes from, `YYYY-MM-DD` in the
@@ -461,6 +653,8 @@ export interface ChargeRow {
    * not an entry of the deposit (brief 060, part 2, step 3).
    */
   waivable: boolean;
+  /** What "Correct" corrects, or undefined when the charge cannot be corrected. */
+  correction: EntryCorrection | undefined;
 }
 
 export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
@@ -469,6 +663,7 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
     return {
       id: charge.id,
       date: dateTimeText(charge.date),
+      kind: charge.kind,
       charge: charge.stillOnLoan
         ? "Overdue fine (book not checked in)"
         : chargeKindLabels[charge.kind],
@@ -486,6 +681,7 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
         charge.owed > 0 &&
         !charge.stillOnLoan &&
         !depositKinds.has(charge.kind),
+      correction: chargeCorrection(charge),
     };
   });
 }
@@ -506,23 +702,27 @@ function loanDates(
 
 /** One row of "Payments and waivers" (step 9). */
 export interface CreditRow {
+  /** Koha's number of the entry, which the column "No." shows (brief 061, part 2, step 6). */
   id: string;
   date: string;
   kind: string;
   icon: ColourIcon | undefined;
   amount: string;
-  /** The reason that staff typed for a waiver, or "—" when the credit has none. */
+  /** The reason that staff typed for a waiver, or the note of a correcting entry, or "—" when the credit has none. */
   reason: string;
+  /** What "Correct" corrects, or undefined when the credit cannot be corrected. */
+  correction: EntryCorrection | undefined;
 }
 
 export function creditRows(credits: readonly Credit[]): CreditRow[] {
   return credits.map((credit) => ({
     id: credit.id,
     date: dateTimeText(credit.date),
-    kind: creditKinds[credit.kind].text,
-    icon: creditKinds[credit.kind].icon,
+    kind: creditKindLabels[credit.kind],
+    icon: entryIcons[credit.kind],
     amount: formatAmount(credit.amount),
     reason: shown(credit.reason),
+    correction: creditCorrection(credit),
   }));
 }
 

@@ -1,3 +1,4 @@
+using Minioasis.Application.Deposits.UseCases;
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
@@ -28,6 +29,8 @@ public sealed class ListPatronAccountUseCaseTests
     [InlineData("DEPOSIT_OUT", "deposit_handed_back")]
     [InlineData("DONATION", "donation")]
     [InlineData("DEPOSIT_KEPT", "deposit_kept")]
+    [InlineData("PAYMENT_REVERSED", "payment_reversed")]
+    [InlineData("WAIVER_REVERSED", "waiver_reversed")]
     [InlineData("MANUAL", "other")]
     [InlineData(null, "other")]
     public async Task Rule_8_maps_each_debit_type_to_its_kind(string? debitType, string kind)
@@ -77,10 +80,14 @@ public sealed class ListPatronAccountUseCaseTests
     [InlineData("DEPOSIT_KEPT", " Damaged a book\n", "Damaged a book")]
     [InlineData("UPGRADE", " ", null)]
     [InlineData("DEPOSIT_KEPT", null, null)]
+    [InlineData("PAYMENT_REVERSED", "Corrects entry 15: Recorded twice", "Corrects entry 15: Recorded twice")]
+    [InlineData("WAIVER_REVERSED", "Corrects entry 15: Wrong patron", "Corrects entry 15: Wrong patron")]
+    [InlineData("DEPOSIT", "Corrects entry 15: Not handed back", "Corrects entry 15: Not handed back")]
+    [InlineData("DEPOSIT_OUT", "Corrects entry 15: Typed in Koha", null)]
     [InlineData("DEPOSIT", "A note typed in Koha", null)]
     [InlineData("OVERDUE", "A note typed in Koha", null)]
     [InlineData(null, "A note typed in Koha", null)]
-    public async Task Brief_060_part_3_the_note_is_the_trimmed_note_of_an_upgrade_or_a_kept_deposit_and_null_for_every_other_charge(
+    public async Task Briefs_060_and_061_part_3_the_note_is_that_of_an_upgrade_a_kept_deposit_or_a_correction_and_null_for_every_other_charge(
         string? debitType,
         string? stored,
         string? note)
@@ -123,6 +130,9 @@ public sealed class ListPatronAccountUseCaseTests
     [InlineData("FORGIVEN", "waiver")]
     [InlineData("FROM_DEPOSIT", "from_deposit")]
     [InlineData("DEPOSIT_OPENING", "opening_deposit")]
+    [InlineData("OUT_REVERSED", "hand_back_reversed")]
+    [InlineData("DONATION_REVERSED", "donation_reversed")]
+    [InlineData("KEPT_REVERSED", "deposit_kept_reversed")]
     [InlineData("CREDIT", "other")]
     public async Task Rule_8_maps_each_credit_type_to_its_kind(string creditType, string kind)
     {
@@ -133,7 +143,7 @@ public sealed class ListPatronAccountUseCaseTests
                 [new AccountCredit(160, DateTimeOffset.Parse("2026-12-11T10:09:30+08:00", CultureInfo.InvariantCulture), creditType, 4.5m, Note: null)]),
         };
 
-        var result = await new ListPatronCreditsUseCase(Patrons(), account)
+        var result = await new ListPatronCreditsUseCase(Patrons(), account, new DepositReader(account))
             .ExecuteAsync(new ListPatronCreditsRequest("42", "1", "20"), TestContext.Current.CancellationToken);
 
         var credit = Assert.Single(result.Value!.Credits);
@@ -146,9 +156,14 @@ public sealed class ListPatronAccountUseCaseTests
     [InlineData("WRITEOFF", "", null)]
     [InlineData("WRITEOFF", "  ", null)]
     [InlineData("WRITEOFF", null, null)]
+    [InlineData("OUT_REVERSED", "Corrects entry 15: Not handed back", "Corrects entry 15: Not handed back")]
+    [InlineData("DONATION_REVERSED", "Corrects entry 15: Wrong", "Corrects entry 15: Wrong")]
+    [InlineData("KEPT_REVERSED", "Corrects entry 15: Wrong", "Corrects entry 15: Wrong")]
+    [InlineData("FROM_DEPOSIT", "Corrects entry 15: Recorded twice", "Corrects entry 15: Recorded twice")]
+    [InlineData("FROM_DEPOSIT", "A note typed in Koha", null)]
     [InlineData("PAYMENT", "A note typed in Koha", null)]
     [InlineData("CREDIT", "A note typed in Koha", null)]
-    public async Task Rule_8_the_reason_is_the_trimmed_note_of_a_waiver_and_null_for_every_other_credit(
+    public async Task Rule_8_and_brief_061_part_3_the_reason_is_the_trimmed_note_of_a_waiver_or_a_correction_and_null_for_every_other_credit(
         string creditType,
         string? note,
         string? reason)
@@ -160,7 +175,7 @@ public sealed class ListPatronAccountUseCaseTests
                 [new AccountCredit(160, DateTimeOffset.Parse("2026-12-11T10:09:30+08:00", CultureInfo.InvariantCulture), creditType, 4.5m, note)]),
         };
 
-        var result = await new ListPatronCreditsUseCase(Patrons(), account)
+        var result = await new ListPatronCreditsUseCase(Patrons(), account, new DepositReader(account))
             .ExecuteAsync(new ListPatronCreditsRequest("42", "1", "20"), TestContext.Current.CancellationToken);
 
         Assert.Equal(reason, Assert.Single(result.Value!.Credits).Reason);
@@ -176,7 +191,7 @@ public sealed class ListPatronAccountUseCaseTests
         var account = new FakePatronAccountGateway();
 
         var charges = await ListChargesAsync(account, page, pageSize);
-        var credits = await new ListPatronCreditsUseCase(Patrons(), account)
+        var credits = await new ListPatronCreditsUseCase(Patrons(), account, new DepositReader(account))
             .ExecuteAsync(new ListPatronCreditsRequest("42", page, pageSize), TestContext.Current.CancellationToken);
 
         Assert.Equal(FineErrorDefinitions.InvalidPage, charges.Error!.Definition);
@@ -189,7 +204,7 @@ public sealed class ListPatronAccountUseCaseTests
     {
         var account = new FakePatronAccountGateway();
 
-        var result = await new ListPatronChargesUseCase(new FinesPatronReader(FinesPatrons.Missing(), FinesPatrons.Categories()), account)
+        var result = await new ListPatronChargesUseCase(new FinesPatronReader(FinesPatrons.Missing(), FinesPatrons.Categories()), account, new DepositReader(account))
             .ExecuteAsync(new ListPatronChargesRequest("42", "1", "20"), TestContext.Current.CancellationToken);
 
         Assert.Equal(PatronErrorDefinitions.NotFound, result.Error!.Definition);
@@ -204,7 +219,7 @@ public sealed class ListPatronAccountUseCaseTests
         var account = new FakePatronAccountGateway();
         var patrons = new FinesPatronReader(staff ? FinesPatrons.Patron("S") : FinesPatrons.Missing(), FinesPatrons.Categories());
 
-        var result = await new ListPatronCreditsUseCase(patrons, account)
+        var result = await new ListPatronCreditsUseCase(patrons, account, new DepositReader(account))
             .ExecuteAsync(new ListPatronCreditsRequest("42", "1", "20"), TestContext.Current.CancellationToken);
 
         Assert.Equal(PatronErrorDefinitions.NotFound, result.Error!.Definition);
@@ -217,6 +232,6 @@ public sealed class ListPatronAccountUseCaseTests
         FakePatronAccountGateway account,
         string? page,
         string? pageSize) =>
-        new ListPatronChargesUseCase(Patrons(), account)
+        new ListPatronChargesUseCase(Patrons(), account, new DepositReader(account))
             .ExecuteAsync(new ListPatronChargesRequest("42", page, pageSize), TestContext.Current.CancellationToken);
 }

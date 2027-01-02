@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-31
+- **Last Updated:** 2027-01-01
 
 # 060 — Record every deposit movement
 
@@ -9,6 +9,7 @@
 - **Related briefs:** 003 (add patron), 022 and 037 (the Fines tab), 029 (upgrade and renewal), 030 (deposit and termination), and 038 (the bot's notices). This brief replaces brief 030, decision 2, the last sentence of its decision 9, and the last sentence of its rule 9. The build edits the affected sentences of these briefs in place.
 
 - **Changed during the build (2026-12-31):** the check showed that Koha can record an entry after the backend stopped waiting for it. Therefore the buttons of the Fines tab also stay hidden, and the three membership buttons stay disabled, for one minute after an action that stopped half-way (part 2, step 6), and `finishDeposit` gains the refusal `deposits.cannot_finish` (part 3; part 5, "A late write").
+- **Changed on 2027-01-01:** brief 061 adds corrections (part 3, `deposits.cannot_finish` and rules 5, 6, and 7; part 5, "Until it is paid or finished" and "A late write").
 
 ## 1. Goal
 
@@ -55,7 +56,7 @@ The build's first commit makes these changes in `contracts/minioasis.openapi.jso
 | `settleDeposit` with another difference than Koha gives, or when the difference is 0; `terminatePatron` with another `held` | 409 | `deposits.changed` | "The deposit has changed" / "Check the new amounts." |
 | `settleDeposit` for a terminated patron | 409 | `patrons.terminated` | As brief 030 |
 | `finishDeposit` when nothing is unfinished | 409 | `deposits.nothing_to_finish` | "Nothing to finish" / "Every deposit movement is complete." |
-| `finishDeposit` when the outstanding `DEPOSIT_OUT`, `DONATION`, and `DEPOSIT_KEPT` debits together exceed the deposit held | 409 | `deposits.cannot_finish` | "Cannot be finished" / "The unfinished deposit entries are more than the deposit held. Tell the maintainer." |
+| `finishDeposit` when the outstanding `DEPOSIT_OUT`, `DONATION`, and `DEPOSIT_KEPT` debits together exceed the deposit held, or when a terminated patron has a correction without its reversing credit (brief 061, rule 5) | 409 | `deposits.cannot_finish` | "Cannot be finished" / "The unfinished deposit entries are more than the deposit held. Press Correct on the entry that was recorded twice. If it has no Correct button, tell the maintainer." |
 | `settleDeposit` or `finishDeposit` while the patron has unapplied credit, before any write | 409 | `fines.unapplied_credit` | As brief 022, rule 3 |
 | `waiveCharge` for one of the four new kinds | 409 | `fines.not_waivable` | "Cannot be waived" / "A deposit entry cannot be waived." |
 
@@ -81,11 +82,11 @@ An upgrade or a renewal whose `depositDifference` differs answers `membership.ch
 3. **Handing back** records a `DEPOSIT_OUT` debit and then a `FROM_DEPOSIT` credit of the same amount that names it in `account_lines_ids`.
 4. **The order in brief 029's actions** is: the fee's debit, the change of the membership, for a rejoining patron the deletion of `TERMINATED`, then for a higher deposit the `DEPOSIT` debit, then the `PAYMENT`, and last, for a lower deposit, the two writes of rule 3. An amount of 0 skips its debit. The upgrade's debit carries its calculation as its `internal_note`: "{days} days left: {cost of the new type} − {credit}", such as "185 days left: 76.03 − 50.68". The same form serves an upgrade from 1 month to 1 year.
 5. **Termination** writes `TERMINATED` first (brief 030, rule 6), and then moves the whole deposit held:
-   - *Withdrawn or donated:* a `DONATION` debit of the donated amount, if any; a `DEPOSIT_OUT` debit of what is left after the fines and the donation, if above 0; a `FROM_DEPOSIT` credit of the whole deposit held, which names every owed debit; and, when the patron owes more than the deposit held, a `PAYMENT` of the rest.
+   - *Withdrawn or donated:* a `DONATION` debit of the donated amount, if any; a `DEPOSIT_OUT` debit of what is left after the fines and the donation, if above 0; a `FROM_DEPOSIT` credit of the whole deposit held, which names every owed debit except an owed `DEPOSIT` debit; and, when the patron owes more than the deposit held, a `PAYMENT` of the rest.
    - *Rules broken:* a `DEPOSIT_KEPT` debit of the deposit held, with the explanation as its `internal_note`, and a `FROM_DEPOSIT` credit that names only that debit. The fines stay owed.
    - A deposit held of 0 skips these writes; for "withdrawn", the `PAYMENT` of what the patron owes stays.
-6. **Unfinished** means that a `DEPOSIT_OUT`, `DONATION`, or `DEPOSIT_KEPT` debit is outstanding, or that a terminated patron has a deposit held above 0.
-7. **`finishDeposit`** repeats only what is missing. For a terminated patron, it works out the debits of rule 5 again from the reason, the donated amount, and the explanation in `TERMINATED`, adds those of them that are not outstanding, and adds the `FROM_DEPOSIT` credit. It never records a `PAYMENT`. For another patron, it adds the `FROM_DEPOSIT` credit for the outstanding `DEPOSIT_OUT` debit.
+6. **Unfinished** means that a `DEPOSIT_OUT`, `DONATION`, or `DEPOSIT_KEPT` debit is outstanding, that a terminated patron has a deposit held above 0, or that the `DEPOSIT` debit of a correction is outstanding (brief 061, rule 5).
+7. **`finishDeposit`** repeats only what is missing. For a terminated patron, it works out the debits of rule 5 again from the reason, the donated amount, and the explanation in `TERMINATED`, adds what is missing of each (a second debit for the difference when an outstanding one is too small), and adds the `FROM_DEPOSIT` credit. It never records a `PAYMENT`. For another patron, it adds the `FROM_DEPOSIT` credit for the outstanding `DEPOSIT_OUT` debit. Before either, it completes an unfinished correction, except for a terminated patron whose correction lacks its reversing credit (brief 061, rule 5).
 8. **`payable`** (brief 037) excludes `DEPOSIT_OUT`, `DONATION`, and `DEPOSIT_KEPT`, and includes `DEPOSIT`. The amount `owed` of `Termination` excludes the same three.
 9. **Suspension** (brief 030, rule 2) and the fine cap (brief 051) keep using the type's deposit.
 10. **The notices of brief 038** state the deposit held in place of the type's deposit, and a rejoining patron's notice states the deposit collected. Collect, Hand back, and Finish send no notice.
@@ -121,11 +122,11 @@ After a write fails or times out, Minioasis makes no further write. When the fir
 
 After a stop at the `PAYMENT`, a deposit still to be handed back, or a termination's remaining fines, are settled with Hand back or Pay. In brief 030, part 5, the text for a stop at the attribute becomes "Reload the page and check the status. If it shows Terminated, open the Fines tab and press Finish before you hand back money."
 
-**Until it is paid or finished,** a deposit entry counts in "Owes" and towards the suspension of brief 030, rule 2. An unpaid `DEPOSIT` charge can only be paid; until "Correct" is built, a patron who never pays it cannot be terminated.
+**Until it is paid or finished,** a deposit entry counts in "Owes" and towards the suspension of brief 030, rule 2. An unpaid `DEPOSIT` charge is paid with Pay or, when it was recorded by mistake, settled with Correct (brief 061). Until then, the patron cannot be terminated.
 
 **Unapplied credit.** Koha stores a credit and applies it in a second step (brief 022, part 5). If that step fails, the deposit held already counts the credit, so a second one would be wrong. The routes therefore refuse with `fines.unapplied_credit`, and the maintainer applies the credit in Koha.
 
-**A late write.** Koha can record an entry after the 10-second limit of brief 001 has passed. If staff repeated the action before that, Koha would hold the entry twice. The hidden and disabled buttons prevent this for a write that Koha finishes within the minute, as in brief 022, part 5, unless the minute ends early (part 2, step 6). If Koha finishes the write only after that, and staff have repeated the action, Koha holds a second entry. A second `DEPOSIT` debit is paid with Pay and handed back with Hand back, both without cash. When the deposit held cannot cover a second hand-back, `finishDeposit` answers `deposits.cannot_finish` and writes nothing, and the maintainer corrects the entry in Koha. When the deposit held can cover it, Finish settles it, and the tab then offers "Collect" for money that staff never handed back; staff press it without taking cash. In these cases the deposit held is right again afterwards, but the account shows cash that never moved.
+**A late write.** Koha can record an entry after the 10-second limit of brief 001 has passed. If staff repeated the action before that, Koha would hold the entry twice. The hidden and disabled buttons prevent this for a write that Koha finishes within the minute, as in brief 022, part 5, unless the minute ends early (part 2, step 6). If Koha finishes the write only after that, and staff have repeated the action, Koha holds a second entry. Staff repair it with Correct (brief 061, part 5): a second unpaid `DEPOSIT` debit, a second hand-back, or a second donation or kept deposit. When the deposit held cannot cover a second hand-back, `finishDeposit` answers `deposits.cannot_finish` and writes nothing. Staff then press Correct on the entry that waits, and then Finish if the tab still shows it.
 
 **Order of deployment:** the six types must exist in a Koha before this brief runs against it, and in the test Koha before the build's checks.
 

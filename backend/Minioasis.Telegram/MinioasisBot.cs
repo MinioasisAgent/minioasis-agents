@@ -1299,6 +1299,8 @@ internal sealed class MinioasisBot(
         "membership_upgrade" => "Membership upgrade fee",
         "processing" => "Processing fee",
         "rental" => "Rental fee",
+        "payment_reversed" => "Payment reversed",
+        "waiver_reversed" => "Waiver reversed",
         _ => "Other charge",
     };
 
