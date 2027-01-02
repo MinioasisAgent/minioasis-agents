@@ -216,12 +216,29 @@ public sealed class KohaPatronAccountAdapterTests
             checkouts.Select(request => System.Web.HttpUtility.ParseQueryString(request.Uri.Query)["checked_in"]));
     }
 
+    [Fact]
+    public async Task Rule_9_an_ended_loan_without_a_return_time_is_the_loan_of_its_charge_and_has_no_check_in()
+    {
+        using var host = new KohaTestHost(api: ChargesWith(
+            new JsonArray(Debit(166, "LOST", 20m, 20m, itemId: 232, date: "2026-12-11T10:39:26+08:00")),
+            1,
+            KohaLoans.Items(KohaLoans.Item(232)),
+            returned: new JsonArray(
+                Checkout(232, "2026-11-01T09:00:00+08:00", "2026-11-15T23:59:00+08:00", "2026-11-14T16:00:00+08:00"),
+                Checkout(232, "2026-11-20T09:00:00+08:00", "2026-12-04T23:59:00+08:00", checkinDate: null))));
+
+        var charge = Assert.Single((await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(1, 20), Token)).Entries);
+
+        Assert.Equal(new ChargeLoan(At("2026-11-20T09:00:00+08:00"), At("2026-12-04T23:59:00+08:00"), null), charge.Loan);
+    }
+
     public static TheoryData<string, bool, HttpStatusCode, string, string> UnusableLoanReads => new()
     {
         { "loans still out unavailable", false, HttpStatusCode.ServiceUnavailable, "{}", "unavailable" },
         { "returned loans unavailable", true, HttpStatusCode.ServiceUnavailable, "{}", "unavailable" },
         { "a loan without a due date", false, HttpStatusCode.OK, """[{"item_id":232,"checkout_date":"2026-12-01T09:00:00+08:00"}]""", "invalid" },
-        { "a returned loan without its check-in", true, HttpStatusCode.OK, """[{"item_id":232,"checkout_date":"2026-12-01T09:00:00+08:00","due_date":"2026-12-15T23:59:00+08:00","checkin_date":null}]""", "invalid" },
+        { "a returned loan whose check-in has no offset", true, HttpStatusCode.OK, """[{"item_id":232,"checkout_date":"2026-12-01T09:00:00+08:00","due_date":"2026-12-15T23:59:00+08:00","checkin_date":"2026-12-14 16:00:00"}]""", "invalid" },
+        { "a returned loan without the field of its check-in", true, HttpStatusCode.OK, """[{"item_id":232,"checkout_date":"2026-12-01T09:00:00+08:00","due_date":"2026-12-15T23:59:00+08:00"}]""", "invalid" },
     };
 
     [Theory]
@@ -542,7 +559,10 @@ public sealed class KohaPatronAccountAdapterTests
             ["checkout_id"] = checkoutId,
         };
 
-    /// <summary>A checkout as Koha's <c>listCheckouts</c> writes it; a loan still out has a <c>checkin_date</c> of <c>null</c>.</summary>
+    /// <summary>
+    /// A checkout as Koha's <c>listCheckouts</c> writes it; a loan still out, and an ended loan without a return time,
+    /// have a <c>checkin_date</c> of <c>null</c>.
+    /// </summary>
     private static JsonObject Checkout(int itemId, string checkoutDate, string dueDate, string? checkinDate = null) => new()
     {
         ["item_id"] = itemId,
