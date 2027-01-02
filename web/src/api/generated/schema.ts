@@ -2222,7 +2222,7 @@ export interface components {
             dueDate: string;
             /**
              * Format: date-time
-             * @description When Koha recorded the check-in, or null while the book is on loan.
+             * @description When Koha recorded the check-in, or null while the book is on loan and when the loan ended without a return.
              */
             checkinDate: string | null;
         };

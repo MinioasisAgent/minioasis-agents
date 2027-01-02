@@ -1,11 +1,12 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-23
+- **Last Updated:** 2027-01-02
 
 # 016 — Patrons list, and paged recent returns
 
 - **Status:** built
 - **Size:** small. The feature only reads from Koha, and a mistake shows a wrong list, which staff can load again.
 - **Changes data in Koha:** no
+- **Changed on 2027-01-02:** recent returns leave out an ended loan that has no return time (part 3, rule 6).
 - **Related:** Built after briefs 015 and 018. It replaces the page "Find member" of brief 006 and extends "Recent returns" of brief 008. It follows `FE-008` and `EX-014`.
 
 ## 1. Goal
@@ -65,7 +66,7 @@ Staff see every patron in one paged list, newest first, find a patron by typing,
 3. With an empty text, the order is the Koha number, highest first (`_order_by=-me.patron_id`), so that the newest patron comes first. With a text, the order is brief 006's: last name, first name, Koha number.
 4. Patrons of a Staff category are excluded inside Koha's query, so that `total` and every page count only the patrons that staff may see.
 5. A page past the end returns `patrons` empty and the true `total`.
-6. `listRecentReturns` applies rule 2, orders by return time, newest first, and returns Koha's total.
+6. `listRecentReturns` applies rule 2, orders by return time, newest first, and returns Koha's total. An ended loan that has no return time is not a return, so Koha leaves it out of both the list and the total. The migration creates such loans: the old system closed them because the patron reported the book lost, and the book never came back.
 7. A missing or malformed `X-Total-Count` is an invalid response (`EX-014`, `ER-010`).
 
 ## 4. Decisions
