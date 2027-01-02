@@ -15,7 +15,7 @@ namespace Minioasis.Koha.Tests.Returns.Adapters;
 public sealed class KohaListRecentReturnsAdapterTests
 {
     [Fact]
-    public async Task Rule_016_6_asks_for_one_page_of_the_newest_returned_loans_with_the_book_and_the_patron()
+    public async Task Rule_016_6_asks_for_one_page_of_the_newest_loans_with_a_return_time_with_the_book_and_the_patron()
     {
         using var host = new KohaTestHost(api: Answer(() => Checkouts()));
 
@@ -23,7 +23,10 @@ public sealed class KohaListRecentReturnsAdapterTests
 
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal(new Uri("https://koha.test/api/v1/checkouts?checked_in=true&_order_by=-checkin_date,-checkout_id&_page=3&_per_page=25"), request.Uri);
+        Assert.Equal(
+            "https://koha.test/api/v1/checkouts?checked_in=true&q=%7B%22checkin_date%22%3A%7B%22%21%3D%22%3Anull%7D%7D&_order_by=-checkin_date,-checkout_id&_page=3&_per_page=25",
+            request.Uri.AbsoluteUri);
+        Assert.Equal("""{"checkin_date":{"!=":null}}""", System.Web.HttpUtility.ParseQueryString(request.Uri.Query)["q"]);
         Assert.Equal(["item.biblio,patron"], request.Headers.GetValues("x-koha-embed"));
         Assert.Null(request.Body);
     }
@@ -82,6 +85,7 @@ public sealed class KohaListRecentReturnsAdapterTests
         { "not JSON", "<html>", "0" },
         { "a loan that is not an object", "[1]", "1" },
         { "a loan without a return date-time", """[{"checkout_id":1,"due_date":"2026-12-23T23:59:00+08:00","item":null,"patron":null}]""", "1" },
+        { "a loan whose return date-time is null", """[{"checkout_id":1,"checkin_date":null,"due_date":"2026-12-23T23:59:00+08:00","item":null,"patron":null}]""", "1" },
         { "a due date-time without an offset", """[{"checkout_id":1,"checkin_date":"2026-12-09T16:52:11+08:00","due_date":"2026-12-23 23:59:00","item":null,"patron":null}]""", "1" },
         { "no total", "[]", null },
         { "a total that is not a number", "[]", "many" },

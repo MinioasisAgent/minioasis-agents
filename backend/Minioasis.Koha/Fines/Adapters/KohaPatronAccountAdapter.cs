@@ -153,8 +153,8 @@ internal sealed class KohaPatronAccountAdapter(
         List<(int ItemId, ChargeLoan Dates)> loans = itemIds.Count > 0
             ?
             [
-                .. await ReadLoansAsync(patronId, itemIds, returned: false, cancellationToken),
-                .. await ReadLoansAsync(patronId, itemIds, returned: true, cancellationToken),
+                .. await ReadLoansAsync(patronId, itemIds, ended: false, cancellationToken),
+                .. await ReadLoansAsync(patronId, itemIds, ended: true, cancellationToken),
             ]
             : [];
 
@@ -333,14 +333,15 @@ internal sealed class KohaPatronAccountAdapter(
 
     /// <summary>
     /// Reads every loan of the patron of the <paramref name="itemIds"/> in one page of all loans: those still out, or
-    /// with <c>checked_in</c> those returned (rule 9). Without <c>checked_in</c> Koha answers only the loans still out
+    /// with <c>checked_in</c> those ended (rule 9). Without <c>checked_in</c> Koha answers only the loans still out
     /// (test Koha, 26.11, 2026-12-28). A loan needs a positive <c>item_id</c>, a <c>checkout_date</c>, a
-    /// <c>due_date</c>, and, when it is returned, a <c>checkin_date</c>.
+    /// <c>due_date</c>, and, when it is ended, a <c>checkin_date</c>, which is <c>null</c> for a migrated loan that the old
+    /// system closed because the book was reported lost.
     /// </summary>
     private Task<List<(int ItemId, ChargeLoan Dates)>> ReadLoansAsync(
         PatronId patronId,
         IReadOnlyList<int> itemIds,
-        bool returned,
+        bool ended,
         CancellationToken cancellationToken)
     {
         var filter = new JsonObject
@@ -350,7 +351,7 @@ internal sealed class KohaPatronAccountAdapter(
         };
         return ReadAsync(
             "listCheckouts",
-            $"checkouts?q={Uri.EscapeDataString(filter.ToJsonString())}&_per_page=-1{(returned ? "&checked_in=true" : string.Empty)}",
+            $"checkouts?q={Uri.EscapeDataString(filter.ToJsonString())}&_per_page=-1{(ended ? "&checked_in=true" : string.Empty)}",
             (_, answer) =>
             {
                 if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } checkouts)
@@ -370,12 +371,12 @@ internal sealed class KohaPatronAccountAdapter(
                     }
 
                     var checkedInAt = KohaLoanJson.DateTime(checkout, "checkin_date");
-                    if (returned && checkedInAt is null)
+                    if (ended && checkedInAt is null && !IsNull(checkout, "checkin_date"))
                     {
                         return null;
                     }
 
-                    loans.Add((itemId, new ChargeLoan(checkedOutAt, dueAt, returned ? checkedInAt : null)));
+                    loans.Add((itemId, new ChargeLoan(checkedOutAt, dueAt, ended ? checkedInAt : null)));
                 }
 
                 return loans;
@@ -560,6 +561,10 @@ internal sealed class KohaPatronAccountAdapter(
         && number > 0
             ? number
             : null;
+
+    /// <summary>Whether the named property is present with the JSON value <c>null</c>.</summary>
+    private static bool IsNull(JsonElement properties, string name) =>
+        properties.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Null;
 
     private static string? Text(JsonElement json, string name) =>
         json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

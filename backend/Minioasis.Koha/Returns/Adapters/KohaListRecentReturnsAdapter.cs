@@ -14,9 +14,9 @@ using System.Text.Json;
 namespace Minioasis.Koha.Returns.Adapters;
 
 /// <summary>
-/// Reads one page of the recent returns from Koha with one <c>listCheckouts</c> request of the returned loans, newest
-/// return first, with Koha's count of all returned loans, and translates Koha's answer (brief 008,
-/// part 3, rule 6; brief 016, part 3, rules 6 and 7; ER-010).
+/// Reads one page of the recent returns from Koha with one <c>listCheckouts</c> request of the ended loans that have a
+/// return time, newest return first, with Koha's count of all of them, and translates Koha's answer (brief 008, part 3,
+/// rule 6; brief 016, part 3, rules 6 and 7; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by a generated client, because a generated method could not send
@@ -31,6 +31,12 @@ internal sealed class KohaListRecentReturnsAdapter(
 {
     private const string Operation = "listCheckouts in returns.list";
 
+    /// <summary>
+    /// Koha's filter of the ended loans that have a return time. It leaves out, from the list and from Koha's count, the
+    /// migrated loans that the old system closed because the book was reported lost (brief 016, part 3, rule 6).
+    /// </summary>
+    private const string ReturnedFilter = """{"checkin_date":{"!=":null}}""";
+
     public async Task<ListedPage<ReturnedLoan>> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken)
     {
         // The checkout's number breaks a tie of return times, so that each page continues the previous one (EX-014).
@@ -39,7 +45,9 @@ internal sealed class KohaListRecentReturnsAdapter(
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            new Uri(options.Value.ApiBaseAddress, $"checkouts?checked_in=true&_order_by=-checkin_date,-checkout_id&{KohaPaging.Query(page)}"));
+            new Uri(
+                options.Value.ApiBaseAddress,
+                $"checkouts?checked_in=true&q={Uri.EscapeDataString(ReturnedFilter)}&_order_by=-checkin_date,-checkout_id&{KohaPaging.Query(page)}"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaLoanJson.EmbedHeader, "item.biblio,patron");
 
@@ -50,9 +58,10 @@ internal sealed class KohaListRecentReturnsAdapter(
             throw KohaFailures.Status(logger, Operation, status);
         }
 
-        // Each checkout needs a checkin_date and a due_date in Koha's format; anything else is an invalid response. An
-        // item that Koha no longer holds is embedded as null, and so is a deleted patron (test Koha, 26.11, 2026-12-04):
-        // the loan is kept, without the book or the patron (rule 6).
+        // Each checkout needs a checkin_date and a due_date in Koha's format; anything else is an invalid response. That
+        // includes a null checkin_date, because the filter must have left that loan out. An item that Koha no longer
+        // holds is embedded as null, and so is a deleted patron (test Koha, 26.11, 2026-12-04): the loan is kept, without
+        // the book or the patron (rule 6).
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } checkouts)
         {

@@ -70,9 +70,9 @@ public sealed class ReturnTestKohaChecks
         Assert.Equal(book.Patron, listed.Patron);
         Assert.Equal((book.BibliographicRecordId, book.Title, book.ReturnedAt, book.DueDate), (listed.BibliographicRecordId, listed.Title, listed.ReturnedAt, listed.DueDate));
 
-        // Brief 016, rules 5 and 6: Koha's total counts every returned loan, a page continues the one before it, and a
+        // Brief 016, rules 5 and 6: Koha's total counts every ended loan that has a return time, a page continues the one before it, and a
         // page past the end is empty with the same total.
-        var everyReturn = await ListRawAsync(client, "checkouts?checked_in=true&_per_page=-1");
+        var everyReturn = await CountReturnsAsync(client);
         Assert.Equal(everyReturn, recent.Total);
         var secondOfOne = await ListAsync(host, page: 2, pageSize: 1);
         Assert.Equal(recent.Total, secondOfOne.Total);
@@ -276,12 +276,17 @@ public sealed class ReturnTestKohaChecks
         return result.Value;
     }
 
-    /// <summary>The number of entries of a list that Koha returns whole, read without the application.</summary>
-    private static async Task<int> ListRawAsync(HttpClient client, string path)
+    /// <summary>
+    /// The number of ended loans that have a return time, counted here from all of Koha's ended loans, without the
+    /// application and without its filter.
+    /// </summary>
+    private static async Task<int> CountReturnsAsync(HttpClient client)
     {
-        using var response = await client.GetAsync(path, Cancellation);
+        using var response = await client.GetAsync("checkouts?checked_in=true&_per_page=-1", Cancellation);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetArrayLength();
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation))
+            .EnumerateArray()
+            .Count(loan => loan.GetProperty("checkin_date").ValueKind != JsonValueKind.Null);
     }
 
     /// <summary>Checks out the item with <c>addCheckout</c> from the official contract, without the application.</summary>
